@@ -144,7 +144,9 @@ git diff --cached
 git commit
 ```
 
-Then follow `pull-request-delivery.md`: push the work branch, open the pull request, switch on auto-merge, and keep renewing the lease until it merges. Main is never pushed directly.
+Then follow `pull-request-delivery.md`: push the work branch, open the pull request, and deliver with `scripts/deliver-pr.sh` (waits for checks, squash-merges, verifies). Keep renewing the lease until it merges. Main is never pushed directly.
+
+**CI rules summary** (enforced by `scripts/check-rules.mjs`, `scripts/check_roadmap_format.py`, `scripts/commit-msg-check.mjs`): no em dashes (U+2014), no competitor names (use `Market Solution #N`), entry visible content < 500 chars (rest in `<details>`), commit subject `type(scope): summary` with `Co-Authored-By` trailer. Squash all branch commits into one compliant commit before pushing. See `skills/competitor-changelog-scan.md` section "CI rules" for the full list.
 
 If main moved and the queue or the PR reports a conflict, fetch, recheck the remote token and scope on the ledger branch, merge main into the work branch, resolve, and retest. Recheck even if the merge is textually clean. Never repeatedly push a stale candidate.
 

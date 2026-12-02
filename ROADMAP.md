@@ -183,6 +183,8 @@ Items that wait for access or a decision outside the repository.
 
 - ⬜ **Optional per-note lock**: An opt-in flag on a note that hides its body from in-app views, the API, and any plugin/editor until the user unlocks it. The plaintext file on disk stays the user's, unchanged; the flag is a local metadata bit on the note, with no network, no account, no proprietary layer. (Competitor scan, Market Solution #3 changelog 3.8.4, 2026-11-26)
 
+- ⬜ **Note title in file name**: A global toggle that appends the note's title to its markdown file name (e.g. `2026-12-02-meeting-notes.md`), keeping the plain-file, portable format. Off by default; a local preference with no server, no account, no proprietary lock-in. (Competitor scan, Market Solution #3 changelog 3.8.4, 2026-11-27)
+
 ## Implemented
 
 - ✅ **Record the merge_group triggers in the master specification**: CI, Rules and Agent policy now also run on `merge_group`, and Agent policy runs on every pull request. The master-spec CI rule requires the CI table and change log to say so.

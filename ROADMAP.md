@@ -28,8 +28,8 @@ Items with an owner. An expired lease means the item can be recovered.
 ### Available
 
 - 🚧 **Port the December Dependabot updates and clear the open security advisories**: Dependabot PRs 153 to 159 fail the repository rules by design, and five advisories are open: url 2.5.8 (RUSTSEC-2026-0592, fails cargo-audit on main), cookie 0.18.2, minimatch 11.0.5 (our pinned override), glob 14.0.4 and tar 7.x. Port the grouped minor and patch updates per ecosystem, lift the minimatch pin, then close the bot PRs.
-  <!-- agent-state: {"schema":1,"id":"rm-cae774661d946465","state":"claimed","touch":[".agents/handoffs",".github/workflows","CHANGELOG.md","flatpak/cargo-sources.json","flatpak/node-sources.json","master-spec.md","package-lock.json","package.json","src-tauri/Cargo.lock","src-tauri/Cargo.toml","tests/e2e/package-lock.json","tests/e2e/package.json"],"resources":["dependency-versions"],"owner":"claude-code-20261202T071256Z-ccdfe0e2","token":"9f205b5e8b3c566f8353e188b1e1e43d","branch":"agent/rm-cae774661d946465/9f205b5e8b3c","claimed_at":"2026-12-02T07:12:56Z","heartbeat_at":"2026-12-02T07:12:56Z","lease_until":"2026-12-02T08:42:56Z"} -->
-  Agent: claude-code-20261202T071256Z-ccdfe0e2 | item: rm-cae774661d946465 | lease until: 2026-12-02T08:42:56Z
+  <!-- agent-state: {"schema":1,"id":"rm-cae774661d946465","state":"claimed","touch":[".agents/handoffs",".github/workflows","CHANGELOG.md","flatpak/cargo-sources.json","flatpak/node-sources.json","master-spec.md","package-lock.json","package.json","src-tauri/Cargo.lock","src-tauri/Cargo.toml","tests/e2e/package-lock.json","tests/e2e/package.json"],"resources":["dependency-versions"],"owner":"claude-code-20261202T071256Z-ccdfe0e2","token":"9f205b5e8b3c566f8353e188b1e1e43d","branch":"agent/rm-cae774661d946465/9f205b5e8b3c","claimed_at":"2026-12-02T07:12:56Z","heartbeat_at":"2026-12-02T07:19:37Z","lease_until":"2026-12-02T08:49:37Z"} -->
+  Agent: claude-code-20261202T071256Z-ccdfe0e2 | item: rm-cae774661d946465 | lease until: 2026-12-02T08:49:37Z
 
   <details>
   <summary>Details</summary>

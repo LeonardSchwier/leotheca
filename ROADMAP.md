@@ -27,6 +27,17 @@ Items with an owner. An expired lease means the item can be recovered.
 
 ### Available
 
+- ⬜ **Move the Tauri stack to 2.13 and lift the glib advisory**: The plugin crates Dependabot proposed on 2026-12-01 (dialog 2.8.4, deep-link 2.6.3, clipboard-manager 2.5.0, global-shortcut 2.4.1, single-instance 2.5.5, tauri-build 2.8.0) all require tauri 2.13, which moves Linux to webkit2gtk-rs 3, gtk-rs 0.19 and glib 0.22. Upgrade crates and @tauri-apps JS packages together, which also clears RUSTSEC-2024-0429.
+
+  <details>
+  <summary>Details</summary>
+
+  Dependabot PR 154 failed `appimage-smoke` with "Found version mismatched Tauri packages" because its lockfile reached tauri 2.13 while npm stayed on @tauri-apps/api 2.11. The crate and npm minors must match. Verify the AppImage, the Flatpak runtime (WebKitGTK version it ships) and the Debian/Ubuntu build dependencies; then close the blocked item "Revisit glib when tauri ships gtk-rs 0.20".
+
+  </details>
+
+- ⬜ **Move the GitHub Actions to their current majors**: Dependabot PR 155 bumps actions/checkout 4 to 7, setup-node and setup-python to 7, setup-java to 6, upload-artifact to 7, download-artifact to 8, cache to 6 and android-actions/setup-android to 4 across eleven workflows; the runners already warn that Node 20 actions are deprecated. Port it per workflow and read the release, flatpak and android jobs.
+
 - 🚧 **Port the December Dependabot updates and clear the open security advisories**: Dependabot PRs 153 to 159 fail the repository rules by design, and five advisories are open: url 2.5.8 (RUSTSEC-2026-0592, fails cargo-audit on main), cookie 0.18.2, minimatch 11.0.5 (our pinned override), glob 14.0.4 and tar 7.x. Port the grouped minor and patch updates per ecosystem, lift the minimatch pin, then close the bot PRs.
   <!-- agent-state: {"schema":1,"id":"rm-cae774661d946465","state":"claimed","touch":[".agents/handoffs",".github/workflows","CHANGELOG.md","flatpak/cargo-sources.json","flatpak/node-sources.json","master-spec.md","package-lock.json","package.json","src-tauri/Cargo.lock","src-tauri/Cargo.toml","tests/e2e/package-lock.json","tests/e2e/package.json"],"resources":["dependency-versions"],"owner":"claude-code-20261202T071256Z-ccdfe0e2","token":"9f205b5e8b3c566f8353e188b1e1e43d","branch":"agent/rm-cae774661d946465/9f205b5e8b3c","claimed_at":"2026-12-02T07:12:56Z","heartbeat_at":"2026-12-02T07:19:37Z","lease_until":"2026-12-02T08:49:37Z"} -->
   Agent: claude-code-20261202T071256Z-ccdfe0e2 | item: rm-cae774661d946465 | lease until: 2026-12-02T08:49:37Z

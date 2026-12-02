@@ -38,16 +38,6 @@ Items with an owner. An expired lease means the item can be recovered.
 
 - ⬜ **Move the GitHub Actions to their current majors**: Dependabot PR 155 bumps actions/checkout 4 to 7, setup-node and setup-python to 7, setup-java to 6, upload-artifact to 7, download-artifact to 8, cache to 6 and android-actions/setup-android to 4 across eleven workflows; the runners already warn that Node 20 actions are deprecated. Port it per workflow and read the release, flatpak and android jobs.
 
-- 🚧 **Port the December Dependabot updates and clear the open security advisories**: Dependabot PRs 153 to 159 fail the repository rules by design, and five advisories are open: url 2.5.8 (RUSTSEC-2026-0592, fails cargo-audit on main), cookie 0.18.2, minimatch 11.0.5 (our pinned override), glob 14.0.4 and tar 7.x. Port the grouped minor and patch updates per ecosystem, lift the minimatch pin, then close the bot PRs.
-  <!-- agent-state: {"schema":1,"id":"rm-cae774661d946465","state":"claimed","touch":[".agents/handoffs",".github/workflows","CHANGELOG.md","flatpak/cargo-sources.json","flatpak/node-sources.json","master-spec.md","package-lock.json","package.json","src-tauri/Cargo.lock","src-tauri/Cargo.toml","tests/e2e/package-lock.json","tests/e2e/package.json"],"resources":["dependency-versions"],"owner":"claude-code-20261202T071256Z-ccdfe0e2","token":"9f205b5e8b3c566f8353e188b1e1e43d","branch":"agent/rm-cae774661d946465/9f205b5e8b3c","claimed_at":"2026-12-02T07:12:56Z","heartbeat_at":"2026-12-02T07:26:25Z","lease_until":"2026-12-02T08:56:25Z"} -->
-  Agent: claude-code-20261202T071256Z-ccdfe0e2 | item: rm-cae774661d946465 | lease until: 2026-12-02T08:56:25Z
-
-  <details>
-  <summary>Details</summary>
-
-  Bot PRs: 153 e2e group (2), 154 cargo group (9), 155 actions group (8), 156 npm group (21), 157 glob 14.0.7, 158 minimatch 11.0.10, 159 cookie 0.18.3. Dependabot alerts 8 to 13; glib (alert 8) stays with its own blocked item. tar is transitive and dev-only, fixed only in 8.0.0: override it if the parent accepts it, otherwise document why it stays. Each bump needs the Dependency-intake line, regenerated flatpak sources, a master-spec.md change log entry and the full local gate. Group 156 also fails `frontend` on the branch, so read that failure before porting.
-
-  </details>
 
 
 - ⬜ **Translate the editor, dialogs, menus, command palette and published error texts**: After the settings and sidebar slice, move the remaining surfaces onto `t()` one surface group per session, including the text the settings store publishes through `workspaceSelectionError`, which the Welcome dialog still shows in English. Plural rules and date or number formatting stay out until a catalog needs them.
@@ -133,6 +123,18 @@ Items that wait for access or a decision outside the repository.
 - ⏸ **Compatibility layer**: Load community extension manifests; gated on maintainer approval of the third-party-code security model.
 
 ## Implemented
+
+- ✅ **Port the December Dependabot updates and clear the open security advisories**: Dependabot PRs 153 to 159 fail the repository rules by design, and five advisories are open: url 2.5.8 (RUSTSEC-2026-0592, fails cargo-audit on main), cookie 0.18.2, minimatch 11.0.5 (our pinned override), glob 14.0.4 and tar 7.x. Port the grouped minor and patch updates per ecosystem, lift the minimatch pin, then close the bot PRs.
+  <!-- agent-state: {"schema":1,"id":"rm-cae774661d946465","state":"done","touch":[".agents/handoffs",".github/workflows","CHANGELOG.md","flatpak/cargo-sources.json","flatpak/node-sources.json","master-spec.md","package-lock.json","package.json","src-tauri/Cargo.lock","src-tauri/Cargo.toml","tests/e2e/package-lock.json","tests/e2e/package.json"],"resources":["dependency-versions"],"note":"Merged as PR 160 (f4359ce): npm group, glob, minimatch 11.0.10 and new tar 8.0.5 overrides, cross-spawn 7.1.2, e2e group, url 2.5.9, cookie 0.18.3, serde_json, tauri 2.11.6; npm audit 0, cargo-audit 0 vulnerabilities; 27 PR checks green; main runs all success (CI 46833515034, Rules 46833516833, Dependency audit 46833515245, Release 46833515038). Tauri 2.13 and Actions majors seeded as own items; katex 0.19 left out (mermaid needs 0.18). Bot PRs 153 154 156-159 closed.","completed_at":"2026-12-02T07:45:17Z","completed_by":"claude-code-20261202T071256Z-ccdfe0e2","branch":"agent/rm-cae774661d946465/9f205b5e8b3c"} -->
+  Agent: completed by claude-code-20261202T071256Z-ccdfe0e2 | item: rm-cae774661d946465
+
+  <details>
+  <summary>Details</summary>
+
+  Bot PRs: 153 e2e group (2), 154 cargo group (9), 155 actions group (8), 156 npm group (21), 157 glob 14.0.7, 158 minimatch 11.0.10, 159 cookie 0.18.3. Dependabot alerts 8 to 13; glib (alert 8) stays with its own blocked item. tar is transitive and dev-only, fixed only in 8.0.0: override it if the parent accepts it, otherwise document why it stays. Each bump needs the Dependency-intake line, regenerated flatpak sources, a master-spec.md change log entry and the full local gate. Group 156 also fails `frontend` on the branch, so read that failure before porting.
+
+  </details>
+
 
 - ✅ **Translate the settings panel and the sidebar into the interface languages**: The first localization slice (rm-1b35b6a35c2046a8) translated only the Welcome dialog and the Language row. Move the Settings panel labels, section names and search terms, and the sidebar and tab bar text, onto `t()` with German entries; English output stays byte-identical, and the catalog parity tests cover the new keys.
   <!-- agent-state: {"schema":1,"id":"rm-2c7a98e6b5428986","state":"done","touch":[".agents/handoffs","CHANGELOG.md","documentation/ARCHITECTURE.md","master-spec.md","spec","src/i18n","src/settings","src/workspace/Sidebar.test.tsx","src/workspace/Sidebar.tsx","src/workspace/TabBar.test.tsx","src/workspace/TabBar.tsx","tests/e2e/tests/settings.e2e.ts"],"resources":["ui-i18n"],"note":"Landed 91bcb82a2f7b8ae1be8e9857958ed27016a7df95 via PR 149 (squash): with German active the Settings panel, the sidebar and the tab bar show German text (214 catalog keys), English unchanged, settings search matches the active language and English (FR-I18N-004). Local gate: tsc, lint 0 errors, check-version, npm test 188 files 3578 tests, build, check_master_spec, e2e 18 passed; 12 new sidebar and tab bar tests red before the migration; 5 mutants killed; English DOM identical in a differential render of 2020 snapshots. Reviews: standards (Opus) and spec (Sonnet) found 0 Critical, 3 Important each, all fixed; final-diff judge (Opus) said MERGE. Hosted CI: PR head f8fd67d all required checks success (CI 44660592985, Rules 44660593005, Agent policy 44660593004, Semgrep 44660592947, Secret scan 44660592900, CodeQL 44660592894). Runs on main for the merge commit all success: CI 44661890972, CodeQL 44661890964, Semgrep 44661890882, Agent policy 44661891027, Rules 44661890896, Release 44661891038, Secret scan 44661890926.","completed_at":"2026-11-20T02:45:37Z","completed_by":"claude-code-daily-20261120T012910Z-6f3c5110","branch":"agent/rm-2c7a98e6b5428986/1806d55bbd27"} -->

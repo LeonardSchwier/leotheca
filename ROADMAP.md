@@ -27,6 +27,15 @@ Items with an owner. An expired lease means the item can be recovered.
 
 ### Available
 
+- ⬜ **Port the December Dependabot updates and clear the open security advisories**: Dependabot PRs 153 to 159 fail the repository rules by design, and five advisories are open: url 2.5.8 (RUSTSEC-2026-0592, fails cargo-audit on main), cookie 0.18.2, minimatch 11.0.5 (our pinned override), glob 14.0.4 and tar 7.x. Port the grouped minor and patch updates per ecosystem, lift the minimatch pin, then close the bot PRs.
+
+  <details>
+  <summary>Details</summary>
+
+  Bot PRs: 153 e2e group (2), 154 cargo group (9), 155 actions group (8), 156 npm group (21), 157 glob 14.0.7, 158 minimatch 11.0.10, 159 cookie 0.18.3. Dependabot alerts 8 to 13; glib (alert 8) stays with its own blocked item. tar is transitive and dev-only, fixed only in 8.0.0: override it if the parent accepts it, otherwise document why it stays. Each bump needs the Dependency-intake line, regenerated flatpak sources, a master-spec.md change log entry and the full local gate. Group 156 also fails `frontend` on the branch, so read that failure before porting.
+
+  </details>
+
 
 - ⬜ **Translate the editor, dialogs, menus, command palette and published error texts**: After the settings and sidebar slice, move the remaining surfaces onto `t()` one surface group per session, including the text the settings store publishes through `workspaceSelectionError`, which the Welcome dialog still shows in English. Plural rules and date or number formatting stay out until a catalog needs them.
 

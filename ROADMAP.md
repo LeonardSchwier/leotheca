@@ -183,6 +183,14 @@ Items that wait for access or a decision outside the repository.
 
 - ⬜ **Optional per-note lock**: An opt-in flag on a note that hides its body from in-app views, the API, and any plugin/editor until the user unlocks it. The plaintext file on disk stays the user's, unchanged; the flag is a local metadata bit on the note, with no network, no account, no proprietary layer. (Competitor scan, Market Solution #3 changelog 3.8.4, 2026-11-26)
 
+- ⬜ **Default template for new notes**: A setting that picks a template file (a plain markdown file in the user's own vault) applied automatically whenever a blank note is created: from "New note", the file explorer, or a link to a note that does not exist yet. Pure plain-file functionality, off by default, no network, no account; it reuses the template convention already in Quick Capture. (Competitor scan, Market Solution #2 changelog 1.16.0, 2026-12-02)
+
+- ⬜ **Date/time property picker and format settings**: A calendar plus time picker for date and time properties that follows the theme, with local settings for date format, first day of week, 24-hour time, and digit script. The values stay in the note's frontmatter as plain text the user owns; the picker and formatting are local-only convenience with no proprietary store. (Competitor scan, Market Solution #2 changelog 1.16.0, 2026-12-02)
+
+- ⬜ **Tag rename, move-to, and drag-to-nest**: In the Tags view, rename a tag in every note that uses it (including nested variants), move it under a parent, and nest tags by drag-and-drop. A bulk edit of the plain markdown `tags:` frontmatter across the user's own files: no new convention, no network, no account, standing on the existing tag convention. (Competitor scan, Market Solution #2 changelog 1.16.0, 2026-12-02)
+
+- ⬜ **Merge N notes**: When two or more notes are selected, merge their contents into the first note in selection order, with a confirmation step and an "into new note" option that keeps all originals. Pure plain-file editing of the user's own markdown: no proprietary store, no network, no account; a standard consolidation action for the user's notes. (Competitor scan, Market Solution #2 changelog 1.16.0, 2026-12-02)
+
 ## Implemented
 
 - ✅ **Record the merge_group triggers in the master specification**: CI, Rules and Agent policy now also run on `merge_group`, and Agent policy runs on every pull request. The master-spec CI rule requires the CI table and change log to say so.

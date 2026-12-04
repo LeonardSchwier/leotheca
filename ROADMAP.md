@@ -27,6 +27,15 @@ Items with an owner. An expired lease means the item can be recovered.
 
 ### Available
 
+- ⬜ **Adopt the agentic-pdlc factory checks**: Owner decision of 2026-12-04: every repository consumes LeonardSchwier/agentic-pdlc v1. Remove all code comments and move tool directives into config, fix or baseline escape hatches, add the shared ESLint bans with recorded suppressions, a required `factory` CI job and the weekly failure-pattern job.
+
+  <details>
+  <summary>Details</summary>
+
+  The factory README defines the checks: comments, escape-hatches, fix-proof (the Rules workflow already checks the PR body, so `evidence` stays off), and the ESLint config banning timers, effects and `any` outside designated modules. Existing violations that need a real refactor go into the shrink-only baseline or ESLint bulk suppressions, each with its own cleanup item. Rust and Android checks run in hosted CI only.
+
+  </details>
+
 - ⬜ **Move the Tauri stack to 2.13 and lift the glib advisory**: The plugin crates Dependabot proposed on 2026-12-01 (dialog 2.8.4, deep-link 2.6.3, clipboard-manager 2.5.0, global-shortcut 2.4.1, single-instance 2.5.5, tauri-build 2.8.0) all require tauri 2.13, which moves Linux to webkit2gtk-rs 3, gtk-rs 0.19 and glib 0.22. Upgrade crates and @tauri-apps JS packages together, which also clears RUSTSEC-2024-0429.
 
   <details>

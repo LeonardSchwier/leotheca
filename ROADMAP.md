@@ -104,14 +104,68 @@ Items with an owner. An expired lease means the item can be recovered.
   <!-- agent-state: {"schema":1,"id":"rm-794c96d2125dfc85","state":"blocked","touch":["CHANGELOG.md","documentation/AGENTIC_PDLC.md","master-spec.md"],"resources":[],"note":"PDLC Security tooling row landed (PR 132, merged 9f3c3079be04759c4bf6730b9fc2955ecf983654). Waiting for upstream: retry about 2026-12-08 by repeating the check in the item (crates.io dependency lists of tauri, tauri-runtime-wry, wry, tao, muda for gtk/glib above 0.18).","blocked_at":"2026-11-08T12:45:11Z","retry_at":"2026-11-08T13:45:11Z"} -->
   Agent: unclaimed | item: rm-794c96d2125dfc85 | retry after: 2026-11-08T13:45:11Z
 
+- ⬜ **Replace the suppressed timers with waits on the real event**: The factory ESLint ban on `setTimeout` and the other timers has 39 recorded suppressions in 27 files of `eslint-suppressions.json`. Replace each timer with the event, promise or state change it waits for, or move real scheduling into one designated module passed as `timerModules`, then lower the suppression counts.
 
+  <details>
+  <summary>Details</summary>
 
+  Files (count): `src/app/App.test.tsx` (5), `src/app/CaptureSheet.test.tsx` (1), `src/app/CaptureSheet.tsx` (1), `src/app/layout/DocumentHeader.tsx` (1), `src/app/quickCreate.test.ts` (1), `src/app/rename_autosave.test.tsx` (1), `src/capture/PendingCapturesPanel.tsx` (1), `src/capture/captureCommit.ts` (1), `src/editor/MarkdownEditor.test.tsx` (1), `src/editor/MarkdownPreview.test.tsx` (1), `src/editor/MarkdownPreview.tsx` (2), `src/export/pdfExport.ts` (1), `src/export/printNote.ts` (1), `src/graph/GraphView.tsx` (1), `src/linking/store.test.ts` (3), `src/markdown/mermaid.test.ts` (2), `src/outline/HeadingLinkActions.tsx` (1), `src/outline/OutlinePanel.tsx` (1), `src/outline/useNoteHeadings.ts` (1), `src/settings/WorkspaceSwitcher.test.tsx` (1), `src/tags/TagsPanel.test.tsx` (3), `src/workspace/FileContextMenu.test.tsx` (1), `src/workspace/Sidebar.test.tsx` (3), `src/workspace/Sidebar.tsx` (1), `src/workspace/capacitorBridgeImpl.test.ts` (1), `src/workspace/fileTreeStore.ts` (1), `src/workspace/saveCoordinator.ts` (1). Tests: use fake timers or wait on the asserted state instead of a real delay. Production: debounce and retry logic belongs in one scheduler module that cancels on teardown. ESLint fails when a suppression is no longer needed, so remove each entry as it is fixed.
 
+  </details>
 
+- ⬜ **Replace the suppressed Preact effects**: agentic-pdlc 1.1.0 bans `useEffect`, `useLayoutEffect` and `useInsertionEffect` from `preact/hooks`; 28 imports in 28 files are recorded as suppressions. Derive values during render, move work into event handlers or signals, or introduce one designated effect hook passed as `effectModules`.
 
+  <details>
+  <summary>Details</summary>
 
+  Files (count): `src/app/App.tsx` (1), `src/app/CaptureSheet.tsx` (1), `src/app/CommandPalette.tsx` (1), `src/app/ExternalFileView.tsx` (1), `src/app/HighlightColorPicker.tsx` (1), `src/app/layout/DocumentHeader.tsx` (1), `src/bookmarks/BookmarksPanel.tsx` (1), `src/capture/PendingCapturesPanel.tsx` (1), `src/editor/ImageViewer.tsx` (1), `src/editor/ImageViewerOverlay.tsx` (1), `src/editor/MarkdownEditor.tsx` (1), `src/editor/MarkdownPreview.tsx` (1), `src/editorGroups/SplitSeparator.tsx` (1), `src/graph/GraphView.tsx` (1), `src/ink/InkView.tsx` (1), `src/outline/HeadingLinkActions.tsx` (1), `src/outline/OutlinePanel.tsx` (1), `src/outline/VirtualizedOutlineList.tsx` (1), `src/outline/useNoteHeadings.ts` (1), `src/pdf/PdfViewer.tsx` (1), `src/settings/SettingsPanel.tsx` (1), `src/settings/VaultStatsPanel.tsx` (1), `src/settings/WorkspaceSwitcher.tsx` (1), `src/workspace/FileContextMenu.tsx` (1), `src/workspace/FileTree.tsx` (1), `src/workspace/NamePrompt.tsx` (1), `src/workspace/Sidebar.tsx` (1), `src/workspace/TabBar.tsx` (1). Root-cause fix: most effects subscribe to DOM events or sync signals; a single tested `useSubscription`-style hook (listener added and removed with the component) can replace them, after which each file drops its suppression.
 
+  </details>
 
+- ⬜ **Fix the effects with incomplete dependency lists**: `react-hooks/exhaustive-deps` is now an error; 9 existing violations in 4 files are suppressions, after their inline disable comments were removed. Each effect either lists every value it reads or is rewritten without an effect.
+
+  <details>
+  <summary>Details</summary>
+
+  Files (count): `src/app/App.tsx` (1), `src/app/CaptureSheet.tsx` (3), `src/editor/MarkdownEditor.tsx` (2), `src/graph/GraphView.tsx` (3). `CaptureSheet.tsx` reads signals inside effects keyed on `.value` reads (hoist the read into a const, as `App.tsx` and `SettingsPanel.tsx` now do); `MarkdownEditor.tsx` and `GraphView.tsx` run mount-only or partial-dependency effects that read refs, which a ref-based callback or a designated effect hook can express. Overlaps with the Preact effects item.
+
+  </details>
+
+- ⬜ **Rewrite the reviewed unsafe-regex suppressions**: 8 regular expressions in 7 files trip `security/detect-unsafe-regex` and are suppressed; their inline review notes said each is anchored or linear. Rewrite them in a form the rule accepts, or replace them with string parsing, and keep a test with a long adversarial input for each.
+
+  <details>
+  <summary>Details</summary>
+
+  Files (count): `src/collections/collectionTypesInference.ts` (2), `src/editor/MarkdownPreview.tsx` (1), `src/editor/attachments.ts` (1), `src/editor/frontmatterEdits.ts` (1), `src/export/exportNoteHtml.ts` (1), `src/refactor/renamePlan.ts` (1), `src/tags/tags.ts` (1). The removed review notes: anchored with no nested overlapping quantifiers (collection type inference), one optional quoted title (link destinations), single optional extension (attachments), lazy match to the next fence (frontmatter), alternatives with distinct first characters (export), groups delimited by excluded brackets or quotes (rename plan), separators that differ from the repeated class (tags).
+
+  </details>
+
+- ⬜ **Remove the non-literal RegExp constructions**: 3 `new RegExp` calls in 2 files are suppressed for `security/detect-non-literal-regexp`. Their inputs were reviewed as escaped (search query) or a matched HTML tag name; replace them with literal patterns or string matching so the suppressions can go.
+
+  <details>
+  <summary>Details</summary>
+
+  Files (count): `src/editor/MarkdownPreview.tsx` (1), `src/markdown/tables.ts` (2). `tables.ts` builds a closing-tag pattern from a tag name that an earlier literal regex matched; a lookup by `indexOf` of `</tag` works without a dynamic pattern. `MarkdownPreview.tsx` escapes the search query before building the pattern; a case-insensitive `indexOf` loop avoids it.
+
+  </details>
+
+- ⬜ **Load Capacitor in defaultHandler.ts without require**: `currentDefaultHandlerContract` in `src/settings/defaultHandler.ts` calls `require("@capacitor/core")`, suppressed for `@typescript-eslint/no-require-imports`. In the Vite ESM bundle `require` does not exist, so the call always throws and the platform comes from the user agent; decide which source is meant and import it.
+
+  <details>
+  <summary>Details</summary>
+
+  One suppression in `src/settings/defaultHandler.ts` (1). Fix: a static import of `Capacitor` (or an injected platform reader) with a test per platform that the expected default-handler contract comes back; then remove the suppression.
+
+  </details>
+
+- ⬜ **Type the e2e bridge mock arguments without any**: `tests/e2e/support/bridgeMock.ts` types command arguments as `Record<string, any>`, suppressed for `@typescript-eslint/no-explicit-any`. Give each mocked command a typed argument shape so a wrong field name fails type checking.
+
+  <details>
+  <summary>Details</summary>
+
+  One suppression in `tests/e2e/support/bridgeMock.ts` (1). Root-cause fix: derive the argument types from the bridge contract types in `src/workspace` so the mock and the app share one definition.
+
+  </details>
 
 ### Blocked
 

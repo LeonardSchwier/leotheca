@@ -18,12 +18,9 @@ vi.mock("mermaid", () => ({
 import mermaid from "mermaid";
 
 describe("stripEventHandlerAttributes", () => {
-  it("removes a handler that a single pass would leave behind", () => {
+  it("removes a handler that only appears once an outer handler is removed", () => {
     const input = '<g o onload="1"nclick="alert(1)"></g>';
-    expect(
-      input.replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, ""),
-    ).toContain("onclick");
-    expect(stripEventHandlerAttributes(input)).not.toMatch(/\son\w+\s*=/i);
+    expect(stripEventHandlerAttributes(input)).toBe("<g></g>");
   });
 });
 

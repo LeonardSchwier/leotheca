@@ -4,6 +4,7 @@ import { marked } from "marked";
 import {
   setMermaidRenderingEnabled,
   sanitizeMermaidSvg,
+  stripEventHandlerAttributes,
   renderMermaidToSvg,
 } from "./mermaid";
 
@@ -15,6 +16,13 @@ vi.mock("mermaid", () => ({
 }));
 
 import mermaid from "mermaid";
+
+describe("stripEventHandlerAttributes", () => {
+  it("removes a handler that only appears once an outer handler is removed", () => {
+    const input = '<g o onload="1"nclick="alert(1)"></g>';
+    expect(stripEventHandlerAttributes(input)).toBe("<g></g>");
+  });
+});
 
 describe("sanitizeMermaidSvg", () => {
   it("strips onerror and onclick event-handler attributes", () => {

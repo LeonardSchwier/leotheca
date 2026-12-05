@@ -27,16 +27,6 @@ Items with an owner. An expired lease means the item can be recovered.
 
 ### Available
 
-- 🚧 **Adopt the agentic-pdlc factory checks**: Owner decision of 2026-12-04: every repository consumes LeonardSchwier/agentic-pdlc v1. Remove all code comments and move tool directives into config, fix or baseline escape hatches, add the shared ESLint bans with recorded suppressions, a required `factory` CI job and the weekly failure-pattern job.
-  <!-- agent-state: {"schema":1,"id":"rm-ae32041f3f316cb5","state":"claimed","touch":[".agents/handoffs","spec"],"resources":["factory-checks"],"owner":"claude-code-20261205T073150Z-caac7edd","token":"78212b2bd95f993fe2c45d0d186e0d12","branch":"agent/rm-ae32041f3f316cb5/78212b2bd95f","claimed_at":"2026-12-05T07:31:50Z","heartbeat_at":"2026-12-05T07:31:50Z","lease_until":"2026-12-05T09:01:50Z"} -->
-  Agent: claude-code-20261205T073150Z-caac7edd | item: rm-ae32041f3f316cb5 | lease until: 2026-12-05T09:01:50Z
-
-  <details>
-  <summary>Details</summary>
-
-  The factory README defines the checks: comments, escape-hatches, fix-proof (the Rules workflow already checks the PR body, so `evidence` stays off), and the ESLint config banning timers, effects and `any` outside designated modules. Existing violations that need a real refactor go into the shrink-only baseline or ESLint bulk suppressions, each with its own cleanup item. Rust and Android checks run in hosted CI only.
-
-  </details>
 
 - ⬜ **Move the Tauri stack to 2.13 and lift the glib advisory**: The plugin crates Dependabot proposed on 2026-12-01 (dialog 2.8.4, deep-link 2.6.3, clipboard-manager 2.5.0, global-shortcut 2.4.1, single-instance 2.5.5, tauri-build 2.8.0) all require tauri 2.13, which moves Linux to webkit2gtk-rs 3, gtk-rs 0.19 and glib 0.22. Upgrade crates and @tauri-apps JS packages together, which also clears RUSTSEC-2024-0429.
 
@@ -197,6 +187,18 @@ Items that wait for access or a decision outside the repository.
 - ⏸ **Compatibility layer**: Load community extension manifests; gated on maintainer approval of the third-party-code security model.
 
 ## Implemented
+
+- ✅ **Adopt the agentic-pdlc factory checks**: Owner decision of 2026-12-04: every repository consumes LeonardSchwier/agentic-pdlc v1. Remove all code comments and move tool directives into config, fix or baseline escape hatches, add the shared ESLint bans with recorded suppressions, a required `factory` CI job and the weekly failure-pattern job.
+  <!-- agent-state: {"schema":1,"id":"rm-ae32041f3f316cb5","state":"done","touch":[".agents/handoffs","spec"],"resources":["factory-checks"],"note":"Merged as PR 164 (97153110), PR 166 (e1acebbc, semgrep and CodeQL follow-up) and PR 167 (5646a85e, spec archive). Hosted on 97153110: CI 47470576765, Rules 47470576809, Agent policy 47470576847, Release 47470576858 success, Semgrep 47470576909 failure fixed by PR 166. On e1acebbc: CI 47472316660, Rules 47472316623, Release 47472316703, Semgrep 47472316732, CodeQL 47472316747 success. Local: vitest 3580/3580, e2e 18, tsc, lint, build, Python 138 OK. factory is now a required check. Seven suppression cleanup items and a semgrep/CodeQL item seeded.","completed_at":"2026-12-05T07:42:10Z","completed_by":"claude-code-20261205T073150Z-caac7edd","branch":"agent/rm-ae32041f3f316cb5/78212b2bd95f"} -->
+  Agent: completed by claude-code-20261205T073150Z-caac7edd | item: rm-ae32041f3f316cb5
+
+  <details>
+  <summary>Details</summary>
+
+  The factory README defines the checks: comments, escape-hatches, fix-proof (the Rules workflow already checks the PR body, so `evidence` stays off), and the ESLint config banning timers, effects and `any` outside designated modules. Existing violations that need a real refactor go into the shrink-only baseline or ESLint bulk suppressions, each with its own cleanup item. Rust and Android checks run in hosted CI only.
+
+  </details>
+
 
 - ✅ **Port the December Dependabot updates and clear the open security advisories**: Dependabot PRs 153 to 159 fail the repository rules by design, and five advisories are open: url 2.5.8 (RUSTSEC-2026-0592, fails cargo-audit on main), cookie 0.18.2, minimatch 11.0.5 (our pinned override), glob 14.0.4 and tar 7.x. Port the grouped minor and patch updates per ecosystem, lift the minimatch pin, then close the bot PRs.
   <!-- agent-state: {"schema":1,"id":"rm-cae774661d946465","state":"done","touch":[".agents/handoffs",".github/workflows","CHANGELOG.md","flatpak/cargo-sources.json","flatpak/node-sources.json","master-spec.md","package-lock.json","package.json","src-tauri/Cargo.lock","src-tauri/Cargo.toml","tests/e2e/package-lock.json","tests/e2e/package.json"],"resources":["dependency-versions"],"note":"Merged as PR 160 (f4359ce): npm group, glob, minimatch 11.0.10 and new tar 8.0.5 overrides, cross-spawn 7.1.2, e2e group, url 2.5.9, cookie 0.18.3, serde_json, tauri 2.11.6; npm audit 0, cargo-audit 0 vulnerabilities; 27 PR checks green; main runs all success (CI 46833515034, Rules 46833516833, Dependency audit 46833515245, Release 46833515038). Tauri 2.13 and Actions majors seeded as own items; katex 0.19 left out (mermaid needs 0.18). Bot PRs 153 154 156-159 closed.","completed_at":"2026-12-02T07:45:17Z","completed_by":"claude-code-20261202T071256Z-ccdfe0e2","branch":"agent/rm-cae774661d946465/9f205b5e8b3c"} -->

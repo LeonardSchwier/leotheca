@@ -136,12 +136,6 @@ describe("inlineLocalImages", () => {
 });
 
 describe("inlineLocalImages — faithful fragment pass-through (regression)", () => {
-  // These use the REAL DOMParser (provided by the jsdom test environment), not
-  // the non-mutating `new DOMParser()` that the tests above inject. A
-  // spec-conformant HTML parser restructures fragments that are not body-legal
-  // (tables, divs inside p, unclosed tags), so this is the environment where
-  // the old `return parsed.body.innerHTML` implementation corrupted every
-  // non-image note it was asked to pass through.
   function realDeps() {
     const calls: string[] = [];
     const fetchImpl = vi.fn(async (url: RequestInfo | URL) => {
@@ -177,8 +171,6 @@ describe("inlineLocalImages — faithful fragment pass-through (regression)", ()
     const html =
       '<table><tr><td><img src="asset://image/1"></td></tr></table><p>after</p>';
     const out = await inlineLocalImages(html, deps);
-    // The img src is inlined to the data URI; the table/p structure is preserved
-    // exactly as it was (no <tbody> injection, no reordering, no empty <p> insert).
     expect(out).toBe(
       '<table><tr><td><img src="data:image/png;base64,AQID"></td></tr></table><p>after</p>',
     );
@@ -203,11 +195,8 @@ describe("inlineLocalImages — faithful fragment pass-through (regression)", ()
 
   it("does not corrupt another attribute whose value contains the substring 'src='", async () => {
     const { deps } = realDeps();
-    // The `alt` value contains the literal substring `src=`. A naive `\bsrc=`
-    // match would treat that as the image source and corrupt the alt text.
     const html = '<img alt="use src= for details" src="asset://image/9">';
     const out = await inlineLocalImages(html, deps);
-    // Only the real src attribute is inlined; alt is preserved verbatim.
     expect(out).toBe(
       '<img alt="use src= for details" src="data:image/png;base64,AQID">',
     );
@@ -215,17 +204,8 @@ describe("inlineLocalImages — faithful fragment pass-through (regression)", ()
 
   it("inlines an image even when a preceding attribute value contains a literal '>'", async () => {
     const { deps } = realDeps();
-    // The `alt` value contains a bare `>` (e.g. `a > b`) and appears BEFORE
-    // `src`. A `/<img[^>]*>/` tag match stops at the first `>`, which is inside
-    // the alt value, truncating the tag before `src`; the inner scan then finds
-    // no `src=` and the image is silently left un-inlined. This is reachable:
-    // a note containing a raw-HTML `<img alt="a > b" src="...">` survives
-    // marked (which does not escape `>` in attribute values) and DOMPurify
-    // (which keeps an `http(s)` src) into the Preview pane.
     const html = '<img alt="a > b" src="asset://image/20">';
     const out = await inlineLocalImages(html, deps);
-    // src is inlined to the data URI and the alt value is preserved verbatim,
-    // including the `>` that previously truncated the tag match.
     expect(out).toBe('<img alt="a > b" src="data:image/png;base64,AQID">');
   });
 
@@ -238,24 +218,15 @@ describe("inlineLocalImages — faithful fragment pass-through (regression)", ()
 
   it("replaces only the src attribute, not an earlier attribute that shares the same value as src", async () => {
     const { deps } = realDeps();
-    // The alt value is identical to the src value and appears BEFORE src.
-    // The old `tag.replace(quotedValue, ...)` replaced the FIRST occurrence,
-    // which was the alt value, leaving src unchanged.
     const html = '<img alt="asset://image/same" src="asset://image/same">';
     const out = await inlineLocalImages(html, deps);
-    // alt must be unchanged; src must be replaced with the data URI.
     expect(out).toContain('alt="asset://image/same"');
     expect(out).toMatch(/src="data:image\/png;base64,/);
-    // The data URI must NOT have been written into the alt attribute.
     expect(out).not.toContain('alt="data:image');
   });
 
   it("inlines even when an earlier attribute's value contains 'src' followed by a quote", async () => {
     const { deps } = realDeps();
-    // alt's value literally contains the substring `src="` (a quote right
-    // after `src=`), which is the strongest form of the "src= inside another
-    // attribute's value" confusion. The real src attribute must still be
-    // found and replaced; alt must be preserved verbatim.
     const html = '<img alt=\'see src="example" docs\' src="asset://image/11">';
     const out = await inlineLocalImages(html, deps);
     expect(out).toBe(
@@ -264,10 +235,6 @@ describe("inlineLocalImages — faithful fragment pass-through (regression)", ()
   });
 
   it("does not replace a src whose value is a data: URI that was never fetched", async () => {
-    // A `data:` src is already inlined: the replacement pass must leave it
-    // byte-for-byte identical even when, hypothetically, another image
-    // fetched fine in the same document (defensive: the fetch list never
-    // includes data: URIs, so there is no replacement to write anyway).
     const { deps, calls } = realDeps();
     const html =
       '<img src="data:image/png;base64,AAAA"><img src="asset://image/12">';

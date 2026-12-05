@@ -24,8 +24,6 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-// A stub that fails with `failCode` for its first `failures` runs, then
-// succeeds, and counts its runs in a file.
 function stub(failures, failCode = 7) {
   const counter = path.join(dir, "count");
   const file = path.join(dir, "stub.sh");

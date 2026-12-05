@@ -306,12 +306,8 @@ describe("queryTasks (full pipeline)", () => {
     };
     const groups = queryTasks(tasksByPath, new Map(), query);
 
-    // Completed task in b.md is excluded by the open-status filter.
     const allEntries = groups.flatMap((g) => g.entries);
     expect(allEntries).toHaveLength(2);
-    // Sorted by text before grouping, so groups themselves appear... but
-    // groupBy: "note" sorts groups by path key regardless of sort order;
-    // what sortBy governs is each group's own internal order.
     expect(groups.map((g) => g.key)).toEqual(["/vault/a.md", "/vault/b.md"]);
     expect(allEntries.map((e) => e.task.text)).toEqual(["Apple", "Zebra"]);
   });

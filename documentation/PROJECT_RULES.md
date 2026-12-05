@@ -30,7 +30,7 @@ Use the profile variables above and the identity variables in the constitution. 
 - **No AI/LLM features.** The app must not include AI chat, AI writing assistants, LLM-powered suggestions, or any feature that calls a language model (local or remote). This is a hard product boundary, analogous to the no-cloud rule: the app is a Markdown editor, not an AI assistant. Competitor features that depend on LLM inference are out of scope and must be marked blocked in the ROADMAP.
 - The owner has not authorized DEFERRED_CAPABILITIES as autonomous product additions. Do not implement or repeatedly request approval for them; record an out-of-scope/blocked item and continue eligible work. Do not invent a design authorization from an old backlog entry.
 - Preserve target platforms and channels from the profile. Dependencies must be real, license-compatible, free-software compatible for source-built distribution, and free of undeclared proprietary blobs/SDKs. Source builds and generated offline dependency manifests must be reproducible.
-- Use the fixed COMPETITOR labels in prose. Do not insert competitor product/company names in code, comments, commits, issues, or documentation. Literal technical URLs and dependency/tool identifiers needed for build instructions remain literal.
+- Use the fixed COMPETITOR labels in prose. Do not insert competitor product/company names in code, commits, issues, or documentation. Literal technical URLs and dependency/tool identifiers needed for build instructions remain literal.
 - New features queued through the optional competitor scan need a setting to turn them off. Do not reprioritize existing work just because another product shipped something.
 
 ## Engineering conventions
@@ -44,7 +44,7 @@ Use the profile variables above and the identity variables in the constitution. 
 - Async work must handle supersession, cancellation, cleanup, stale workspace/note state, and failed writes. Test the integration boundary that chooses whether to read or skip work, not only the pure helper it calls.
 - Startup, folder open, and navigation must stay fast for large folders. Do not add file-content caching that can go stale when an external sync tool edits notes. Measure performance changes against a representative baseline.
 - UI must be deliberate and consistent: both light and dark themes, keyboard navigation, accessibility, compact/Android behavior, and loading/error/empty states. No gratuitous gradients, generic sparkle/robot decoration, or arbitrary component patterns.
-- Write comments, docs, and commits in clear English. Comments explain why. No em dashes, marketing hype, or claims of device testing that did not happen.
+- Write docs and commits in clear English. No em dashes, marketing hype, or claims of device testing that did not happen.
 
 ## Documentation, versions, and history
 

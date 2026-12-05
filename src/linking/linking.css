@@ -37,37 +37,16 @@
   text-decoration-style: solid;
 }
 
-/* F04 Phase 1: a same-note [[#Heading]] link whose heading exists in more
- * than one place (spec section 6.3, "ambiguous, not resolved by order")
- * still resolves the note but not a specific heading, so it keeps the
- * dashed unresolved look above even if the note-level lookup found
- * something; this rule only needs to cover the case where resolved=1 is
- * NOT already present (note-only links use the plain unresolved style).
- * A missing heading in an otherwise-resolved note gets the same
- * treatment: distinct from a fully broken note-link, but still not a
- * confident "go here" link. */
 .markdown-preview a[href*="headingStatus=missing"],
 .markdown-preview a[href*="headingStatus=ambiguous"] {
   text-decoration-style: dotted;
 }
 
-/* F04 Phase 3a: the same distinct-but-not-fully-broken treatment as the
- * heading-status rule above, for a [[Note#^block-id]]/[[#^block-id]] link
- * whose note resolved but whose block id doesn't (or matches more than
- * one paragraph in the target note, spec 7.1's own duplicate-detection
- * rule). */
 .markdown-preview a[href*="blockStatus=missing"],
 .markdown-preview a[href*="blockStatus=ambiguous"] {
   text-decoration-style: dotted;
 }
 
-/* F04 Phase 4a: the read-only embed "application frame" (spec section
- * 11.2). Visually quiet (a faint border and a sunken background, not a
- * card-like shadow or an editable-looking input border) and deliberately
- * not styled to look editable or interactive beyond its one real action;
- * text selection stays native (no user-select restriction), matching
- * spec 11.2's "text selection and local link activation remain
- * available." */
 .markdown-preview .embed-frame {
   margin: var(--space-3) 0;
   border: 1px solid var(--border);
@@ -110,10 +89,6 @@
   padding: var(--space-2) var(--space-3);
 }
 
-/* The embed body's own rendered content (headings, paragraphs, lists)
- * keeps its normal reading typography; only the outer frame chrome above
- * is deliberately understated, per spec 11.2's "must not make the
- * embedded content look editable." */
 .markdown-preview .embed-frame-body > :first-child {
   margin-top: 0;
 }
@@ -127,11 +102,6 @@
   font-style: italic;
 }
 
-/* Footnote references ([^1]) and their "Footnotes" section at the end of
- * the rendered note. The reference link keeps the surrounding text's own
- * color (no accent tint) so a run of prose with several footnotes doesn't
- * read as a run of links; the superscript position and smaller size are
- * what mark it as a footnote. */
 .markdown-preview .footnote-ref a {
   color: inherit;
   text-decoration: none;

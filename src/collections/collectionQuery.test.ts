@@ -139,14 +139,6 @@ describe("evaluateQueryNode: system fields", () => {
     ).toBe(true);
   });
 
-  // Maintenance-review regression: `folder is-under-folder X` used to
-  // require a note's folder to be a *strict* subfolder of X, wrongly
-  // excluding a note whose folder is X itself, even though `path
-  // is-under-folder X` already matches a note directly inside X (its path
-  // always has a trailing filename after the folder segment). The negation
-  // compounded this: such a note simultaneously failed `is-under-folder`
-  // and matched `is-not-under-folder`, a contradictory pair of results for
-  // the same folder.
   it("matches folder 'is-under-folder' for a note directly inside the target folder, not just a subfolder", () => {
     const direct = note({ folder: "Projects" });
     const nested = note({ folder: "Projects/Alpha" });
@@ -253,7 +245,6 @@ describe("evaluateQueryNode: system fields", () => {
   });
 
   it("evaluates 'modified' with a date value using local calendar semantics", () => {
-    // 2026-09-02T12:00:00 local time, regardless of the runtime's own zone.
     const n = note({ modified: new Date(2026, 8, 2, 12, 0, 0).getTime() });
     expect(
       evaluateQueryNode(
@@ -340,7 +331,6 @@ describe("evaluateQueryNode: property fields", () => {
         n,
       ),
     ).toBe(true);
-    // Unsupported nested YAML: exists matches, but a typed comparison never does.
     expect(
       evaluateQueryNode(
         clause({ kind: "property", key: "nested" }, "exists"),
@@ -373,9 +363,6 @@ describe("evaluateQueryNode: property fields", () => {
         n,
       ),
     ).toBe(true);
-    // "5" is quoted, so it stays a string and never matches a number clause
-    // (spec section 7.3: "incompatible note values do not match that typed
-    // clause"), even though its text looks numeric.
     expect(
       evaluateQueryNode(
         clause({ kind: "property", key: "name" }, "equals", {
@@ -556,10 +543,6 @@ describe("evaluateCollection", () => {
   });
 });
 
-// Maintenance review: a value-less negation used to fail open (match
-// everything) instead of fail closed, unlike every sibling operator
-// (including this same suite's list-negation "contains-no-item" below,
-// which already fails closed and is included for direct contrast).
 describe("evaluateQueryNode: negation operators with no comparison value fail closed", () => {
   it("'is-not' with no value never matches, unlike a real mismatch", () => {
     const n = note({ noteName: "Weekly Review" });

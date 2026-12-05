@@ -64,11 +64,6 @@
   letter-spacing: 0.02em;
 }
 
-/* Reuses this codebase's existing error-red literal (App.css's
- * .app-title-hint-warning/.name-prompt-error) rather than inventing a
- * new theme token for a single feature's badge; no dedicated
- * error/warning custom property exists in styles/theme.css yet, and
- * adding one is out of scope for this claim's touch set. */
 .diagnostics-badge-broken {
   color: var(--color-danger);
 }

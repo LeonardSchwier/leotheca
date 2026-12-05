@@ -27,9 +27,6 @@ import { t } from "../i18n";
 
 const SEARCH_DEBOUNCE_MS = 200;
 
-// Plain inline SVGs, not the page/folder emoji this used to use: those
-// specific glyphs are absent from Android's bundled font and rendered as
-// nothing at all there, even though they showed up fine on desktop.
 function NewNoteIcon() {
   return (
     <svg
@@ -74,10 +71,6 @@ interface SidebarProps {
     name: string,
     searchQuery?: string,
   ) => void | Promise<void>;
-  /** Flushes any pending debounced autosave for `path` before it moves, so
-   * renaming a file whose open tab has unsaved keystrokes doesn't lose
-   * them. See the identical need (and fuller explanation) at App.tsx's own
-   * tab-rename flow, which owns the autosave timers this reaches into. */
   flushPendingAutosave: (path: string) => Promise<void>;
 }
 
@@ -119,11 +112,6 @@ export function Sidebar({
     }
   }
 
-  // A pending debounced search (see handleSearchInput below) captured the
-  // *old* rootPath in its closure. Without this, switching workspaces
-  // while a search is mid-debounce would still run that search against
-  // the workspace just left, and its results would land in the shared
-  // searchResults signal now displayed for the *new* workspace's sidebar.
   useEffect(() => {
     return () => {
       if (searchTimer.current) clearTimeout(searchTimer.current);
@@ -185,10 +173,6 @@ export function Sidebar({
       });
       if (!confirmed) return;
     }
-    // Same reasoning as the rename flush above: without this, a still-
-    // pending autosave for this exact file would otherwise fire after the
-    // delete moved/removed it, silently recreating it at the path the user
-    // just deleted.
     await flushPendingAutosave(entry.path);
     await deleteEntry(rootPath, entry.path);
     closeTabsUnder(entry.path);
@@ -287,9 +271,6 @@ export function Sidebar({
           <button
             class="search-clear"
             onClick={() => {
-              // Without this, a pending debounced search from typing right
-              // before hitting Clear would still fire ~200ms later and
-              // silently repopulate results, undoing the clear.
               if (searchTimer.current) clearTimeout(searchTimer.current);
               clearSearch();
             }}

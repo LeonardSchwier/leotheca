@@ -1,8 +1,3 @@
-/**
- * F05: Universal Quick Capture - Pending Captures UI
- * Shows captures that cannot be immediately committed
- */
-
 import { useState, useCallback, useEffect } from "preact/hooks";
 import { signal } from "@preact/signals";
 import {
@@ -17,13 +12,10 @@ import { appendToInboxNote, createNoteWithTitle } from "./captureCommit";
 import { workspacePath, workspaceSettings } from "../settings/store";
 import { resolvePathWithinWorkspace } from "../workspace/paths";
 
-// F05-FR-27: Accessibility announcement signal for Pending Captures
 const pendingCapturesAnnouncement = signal("");
 
-// F05-FR-27: Helper function to announce messages to screen readers
 function announcePendingCapturesMessage(message: string) {
   pendingCapturesAnnouncement.value = message;
-  // Clear after announcement to allow repeat announcements
   setTimeout(() => {
     pendingCapturesAnnouncement.value = "";
   }, 1000);
@@ -34,7 +26,6 @@ export function PendingCapturesPanel() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [focusedCaptureId, setFocusedCaptureId] = useState<string | null>(null);
 
-  // F05-FR-27: Announce count changes
   useEffect(() => {
     if (pendingCaptures.length > 0) {
       announcePendingCapturesMessage(
@@ -43,7 +34,6 @@ export function PendingCapturesPanel() {
     }
   }, [pendingCaptures.length]);
 
-  // All hooks must be called unconditionally to fix hook order
   const commitPendingCapture = useCallback(async (capture: PendingCapture) => {
     if (!workspacePath.value) {
       return false;
@@ -92,10 +82,8 @@ export function PendingCapturesPanel() {
         );
         return true;
       } else {
-        // mode === "new"
         let targetDir = workspaceSettings.value.captureInboxFolder;
         if (!targetDir) {
-          // Fall back to workspace root if no inbox folder configured
           targetDir = workspacePath.value;
         } else {
           const resolvedInbox = resolvePathWithinWorkspace(
@@ -129,15 +117,10 @@ export function PendingCapturesPanel() {
   const handleRetry = (captureId: string) => {
     const capture = pendingCaptures.find((c) => c.id === captureId);
     if (capture) {
-      // Mark as retrying by updating status
-      // This would require modifying the store, but for now we'll just attempt to commit
-      // Try to commit the capture
       commitPendingCapture(capture).then((success) => {
         if (success) {
-          // Remove the capture if commit succeeded
           removePendingCapture(captureId);
         } else {
-          // Update status to failed so user can see the failure and retry
           updatePendingCaptureStatus(
             captureId,
             "failed",
@@ -149,7 +132,6 @@ export function PendingCapturesPanel() {
   };
 
   const handleDiscard = (captureId: string) => {
-    // F05-FR-27: More descriptive confirmation for accessibility
     const capture = pendingCaptures.find((c) => c.id === captureId);
     const captureDescription = capture
       ? `from ${getSourceText(capture.source)} on ${new Date(capture.receivedAt).toLocaleDateString()}`
@@ -165,18 +147,11 @@ export function PendingCapturesPanel() {
     }
   };
 
-  const handleRelink = (
-    /* eslint-disable-line @typescript-eslint/no-unused-vars */ _captureId: string,
-  ) => {
-    // F05-FR-18: Placeholder for Relink action (attachment support not yet implemented)
-    // In a future implementation, this would re-link staged attachments
-  };
+  const handleRelink = () => {};
 
   const handleReview = (captureId: string) => {
-    // Find the capture and open it in the capture sheet for editing
     const capture = pendingCaptures.find((c) => c.id === captureId);
     if (capture) {
-      // Pre-fill the capture sheet with the pending capture data
       openCaptureSheetWithData({
         content: capture.text,
         title: capture.title,
@@ -188,7 +163,6 @@ export function PendingCapturesPanel() {
   };
 
   const handleChangeDestination = (captureId: string) => {
-    // F05: Implement change destination by opening CaptureSheet with existing data
     const capture = pendingCaptures.find((c) => c.id === captureId);
     if (capture) {
       openCaptureSheetWithData({
@@ -264,7 +238,6 @@ export function PendingCapturesPanel() {
         role="region"
         aria-labelledby="pending-captures-title"
       >
-        {/* F05-FR-27: Accessibility live region for announcements */}
         {pendingCapturesAnnouncement.value && (
           <div
             role="status"
@@ -464,7 +437,7 @@ export function PendingCapturesPanel() {
                       class="pending-capture-action"
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleRelink(capture.id);
+                        handleRelink();
                       }}
                       aria-label={`Relink capture from ${getSourceText(capture.source)}`}
                     >

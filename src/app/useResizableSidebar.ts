@@ -1,11 +1,6 @@
 import { signal } from "@preact/signals";
 import { useCallback } from "preact/hooks";
 
-/**
- * App integration: import `./resizable-sidebar.css`, set `.sidebar`'s inline
- * width from `sidebarWidth.value`, and render the resize handle between the
- * sidebar and editor area with `onPointerDown={onDragStart}`.
- */
 const MIN_SIDEBAR_WIDTH = 180;
 const MAX_SIDEBAR_WIDTH = 480;
 const DEFAULT_SIDEBAR_WIDTH = 260;

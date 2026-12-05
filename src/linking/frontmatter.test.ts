@@ -79,9 +79,6 @@ describe("extractAliases", () => {
   });
 });
 
-// extractFrontmatterTags shares extractListField with extractAliases above
-// (same shapes, different key), so this only covers the shapes and the
-// aliases/tags distinction, not every edge case already exercised above.
 describe("extractFrontmatterTags", () => {
   it("returns an empty array when there is no frontmatter block", () => {
     expect(
@@ -119,11 +116,6 @@ describe("extractFrontmatterTags", () => {
   });
 
   it("reads correctly across repeated, interleaved calls with different notes and fields", () => {
-    // extractAliases and extractFrontmatterTags share one precompiled
-    // RegExp per field, reused across every call rather than rebuilt each
-    // time. Neither pattern uses the g/y flags, so this proves there's no
-    // stale lastIndex or other cross-call state leaking between unrelated
-    // notes, not just that each field extracts correctly once in isolation.
     const noteA = "---\naliases: [A1, A2]\ntags: [ta]\n---\n\nA.";
     const noteB = "---\naliases: B1\ntags: [tb1, tb2]\n---\n\nB.";
     expect(extractAliases(noteA)).toEqual(["A1", "A2"]);
@@ -271,10 +263,6 @@ describe("applyFrontmatterFields", () => {
   });
 
   it("round-trips: parsing what it just serialized reproduces the same fields", () => {
-    // A list item containing a literal comma is a known limitation, not
-    // covered here: parseInlineAliases (reused for list parsing) splits
-    // an inline list on every comma without regard for quoting, the same
-    // pre-existing behavior extractAliases above already has.
     const fields: FrontmatterField[] = [
       {
         kind: "scalar",

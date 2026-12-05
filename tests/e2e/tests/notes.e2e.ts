@@ -48,10 +48,6 @@ test("typing in the editor autosaves to the native file", async ({ app }) => {
   const editor = page.locator(".cm-content");
   await editor.click();
   await page.keyboard.press("Control+End");
-  // One insertText, not several key presses: once an edit is pending, the next key press (or, after
-  // a few edits, the next insertText) hangs headless Chromium in roughly half of the runs. The page
-  // is stuck in a style and layout storm with no script running; see
-  // spec/completed/find-the-cause-of-the-editor-typing-freeze-in-headless-chromium.md.
   await page.keyboard.insertText(" Autosaved sentence about pelicans.");
 
   await expect
@@ -59,7 +55,6 @@ test("typing in the editor autosaves to the native file", async ({ app }) => {
       message: "autosave reached the native side",
     })
     .toContain("Autosaved sentence about pelicans.");
-  // The original text was kept, not replaced.
   expect(await app.file(abs("inbox/draft.md"))).toContain("Disposable note.");
   await expect(page.locator(".document-header-savestate")).toHaveClass(
     /savestate-clean/,

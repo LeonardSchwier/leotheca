@@ -20,11 +20,9 @@ test("boots into the saved workspace and lists its notes", async ({ app }) => {
   await expect(
     page.locator(`[data-tree-path="${abs("empty-folder")}"]`),
   ).toBeVisible();
-  // Nothing is open yet: the empty state shows, not an editor.
   await expect(page.locator(".editor-empty")).toBeVisible();
   await expect(page.locator(".cm-content")).toHaveCount(0);
 
-  // The app asked the native side for the workspace, not some other root.
   const listings = await app.calls("list_dir");
   expect(listings.length).toBeGreaterThan(0);
   expect(listings.every((c) => c.args.workspaceRoot === "/e2e/notes")).toBe(

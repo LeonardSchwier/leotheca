@@ -1,5 +1,3 @@
-/** @vitest-environment jsdom */
-/* global document */
 import { beforeAll, describe, expect, it } from "vitest";
 
 beforeAll(async () => {

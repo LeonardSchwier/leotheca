@@ -1,15 +1,4 @@
 #!/usr/bin/env bash
-# Patch the AppImage to register the leotheca:// URL scheme MIME type.
-#
-# Tauri v2 supports custom desktop file templates for deb and rpm bundles,
-# but has no such option for AppImage. This script attempts to patch the
-# generated AppImage's embedded .desktop file after the build completes.
-#
-# Tauri v2 builds AppImages with Zstd compression. 7z on Ubuntu runners may
-# not support this, so we gracefully allow the patch to fail. Users can still
-# open leotheca:// links; the MIME type is only needed for first-launch auto-
-# registration of the URL scheme.
-
 set -euo pipefail
 
 APPIMAGE="$1"

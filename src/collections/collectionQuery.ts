@@ -11,26 +11,13 @@ import type {
   SmartCollectionV1,
 } from "./collectionTypes";
 
-/**
- * F09 query evaluator and result ordering (spec section 6 and section 9).
- * Operates only on `NoteRecord`s derived from the shared workspace metadata
- * index (`LinkIndex`), never reads note body content while rendering a view.
- */
-
 export interface NoteRecord {
   path: string;
   noteName: string;
   folder: string;
-  /** Already-lowercased tags, matching linkIndex.tagsByPath's own
-   * canonicalization (see tags/tags.ts's extractTags). */
   tags: string[];
-  /** Filesystem modification time in epoch milliseconds, absent when the
-   * index has none for this note (see LinkIndex.mtimeByPath's own doc
-   * comment on when that happens). */
   modified?: number;
   hasFrontmatter: boolean;
-  /** Normalized (lowercased) property key -> the frontmatter field as
-   * parsed by editor/frontmatterEdits.ts. */
   properties: Map<string, FrontmatterProperty>;
 }
 
@@ -47,7 +34,6 @@ function normalizeKey(key: string): string {
   return key.trim().toLocaleLowerCase();
 }
 
-/** Builds note records from the shared metadata index alone. */
 export function buildNoteRecords(index: LinkIndex): NoteRecord[] {
   const records: NoteRecord[] = [];
   for (const path of index.backlinksByPath.keys()) {
@@ -111,18 +97,6 @@ function trimSlashes(path: string): string {
   return path.replace(/^\/+/, "").replace(/\/+$/, "");
 }
 
-/** Whether `folded` is the target folder itself or nested under it. For the
- * `path` field, `folded` always has a trailing filename after the folder
- * segment, so a plain `startsWith(target + "/")` already covers a note
- * directly inside the target folder. For the `folder` field, `folded` is
- * the bare parent-folder string with no filename, so that same check alone
- * would wrongly exclude a note whose folder *is* the target folder exactly
- * (maintenance review: this used to make `folder is-under-folder X` and its
- * negation `folder is-not-under-folder X` both match such a note, an
- * internally contradictory result). Checking equality first fixes the
- * `folder` field without changing the `path` field's already-tested
- * behavior, since a full note path (with its file extension) never equals
- * a bare target folder string. */
 function isUnderFolder(folded: string, foldedTarget: string): boolean {
   return folded === foldedTarget || folded.startsWith(`${foldedTarget}/`);
 }
@@ -446,9 +420,6 @@ function compareSortValue(
   return sort.direction === "desc" ? -comparison : comparison;
 }
 
-/** Stable multi-key ordering with normalized path as the final tie-breaker.
- * Only the first three persisted sort keys are considered, matching the
- * SDD's explicit maximum. */
 export function sortCollectionResults(
   notes: NoteRecord[],
   sorts: CollectionSortV1[],

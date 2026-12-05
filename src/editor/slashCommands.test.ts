@@ -8,25 +8,19 @@ import {
 import { EditorState } from "@codemirror/state";
 import type { CompletionContext } from "@codemirror/autocomplete";
 
-/**
- * Build a minimal CompletionContext-like object for testing
- * slashCommandCompletions. We use a real EditorState so doc.lineAt
- * works correctly.
- */
 function makeContext(doc: string, pos: number): CompletionContext {
   const state = EditorState.create({ doc });
   return {
     state,
     pos,
-    matchBefore: () => null, // slash commands don't use matchBefore
+    matchBefore: () => null,
   } as unknown as CompletionContext;
 }
 
 describe("SLASH_TRIGGER", () => {
   it("matches / followed by a valid command name at start of line", () => {
-    expect("/".match(SLASH_TRIGGER)).toBeNull(); // bare / with no name
-    // Actually: the regex requires at least one letter after /
-    expect(" /".match(SLASH_TRIGGER)).toBeNull(); // leading space
+    expect("/".match(SLASH_TRIGGER)).toBeNull();
+    expect(" /".match(SLASH_TRIGGER)).toBeNull();
     expect("/table".match(SLASH_TRIGGER)?.[1]).toBe("table");
     expect("/t".match(SLASH_TRIGGER)?.[1]).toBe("t");
     expect("/task".match(SLASH_TRIGGER)?.[1]).toBe("task");
@@ -37,8 +31,6 @@ describe("SLASH_TRIGGER", () => {
   });
 
   it("does not match / with spaces after the name", () => {
-    // The regex is anchored to end-of-string, so a trailing space means
-    // the match fails (the space is not in [a-zA-Z0-9-]*).
     expect("/table ".match(SLASH_TRIGGER)).toBeNull();
   });
 
@@ -53,21 +45,12 @@ describe("filterCommands", () => {
   });
 
   it("matches commands by description substring, not just label prefix", () => {
-    // Spec contract: filterCommands matches on label prefix OR label
-    // substring OR description substring. The tests must pin all three
-    // paths so that a future refactor that drops description matching
-    // (or changes it to strict prefix) is caught.
     const result = filterCommands("quote");
-    // "quote" has label "quote" (prefix match) and description
-    // "Insert a blockquote" (also contains "quote").
     expect(result.some((c) => c.label === "quote")).toBe(true);
 
-    // A term that only appears in a description, not in any label:
-    // "Insert a 3-column, 3-row table" contains "column"
     const result2 = filterCommands("column");
     expect(result2.some((c) => c.label === "table")).toBe(true);
 
-    // "Insert a bold text snippet" contains "text"
     const result3 = filterCommands("text snippet");
     expect(result3.some((c) => c.label === "bold")).toBe(true);
   });
@@ -115,12 +98,9 @@ describe("SLASH_COMMANDS", () => {
 
   it("table snippet has correct structure", () => {
     const table = SLASH_COMMANDS.find((c) => c.label === "table")!;
-    // 5 lines: header, separator, 3 data rows
     const lines = table.snippet.trim().split("\n");
     expect(lines).toHaveLength(5);
-    // Header has 3 columns
     expect(lines[0].split("|").filter(Boolean)).toHaveLength(3);
-    // Separator has dashes
     expect(lines[1]).toMatch(/-{4,}/);
   });
 
@@ -158,7 +138,6 @@ describe("slashCommandCompletions", () => {
     const doc = "/";
     const pos = 1;
     const ctx = makeContext(doc, pos);
-    // Bare / doesn't match SLASH_TRIGGER (needs at least one letter)
     expect(slashCommandCompletions(ctx)).toBeNull();
   });
 
@@ -168,7 +147,6 @@ describe("slashCommandCompletions", () => {
     const ctx = makeContext(doc, pos);
     const result = slashCommandCompletions(ctx);
     expect(result).not.toBeNull();
-    // Should include 'table' and 'task'
     const labels = result!.options.map((o) => o.label);
     expect(labels).toContain("table");
     expect(labels).toContain("task");
@@ -182,7 +160,7 @@ describe("slashCommandCompletions", () => {
     expect(result).not.toBeNull();
     const labels = result!.options.map((o) => o.label);
     expect(labels).toContain("table");
-    expect(labels).not.toContain("task"); // task doesn't contain "tab"
+    expect(labels).not.toContain("task");
   });
 
   it("returns null when no command matches the query", () => {
@@ -198,7 +176,6 @@ describe("slashCommandCompletions", () => {
     const ctx = makeContext(doc, pos);
     const result = slashCommandCompletions(ctx);
     expect(result).not.toBeNull();
-    // from should be the start of the second line (after the newline)
     expect(result!.from).toBe("previous line\n".length);
   });
 
@@ -226,11 +203,6 @@ describe("slashCommandCompletions", () => {
 
 describe("slashCommandCompletions (cursor position edge cases)", () => {
   it("does not throw when the cursor is at the very end of a one-character doc", () => {
-    // Regression: doc.lineAt(context.pos) throws RangeError when pos
-    // is past the last line's .to (e.g. a single-char doc with cursor
-    // at position 1). slashCommandCompletions is the FIRST override in
-    // MarkdownEditor's autocompletion array, so an uncaught throw there
-    // takes down the entire completion overlay, including wikilinks.
     const ctx = makeContext("a", 1);
     expect(() => slashCommandCompletions(ctx)).not.toThrow();
     expect(slashCommandCompletions(ctx)).toBeNull();
@@ -242,7 +214,6 @@ describe("slashCommandCompletions (cursor position edge cases)", () => {
   });
 
   it("does not throw when the cursor sits just past the last line of a multi-line doc", () => {
-    // The last line is the empty line after the final newline.
     const ctx = makeContext("hello\n", 7);
     expect(() => slashCommandCompletions(ctx)).not.toThrow();
   });

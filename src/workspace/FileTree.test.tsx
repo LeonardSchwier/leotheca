@@ -1,15 +1,7 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/preact";
 import type { SortOrder } from "../settings/workspaceSettings";
 
-// fileTreeStore.ts pulls in ../settings/store for workspaceSettings (whose
-// module-load side effects call window.matchMedia, unimplemented in jsdom)
-// and ./tauriBridge for the real filesystem calls. Mocking both keeps the
-// rest of fileTreeStore — including the real dirChildren/expandedDirs/
-// selectedDir signals this test drives directly — running for real.
-// `vi.hoisted` runs before the vi.mock factory (which is itself hoisted), so
-// `mockWorkspaceSettings` is defined by the time the factory body executes.
 const mockWorkspaceSettings = vi.hoisted<{ sortOrder: SortOrder }>(() => ({
   sortOrder: "name-asc",
 }));
@@ -87,7 +79,6 @@ describe("FileTree", () => {
       <FileTree rootPath="/vault" onOpenFile={vi.fn()} />,
     );
     await waitFor(() => expect(getByText("folder")).toBeTruthy());
-    // Directories sort before files (sortEntries), regardless of listing order.
     expect(getByText("note.md")).toBeTruthy();
   });
 
@@ -102,7 +93,7 @@ describe("FileTree", () => {
     fireEvent.click(getByText("note.md"));
     expect(onOpenFile).toHaveBeenCalledWith("/vault/note.md", "note.md");
     expect(selectedDir.value).toBe("/vault");
-    expect(listDir).toHaveBeenCalledTimes(1); // only the root listing, no extra loadChildren call
+    expect(listDir).toHaveBeenCalledTimes(1);
   });
 
   it("shows an inline error instead of silently doing nothing when onOpenFile rejects", async () => {
@@ -163,8 +154,6 @@ describe("FileTree", () => {
     const { getByText, queryByText } = render(
       <FileTree rootPath="/vault" onOpenFile={vi.fn()} />,
     );
-    // The top level (folder) auto-expands, revealing subfolder, but
-    // subfolder's own contents are not fetched until it's clicked.
     await waitFor(() => expect(getByText("subfolder")).toBeTruthy());
     expect(queryByText("deep.md")).toBeNull();
 
@@ -182,7 +171,7 @@ describe("FileTree", () => {
     const { getByText, queryByText } = render(
       <FileTree rootPath="/vault" onOpenFile={vi.fn()} />,
     );
-    await waitFor(() => expect(getByText("nested.md")).toBeTruthy()); // auto-expanded
+    await waitFor(() => expect(getByText("nested.md")).toBeTruthy());
 
     fireEvent.click(getByText("folder"));
     expect(expandedDirs.value.has("/vault/folder")).toBe(false);
@@ -197,11 +186,11 @@ describe("FileTree", () => {
     const { getByText } = render(
       <FileTree rootPath="/vault" onOpenFile={vi.fn()} />,
     );
-    await waitFor(() => expect(getByText("nested.md")).toBeTruthy()); // auto-expand already fetched children
+    await waitFor(() => expect(getByText("nested.md")).toBeTruthy());
 
-    fireEvent.click(getByText("folder")); // collapse
+    fireEvent.click(getByText("folder"));
     vi.mocked(listDir).mockClear();
-    fireEvent.click(getByText("folder")); // re-expand
+    fireEvent.click(getByText("folder"));
     expect(listDir).not.toHaveBeenCalled();
   });
 
@@ -221,11 +210,6 @@ describe("FileTree", () => {
   });
 
   it("clicking a file inside an expanded folder highlights the file, not its parent folder", async () => {
-    // Regression test: selectedDir is set to a file's *parent* folder (so
-    // New Note lands next to it), which is a different signal from the
-    // tree's own visual highlight (selectedPath). If FileTree's "selected"
-    // class were ever driven by selectedDir again, clicking a file would
-    // wrongly highlight its parent folder's row instead of the file itself.
     vi.mocked(listDir).mockImplementation(
       async (_workspaceRoot: string, path: string) =>
         path === "/vault" ? [folder] : path === "/vault/folder" ? [nested] : [],
@@ -233,7 +217,7 @@ describe("FileTree", () => {
     const { getByText } = render(
       <FileTree rootPath="/vault" onOpenFile={vi.fn()} />,
     );
-    await waitFor(() => expect(getByText("nested.md")).toBeTruthy()); // auto-expanded
+    await waitFor(() => expect(getByText("nested.md")).toBeTruthy());
 
     fireEvent.click(getByText("nested.md"));
     expect(selectedDir.value).toBe("/vault/folder");
@@ -252,8 +236,6 @@ describe("FileTree", () => {
     expect(contextMenuTarget.value).toEqual(note);
     expect(selectedDir.value).toBeNull();
   });
-
-  // ─── Keyboard navigation tests ───────────────────────────────────────────
 
   it("renders with role=tree and role=treeitem on entries", async () => {
     vi.mocked(listDir).mockImplementation(
@@ -275,7 +257,6 @@ describe("FileTree", () => {
 
     const folderEl = getByText("folder");
     expect(folderEl.getAttribute("role")).toBe("treeitem");
-    // expandFirstLevel auto-expands root-level folders, so aria-expanded is "true"
     expect(folderEl.getAttribute("aria-expanded")).toBe("true");
   });
 
@@ -293,22 +274,18 @@ describe("FileTree", () => {
     );
     await waitFor(() => expect(getByText("nested.md")).toBeTruthy());
 
-    // Initial state: first treeitem has tabindex=0
     const folderEl = getByText("folder");
     const nestedEl = getByText("nested.md");
 
-    // Focus the folder (first item)
     folderEl.setAttribute("tabindex", "0");
     folderEl.focus();
 
-    // ArrowDown → should focus nested.md (first child)
     fireEvent.keyDown(folderEl, { key: "ArrowDown" });
     await waitFor(() => {
       expect(nestedEl.getAttribute("tabindex")).toBe("0");
       expect(document.activeElement).toBe(nestedEl);
     });
 
-    // ArrowUp → should focus folder again
     fireEvent.keyDown(nestedEl, { key: "ArrowUp" });
     await waitFor(() => {
       expect(folderEl.getAttribute("tabindex")).toBe("0");
@@ -324,17 +301,11 @@ describe("FileTree", () => {
     const { getByText } = render(
       <FileTree rootPath="/vault" onOpenFile={vi.fn()} />,
     );
-    // Don't auto-expand: manually collapse first
-    // Actually expandFirstLevel auto-expands. Let's use a different approach:
-    // start with a collapsed folder by not auto-expanding.
-    // We'll test ArrowRight on the folder which is auto-expanded already.
-    // ArrowRight on expanded → move to first child.
     await waitFor(() => expect(getByText("nested.md")).toBeTruthy());
 
     const folderEl = getByText("folder");
     const nestedEl = getByText("nested.md");
 
-    // Folder is expanded (auto). ArrowRight should move to first child.
     folderEl.focus();
     fireEvent.keyDown(folderEl, { key: "ArrowRight" });
     await waitFor(() => {
@@ -355,7 +326,6 @@ describe("FileTree", () => {
 
     const folderEl = getByText("folder");
 
-    // Folder is expanded. ArrowLeft should collapse it.
     folderEl.focus();
     fireEvent.keyDown(folderEl, { key: "ArrowLeft" });
     await waitFor(() => {
@@ -409,7 +379,6 @@ describe("FileTree", () => {
     const folderEl = getByText("folder");
     const noteEl = getByText("note.md");
 
-    // Focus the last item first
     noteEl.focus();
     fireEvent.keyDown(noteEl, { key: "Home" });
     await waitFor(() => {
@@ -417,11 +386,9 @@ describe("FileTree", () => {
       expect(document.activeElement).toBe(folderEl);
     });
 
-    // Now End
     folderEl.focus();
     fireEvent.keyDown(folderEl, { key: "End" });
     await waitFor(() => {
-      // Last visible item is note.md (folder, nested.md, note.md)
       expect(noteEl.getAttribute("tabindex")).toBe("0");
       expect(document.activeElement).toBe(noteEl);
     });
@@ -439,7 +406,6 @@ describe("FileTree", () => {
     noteEl.focus();
 
     fireEvent.keyDown(noteEl, { key: "ArrowLeft" });
-    // Should still be focused (no parent to go to)
     expect(document.activeElement).toBe(noteEl);
     expect(noteEl.getAttribute("tabindex")).toBe("0");
   });
@@ -467,7 +433,6 @@ describe("sortEntries", () => {
   const dirB: FsEntry = { name: "adir", path: "/vault/adir", isDir: true };
 
   afterEach(() => {
-    // Restore default sort order
     mockWorkspaceSettings.sortOrder = "name-asc";
   });
 
@@ -475,7 +440,6 @@ describe("sortEntries", () => {
     mockWorkspaceSettings.sortOrder = "modified-desc";
     const entries = [dirA, old, noMtime, dirB, recent];
     const result = sortEntries(entries);
-    // Dirs first (alphabetical): adir, zdir; then files by mtime desc: recent, old, no-mtime
     expect(result.map((e) => e.name)).toEqual([
       "adir",
       "zdir",
@@ -493,7 +457,6 @@ describe("sortEntries", () => {
       { name: "c.md", path: "/c.md", isDir: false, mtime: 500 },
     ];
     const result = sortEntries(entries);
-    // c.md has mtime so comes first, then a.md, b.md (both no mtime, alphabetical)
     expect(result.map((e) => e.name)).toEqual(["c.md", "a.md", "b.md"]);
   });
 

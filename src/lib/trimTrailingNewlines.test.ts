@@ -25,7 +25,6 @@ describe("trimTrailingNewlines", () => {
   });
 
   it("stays fast on a long run of newlines followed by text", () => {
-    // The replaced regex needs seconds for this input.
     const input = "\n".repeat(200_000) + "x";
     const started = performance.now();
     expect(trimTrailingNewlines(input)).toBe(input);

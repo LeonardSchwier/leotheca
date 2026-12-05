@@ -65,9 +65,6 @@ describe("inferScalar", () => {
   });
 
   it("follows the documented inference order: boolean before number before date", () => {
-    // Not ambiguous in practice (these patterns don't overlap), but pins
-    // the order down as a regression guard per spec section 7.2's
-    // numbered list.
     expect(inferScalar("1", "plain")).toEqual({ type: "number", value: 1 });
   });
 });

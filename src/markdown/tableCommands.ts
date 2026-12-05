@@ -18,22 +18,10 @@ function columnAt(table: MarkdownTableRecord, cursor: number): number | null {
   for (const row of rows) {
     for (let index = 0; index < row.length; index++) {
       const cell = row[index];
-      // Closed interval [sourceFrom, sourceTo]: tables.ts's TableCell.sourceTo
-      // is the position right *after* a cell's last trimmed character (before
-      // any trailing padding space and the delimiter pipe), so the ordinary
-      // cursor rest position right after typing or clicking a word sits
-      // exactly at cursor === sourceTo. A strict `<` here excluded that
-      // everyday position from every cell, making add-column-right/
-      // delete-column silently no-op whenever the cursor was not left inside
-      // a cell's trailing padding. Adjacent cells can never collide under a
-      // closed interval on both ends: their trimmed spans are always
-      // separated by at least the delimiter pipe character itself.
       if (cursor >= (cell.sourceFrom ?? 0) && cursor <= (cell.sourceTo ?? 0))
         return index;
     }
   }
-  // Return null if cursor is not in any cell, rather than defaulting to last column
-  // This allows callers to handle the "no column found" case explicitly
   return null;
 }
 
@@ -42,13 +30,6 @@ function bodyRowAt(table: MarkdownTableRecord, cursor: number): number | null {
     const row = table.rows[index];
     const first = row[0]?.sourceFrom;
     const last = row.at(-1)?.sourceTo;
-    // Closed interval [first, last]; see columnAt's comment above for why a
-    // strict `<` against the row's last cell's sourceTo is wrong here too.
-    // For this row check the consequence is worse than a silent no-op: when
-    // the cursor sits at that ordinary end-of-row position, add-row-below
-    // fell through to `(row ?? -1) + 1`, splicing the new blank row in at
-    // index 0 (the very top of the table body) instead of below the row the
-    // cursor is actually in.
     if (
       first !== undefined &&
       last !== undefined &&
@@ -87,15 +68,15 @@ function edit(
       break;
     }
     case "add-column-right":
-      if (column === null) return null; // Cursor not in any cell
+      if (column === null) return null;
       columns.splice(column + 1, 0, { alignment: "default" });
       header.splice(column + 1, 0, "");
       for (const row of rows) row.splice(column + 1, 0, "");
       break;
     case "delete-column":
-      if (column === null) return null; // Cursor not in any cell
+      if (column === null) return null;
       if (columns.length <= 1) return null;
-      if (column < 0 || column >= columns.length) return null; // Safety check
+      if (column < 0 || column >= columns.length) return null;
       columns.splice(column, 1);
       header.splice(column, 1);
       for (const row of rows) row.splice(column, 1);
@@ -110,9 +91,6 @@ function edit(
   });
 }
 
-/** Resolves a table command against the scanner-confirmed table at `cursor`.
- * Unsupported locations and structurally unsafe deletes return null rather
- * than attempting a textual best-effort edit. */
 export function tableEditAtCursor(
   source: string,
   cursor: number,

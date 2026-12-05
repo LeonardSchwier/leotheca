@@ -49,11 +49,6 @@ function visiblePropertyKeys(
   return Array.from(keys.values());
 }
 
-/** Builds a `CollectionViewV1` for the given mode/groupBy/groupOrder.
- * When `existing` is supplied (the view the user is editing), mode-specific
- * fields (`columns` for table, `fields` for card) are carried over so that
- * reordering a group column does not silently destroy the user's column or
- * field selections. */
 export function viewForMode(
   mode: Exclude<CollectionViewV1["mode"], "kanban">,
   groupBy: string | undefined,
@@ -86,9 +81,6 @@ interface GroupColumn {
 }
 
 const UNASSIGNED_KANBAN_COLUMN = "__leotheca_unassigned__";
-/** Sentinel groupBy value for folder-based board grouping (competitor scan,
- * common Kanban-board precedent in other note apps). The schema already stores
- * groupBy as a free-form string, so no decode or type change is needed. */
 export const FOLDER_GROUP_BY = "file.folder";
 
 function folderColumnKey(note: NoteRecord): string {
@@ -97,10 +89,6 @@ function folderColumnKey(note: NoteRecord): string {
     : UNASSIGNED_KANBAN_COLUMN;
 }
 
-/** Builds a stable read-only board. Group by a frontmatter property (lists
- * and unsupported YAML join Unassigned) or by the note's containing folder
- * (`FOLDER_GROUP_BY`). Notes in the workspace root (empty folder) join
- * Unassigned for folder grouping. */
 export function groupResults(
   results: NoteRecord[],
   groupBy: string,
@@ -118,14 +106,6 @@ export function groupResults(
             ? property.value.trim()
             : UNASSIGNED_KANBAN_COLUMN;
         })();
-    // Property values are grouped case-insensitively, matching how filter
-    // queries and sorting already treat them (collectionQuery.ts's `fold`/
-    // `sortValue`): otherwise notes whose frontmatter capitalizes the same
-    // value differently ("Work" vs "work") would silently fragment into
-    // separate columns instead of the one a `status is Work` filter would
-    // match them all under. Folder paths stay case-sensitive -- two
-    // differently-cased folders are genuinely different directories on a
-    // case-sensitive filesystem, not the same value written inconsistently.
     const key =
       value === UNASSIGNED_KANBAN_COLUMN || byFolder
         ? value
@@ -167,8 +147,6 @@ export function groupResults(
     );
   });
 
-  // For drag-and-drop, the Unassigned column must always exist as a drop
-  // target, even when no notes are currently unassigned.
   if (!byFolder && !sortedAll.some((c) => c.key === UNASSIGNED_KANBAN_COLUMN)) {
     sortedAll.push({
       key: UNASSIGNED_KANBAN_COLUMN,
@@ -298,9 +276,6 @@ interface GroupSectionProps {
   children: ComponentChildren;
 }
 
-/** A collapsible section heading one group of results; the collapse state is
- * per-render (not persisted) — the grouping itself persists in the
- * collection's view, which is what the tests and the constitution require. */
 function GroupSection({ column, children }: GroupSectionProps) {
   const [collapsed, setCollapsed] = useState(false);
   return (
@@ -595,7 +570,6 @@ function KanbanView({
     const notePath = event.dataTransfer.getData(DRAG_MIME_TYPE);
     if (!notePath) return;
 
-    // No-op if the note is already in this column
     const currentColumn = columns.find((c) =>
       c.notes.some((n) => n.path === notePath),
     );
@@ -608,12 +582,9 @@ function KanbanView({
     if (!property) return;
     if (property.kind === "readonly" || property.kind === "list") return;
 
-    // Unassigned means clear the value; otherwise set the column's value
     const targetValue =
       column.key === UNASSIGNED_KANBAN_COLUMN ? "" : column.label;
-    void onEditProperty(note, property, targetValue).catch(() => {
-      // Edit failure is surfaced via the existing error path; do not crash
-    });
+    void onEditProperty(note, property, targetValue).catch(() => {});
   }
 
   return (
@@ -688,9 +659,6 @@ function KanbanView({
   );
 }
 
-/** F09 Phase 2 result surface. Switching modes persists into the collection
- * definition; table property cells edit only fields the shared lossless
- * frontmatter parser already marks editable. */
 interface GroupOrderMenuProps {
   groupBy: string;
   results: NoteRecord[];
@@ -700,10 +668,6 @@ interface GroupOrderMenuProps {
   onViewChange: (view: CollectionViewV1) => void | Promise<void>;
 }
 
-/** F11 — Manual group management menu. Shows the current group columns
- * (derived from the results) with up/down/hide buttons. Hiding a column
- * removes it from `groupOrder`; moving one reorders it. The menu is a
- * dropdown activated by a "Manage groups" button. */
 function GroupOrderMenu({
   groupBy,
   results,
@@ -714,7 +678,6 @@ function GroupOrderMenu({
 }: GroupOrderMenuProps) {
   const [open, setOpen] = useState(false);
 
-  // Compute the display order of columns (what groupResults would produce).
   const displayColumns = groupResults(results, groupBy, currentOrder).filter(
     (c) => c.key !== UNASSIGNED_KANBAN_COLUMN,
   );

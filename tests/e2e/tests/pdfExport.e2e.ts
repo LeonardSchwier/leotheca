@@ -5,8 +5,6 @@ test("Export note to PDF opens the print dialog on a paginated document with ren
   app,
 }) => {
   const { page } = app;
-  // Chromium headless has no print dialog: record what the throwaway print
-  // iframe would have printed instead of calling the real window.print().
   await page.addInitScript(() => {
     const w = window as unknown as { __printed: unknown[] };
     w.__printed = [];

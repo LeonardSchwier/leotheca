@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""Behavioral lease tests, including real competing fast-forward Git pushes.
-
-Run: PYTHONDONTWRITEBYTECODE=1 python3 scripts/test_agent_ledger.py
-Set TMPDIR to a writable workspace directory when the system temp dir is denied.
-"""
-
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import importlib.util
@@ -122,11 +116,8 @@ class LeaseTests(unittest.TestCase):
         second = self.claim(title="Beta", agent="session-b", touch=["src/beta", "master-spec.md", "CHANGELOG.md"])
         self.commit()
         self.assertIn("master-spec.md", second["touch"])
-        # both owners stay valid: the shared file is not a conflict on check either
         self.assertTrue(self.owned("check", first)["valid"])
         self.assertTrue(self.owned("check", second)["valid"])
-        # everything else still conflicts: another path of the first claim,
-        # the whole repository, and ROADMAP.md next to a held path
         with self.assertRaisesRegex(ledger.LedgerError, "overlap"):
             self.claim(title="Gamma", agent="session-c", touch=["src/alpha"])
         with self.assertRaisesRegex(ledger.LedgerError, "overlap"):
@@ -210,7 +201,6 @@ class LeaseTests(unittest.TestCase):
         self.commit()
         with self.assertRaisesRegex(ledger.LedgerError, "not due"):
             self.claim(now=NOW + timedelta(minutes=64, seconds=59))
-        # Ownership is released, so another task may use the same scope now.
         self.claim(title="Beta", agent="session-b")
         self.commit()
         with self.assertRaisesRegex(ledger.LedgerError, "overlap"):
@@ -262,7 +252,6 @@ class LeaseTests(unittest.TestCase):
         self.commit()
         with self.assertRaisesRegex(ledger.LedgerError, "Scope now overlaps"):
             self.owned("check", active, now=later)
-        # A conflicting owner can still release safely instead of being trapped.
         self.owned("release", active, now=later, note="Yield to newly observed legacy scope")
         self.commit()
         with self.assertRaisesRegex(ledger.LedgerError, "overlap"):
@@ -401,14 +390,12 @@ class LeaseTests(unittest.TestCase):
         self.assertEqual(sum(result.returncode == 0 for result in results), 1)
         winner = next(entry for entry, result in zip(competitors, results) if result.returncode == 0)
         loser = next(entry for entry, result in zip(competitors, results) if result.returncode != 0)
-        # Discard only this isolated test contender's unaccepted claim commit.
         git(loser[0], "fetch", "-q", "origin", "main")
         git(loser[0], "reset", "--hard", "origin/main")
         with self.assertRaisesRegex(ledger.LedgerError, "already claimed"):
             self.claim(agent=loser[1]["owner"], root=loser[0])
         with self.assertRaisesRegex(ledger.LedgerError, "Stale token"):
             self.act("check", root=loser[0], id=winner[1]["id"], token=loser[1]["token"])
-        # The winner may die without pushing a branch. Expiry alone permits recovery.
         recovered = self.claim(agent=loser[1]["owner"], root=loser[0], now=NOW + timedelta(minutes=95))
         self.assertEqual(recovered["id"], winner[1]["id"])
         self.assertNotEqual(recovered["token"], winner[1]["token"])
@@ -417,29 +404,22 @@ class LeaseTests(unittest.TestCase):
         self.assertEqual(git(remote, "for-each-ref", "refs/heads/agent/").stdout, "")
 
     def test_done_state_rejects_claimed_fields_and_invalid_branch(self):
-        """Regression: done-state entries must not carry owner/token, and branch must
-        start with agent/<id>/. Two entries in ROADMAP.md on main violated both rules,
-        breaking agent_ledger.py --root . list (which CI runs) on every push."""
         common = {"schema": 1, "state": "done", "touch": ["src"], "resources": []}
         item_id = "rm-" + "a" * 16
-        # 1. done + owner/token → must be rejected (the actual bug on main)
         bad_owner = {**common, "id": item_id, "owner": "sess-1", "token": "ab" * 16,
                      "branch": f"agent/{item_id}/x", "completed_by": "sess-1",
                      "completed_at": "2026-10-19T17:20:00Z"}
         with self.assertRaisesRegex(ledger.LedgerError, "Unknown agent-state fields|owner|token"):
             ledger.validate_state(bad_owner, "✅")
-        # 2. done + branch not starting agent/<id>/ → must be rejected
         bad_branch = {**common, "id": item_id,
                       "branch": "hermes-20261020T130000Z-crashhunt",
                       "completed_by": "sess-2", "completed_at": "2026-10-20T13:11:00Z"}
         with self.assertRaisesRegex(ledger.LedgerError, "branch"):
             ledger.validate_state(bad_branch, "✅")
-        # 3. Correct done state → must be accepted
         good = {**common, "id": item_id,
                 "branch": f"agent/{item_id}/abc123",
                 "completed_by": "sess-3", "completed_at": "2026-10-20T13:11:00Z"}
-        ledger.validate_state(good, "✅")  # no exception
-        # 4. done without completed_by → must be rejected
+        ledger.validate_state(good, "✅")
         missing_completed_by = {**common, "id": item_id,
                                 "branch": f"agent/{item_id}/abc123",
                                 "completed_at": "2026-10-20T13:11:00Z"}

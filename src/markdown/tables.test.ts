@@ -101,17 +101,14 @@ describe("scanMarkdownTables", () => {
   });
 
   it("preserves complete UTF-16 ranges for single-code-unit final characters", () => {
-    // Test with single ASCII character at end of cell (single code unit)
     const source = "| A | B |\n| --- | --- |\n| x | y |";
     const table = onlyTable(source);
     const cellX = table.rows[0][0];
     const cellY = table.rows[0][1];
 
-    // Single code unit characters should have source ranges that include the full character
     expect(source.slice(cellX.sourceFrom, cellX.sourceTo)).toBe("x");
     expect(source.slice(cellY.sourceFrom, cellY.sourceTo)).toBe("y");
 
-    // Test with emoji at end of cell (surrogate pair)
     const emojiSource = "| A | B |\n| --- | --- |\n| hello | 🎉 |";
     const emojiTable = onlyTable(emojiSource);
     const emojiCell = emojiTable.rows[0][1];

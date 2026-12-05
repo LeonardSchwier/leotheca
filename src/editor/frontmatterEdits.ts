@@ -16,13 +16,6 @@ export interface EditableScalarProperty extends EditableBase {
   kind: "scalar";
   value: string;
   style: ScalarStyle;
-  /** True when the source had no value at all after the colon (a bare
-   * `key:`, optionally followed only by whitespace and/or an inline
-   * comment). `replaceRange` then spans only that trailing whitespace, not
-   * a `": "` separator -- none exists in the source to reuse -- so
-   * `updateFrontmatterProperty` must prepend one itself, or the written
-   * value would land immediately after the colon with no space
-   * (`key:value`, not valid YAML block-mapping syntax). */
   sourceWasEmpty: boolean;
 }
 
@@ -65,7 +58,6 @@ const TOP_LEVEL_KEY = /^([A-Za-z0-9_.-]+):(.*)$/;
 const INDENTED_NONBLANK = /^\s+\S/;
 
 function findBlock(source: string): FrontmatterBlock | null {
-  // eslint-disable-next-line security/detect-unsafe-regex -- reviewed: lazy match to the next fence, linear in the frontmatter length
   const match = /^---(\r?\n)([\s\S]*?)(\r?\n)---(?:\r?\n)?/.exec(source);
   if (!match) return null;
   const contentStart = 3 + match[1].length;
@@ -199,23 +191,10 @@ function replaceRange(
   return source.slice(0, range.start) + replacement + source.slice(range.end);
 }
 
-/** Whether `source` starts with a YAML frontmatter delimiter block at all,
- * independent of whether any of its fields are safely editable. Used by
- * collections/collectionSelectors.ts for the "Has frontmatter" system
- * query field (spec/f09-smart-collections-property-views.md section 6.2),
- * which needs to distinguish "no frontmatter block" from "a frontmatter
- * block with only unsupported/empty content" the same way this file's own
- * `findBlock` already does for editing. */
 export function hasFrontmatterBlock(source: string): boolean {
   return findBlock(source) !== null;
 }
 
-/** The absolute character offset where `source`'s body starts, i.e. right
- * after its frontmatter block (delimiters and all) if it has one, or `0`
- * otherwise. Used by F04 Phase 4a's whole-note embed rendering
- * (`![[Note]]`, spec/f04-heading-block-links-embeds.md section 11.1: "the
- * note body after frontmatter"), reusing `findBlock`'s existing delimiter
- * detection rather than a second frontmatter-boundary scan. */
 export function frontmatterBodyStart(source: string): number {
   return findBlock(source)?.blockEnd ?? 0;
 }
@@ -291,11 +270,6 @@ export function parseFrontmatterProperties(
         i = j;
         continue;
       }
-      // No real value survives trimming, but the raw source between the
-      // colon and any inline comment/line-end may still hold whitespace
-      // (`key: \n`, `key:   \n`): extend the range through it so a later
-      // update replaces that whitespace too, rather than leaving it behind
-      // as a stray trailing space once a value is written in its place.
       const emptyValueEnd = line.start + colon + 1 + beforeComment.length;
       properties.push({
         kind: "scalar",

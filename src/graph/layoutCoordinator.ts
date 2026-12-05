@@ -14,13 +14,6 @@ export type LayoutComputer = (
   height: number,
 ) => Map<string, Point>;
 
-/**
- * Coalesces graph layout requests into one microtask and gives each request a
- * generation. Only the newest generation may publish. The second authority
- * check after compute also protects against a testable re-entrant/newer request
- * during computation, so stale graph or workspace results never replace the
- * latest requested view.
- */
 export function createGraphLayoutCoordinator(
   compute: LayoutComputer = computeLayout,
 ) {

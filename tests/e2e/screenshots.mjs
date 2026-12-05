@@ -1,24 +1,4 @@
 #!/usr/bin/env node
-/**
- * Regenerates the README screenshots from the current app.
- *
- * It drives the production frontend bundle (`vite build` + `vite preview`)
- * with the same in-page native-bridge mock the e2e suite uses
- * (support/bridgeMock.ts), over a small workspace of original sample notes
- * written for this script: no real names and no third-party text. Every
- * request that is not same-origin, a data URI or a blob fails the run, the
- * same offline rule the e2e fixtures enforce.
- *
- * Usage, from tests/e2e (after `npm ci` and `npm run install:browsers`):
- *
- *   node screenshots.mjs
- *
- * Output: documentation/screenshots/{split-view,command-palette,graph-view,
- * settings}.png (light) and the same names with a -dark suffix, optimised with
- * optipng when it is installed. The Flatpak metainfo links three of them. Needs Node 22.18 or newer: it imports the
- * TypeScript bridge mock directly.
- */
-/* global console, fetch, setTimeout, window */
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -34,7 +14,6 @@ const ORIGIN = `http://127.0.0.1:${PORT}`;
 const ROOT = "/sample/notes";
 const CONFIG = "/sample/config";
 
-/** Original sample notes; the wikilinks form the graph that gets shown. */
 const NOTES = {
   "Welcome.md": [
     "# Welcome to the Garden Notebook",
@@ -117,16 +96,25 @@ const NOTES = {
   ].join("\n"),
 };
 
-async function waitForServer() {
-  for (let i = 0; i < 100; i++) {
-    try {
-      if ((await fetch(ORIGIN)).ok) return;
-    } catch {
-      /* not up yet */
-    }
-    await new Promise((r) => setTimeout(r, 300));
-  }
-  throw new Error(`preview server did not start on ${ORIGIN}`);
+function previewServerReady(server) {
+  return new Promise((resolveReady, rejectReady) => {
+    let output = "";
+    server.stdout.on("data", (chunk) => {
+      output += chunk;
+      if (output.includes(ORIGIN)) resolveReady();
+    });
+    server.on("exit", (code) =>
+      rejectReady(
+        new Error(
+          `preview server exited with ${code} before serving ${ORIGIN}`,
+        ),
+      ),
+    );
+  });
+}
+
+async function settled(page) {
+  await page.evaluate(() => document.fonts.ready);
 }
 
 const SHOTS = ["split-view", "command-palette", "graph-view", "settings"];
@@ -141,7 +129,6 @@ function run(cmd, args, cwd) {
 
 async function main() {
   mkdirSync(outDir, { recursive: true });
-  // Always screenshot the current source, never a stale dist.
   run("npx", ["vite", "build"], repoRoot);
   const server = spawn(
     "npx",
@@ -154,12 +141,17 @@ async function main() {
       String(PORT),
       "--strictPort",
     ],
-    { cwd: repoRoot, stdio: "ignore" },
+    {
+      cwd: repoRoot,
+      stdio: ["ignore", "pipe", "inherit"],
+      env: { ...process.env, NO_COLOR: "1" },
+    },
   );
+  const ready = previewServerReady(server);
   const violations = [];
   const browser = await chromium.launch();
   try {
-    await waitForServer();
+    await ready;
     for (const theme of ["light", "dark"]) {
       const context = await browser.newContext({
         viewport: { width: 1280, height: 800 },
@@ -192,8 +184,6 @@ async function main() {
         files: NOTES,
         theme,
       });
-      // The mock names its workspace profile "E2E Notes"; show a neutral name
-      // by rewriting it in the config the app reads (support/ stays untouched).
       await page.addInitScript((name) => {
         const internals = window.__TAURI_INTERNALS__;
         const real = internals.invoke;
@@ -216,8 +206,6 @@ async function main() {
       await page.goto(ORIGIN);
       await page.locator(`[data-tree-path="${ROOT}/Welcome.md"]`).waitFor();
 
-      // Build the link index (the app does so when a panel needing it opens),
-      // then go back to the file tree.
       await nav.getByRole("button", { name: "Tags" }).click();
       await page.getByText("garden", { exact: true }).first().waitFor();
       await nav.getByRole("button", { name: "Files" }).click();
@@ -228,30 +216,38 @@ async function main() {
 
       await page.getByRole("radio", { name: "Split" }).click();
       await page.locator(".cm-content").waitFor();
-      await page.waitForTimeout(500);
+      await page.getByRole("heading", { name: /Garden Notebook/ }).waitFor();
+      await settled(page);
       await shot("split-view");
 
       await page.keyboard.press("Control+k");
       const palette = page.getByPlaceholder("Type a command...");
       await palette.waitFor();
-      await page.waitForTimeout(500);
+      await settled(page);
       await shot("command-palette");
       await page.keyboard.press("Escape");
       await palette.waitFor({ state: "hidden" });
 
       await nav.getByRole("button", { name: "Graph view" }).click();
-      await page.waitForTimeout(2500); // let the force layout settle
+      await page.getByRole("button", { name: "Close graph" }).waitFor();
+      await page.waitForFunction(() => {
+        const canvas = document.querySelector("canvas");
+        return canvas !== null && canvas.width > 0 && canvas.height > 0;
+      });
+      await settled(page);
       await shot("graph-view");
 
       await page.getByRole("button", { name: "Close graph" }).click();
       await nav.getByRole("button", { name: "Settings" }).click();
-      await page.waitForTimeout(500);
+      await page.getByRole("button", { name: "Close settings" }).waitFor();
+      await settled(page);
       await shot("settings");
 
       await context.close();
     }
   } finally {
     await browser.close();
+    server.stdout.destroy();
     server.kill();
   }
   if (violations.length > 0)

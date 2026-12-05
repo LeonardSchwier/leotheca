@@ -32,8 +32,6 @@ describe("detectHighlightColor", () => {
   });
 
   it("does not treat an unrecognized emoji as a color", () => {
-    // 😀 (U+1F600) is a real emoji but not one of the five recognized
-    // color codes.
     expect(detectHighlightColor("\u{1F600}rest")).toEqual({
       text: "\u{1F600}rest",
     });
@@ -60,8 +58,6 @@ describe("detectHighlightColor", () => {
   });
 
   it("handles a lone high surrogate at the start without throwing", () => {
-    // An unpaired surrogate is technically invalid Unicode but must never
-    // crash the renderer on user-typed content.
     expect(() => detectHighlightColor("\uD83D")).not.toThrow();
     expect(detectHighlightColor("\uD83D").color).toBeUndefined();
   });

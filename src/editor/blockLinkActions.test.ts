@@ -25,10 +25,6 @@ describe("uniqueBlockId", () => {
   });
 
   it("never returns an id whose lowercase key already exists, even under forced collisions", () => {
-    // Force the first several attempts to appear "already taken" by
-    // pre-seeding the existing-keys set with real generated ids, proving
-    // the retry loop actually re-checks each new draw rather than
-    // trusting the very first one.
     const seen = new Set<string>();
     for (let i = 0; i < 50; i++) {
       const id = uniqueBlockId(seen);

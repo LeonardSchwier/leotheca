@@ -42,11 +42,6 @@ describe("isImagePath", () => {
 
 describe("isTextFile", () => {
   it("treats a hidden file with no other dot as text, same as a no-extension file", () => {
-    // Regression: the ext-extraction previously produced "" for a basename
-    // whose only dot leads it (".gitignore"), and `!!"" && ...` is always
-    // false, so every such hidden file was misclassified as binary and
-    // excluded from search content matching, unlike an equivalent
-    // no-dot-at-all basename such as "README".
     expect(isTextFile("/vault/.gitignore", false)).toBe(true);
     expect(isTextFile("/vault/.env", false)).toBe(true);
     expect(isTextFile("/vault/.npmrc", false)).toBe(true);

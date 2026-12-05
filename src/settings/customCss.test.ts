@@ -3,7 +3,6 @@ import { applyCustomCss, removeCustomCss } from "./customCss";
 import { readTextFile } from "../workspace/tauriBridge";
 import { isPathWithinWorkspace, resolvePath } from "../workspace/paths";
 
-// Mock the dependencies
 vi.mock("../workspace/tauriBridge", () => ({
   readTextFile: vi.fn(),
 }));
@@ -17,7 +16,6 @@ describe("applyCustomCss", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(resolvePath).mockImplementation((p, ws) => ws + "/" + p);
-    // Clean up any existing style tag
     const existing = document.getElementById("leotheca-custom-css");
     if (existing) {
       existing.remove();
@@ -58,8 +56,6 @@ describe("applyCustomCss", () => {
     const result = await applyCustomCss("/workspace", ".leotheca/custom.css");
 
     expect(result).toBe(true);
-    // The relative path must be resolved to an absolute path before being
-    // passed to readTextFile (and isPathWithinWorkspace).
     expect(readTextFile).toHaveBeenCalledWith(
       "/workspace/.leotheca/custom.css",
     );

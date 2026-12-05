@@ -2,8 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAndOpen } from "./quickCreate";
 
 describe("createAndOpen", () => {
-  // jsdom never fires a window "unhandledrejection" event, so listen where
-  // Node reports it: a rejection nobody handled.
   const unhandled = vi.fn();
 
   beforeEach(() => {

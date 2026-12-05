@@ -5,25 +5,11 @@ interface RenamePreviewDialogProps {
   oldPath: string;
   newPath: string;
   plan: RenamePlan;
-  /** Error message from a failed applyRenamePlan call, if any. */
   applyError?: string;
   onContinue: () => void;
   onCancel: () => void;
 }
 
-/**
- * F03 Phase 2b-i's read-only Review step (spec/f03-link-integrity-refactor-center.md
- * section 9.2), shown by `useRenamePreview.ts` only when the plan actually
- * has something to review. Continuing performs no mutation itself: the
- * caller's own already-existing `renameEntry` call (unchanged by this
- * phase) is what actually renames the file and, today, still leaves every
- * listed link exactly as shown here, not yet rewritten automatically. The
- * Apply step that would do that rewrite (spec's own Phase 3, "Transaction
- * executor and recovery": mutation lock, preflight, journal, rollback) is
- * explicit follow-up scope, kept out of this dialog entirely rather than
- * a button that would need to stay disabled, per this feature's own
- * "keep Apply disabled until journal and rollback tests pass" instruction.
- */
 export function RenamePreviewDialog({
   oldPath,
   newPath,
@@ -88,7 +74,6 @@ export function RenamePreviewDialog({
             </ul>
           </div>
         )}
-        {/* F03 Phase 2b-ii: Markdown link edits */}
         {(plan.markdownEdits?.length ?? 0) > 0 && (
           <div class="rename-preview-section">
             <h3>
@@ -115,7 +100,6 @@ export function RenamePreviewDialog({
             </ul>
           </div>
         )}
-        {/* F03 Phase 2b-ii: Blocked Markdown links */}
         {(plan.markdownBlocked?.length ?? 0) > 0 && (
           <div class="rename-preview-section">
             <h3>

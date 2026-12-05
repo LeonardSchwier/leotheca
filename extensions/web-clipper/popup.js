@@ -1,6 +1,3 @@
-/* global document */
-
-// Firefox exposes `browser`; Chrome exposes `chrome` (and `browser` only in recent versions).
 const api = globalThis.browser ?? globalThis.chrome;
 const titleInput = document.querySelector("#title");
 const includeSourceInput = document.querySelector("#include-source");

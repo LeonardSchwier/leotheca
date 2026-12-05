@@ -47,8 +47,6 @@ test("choosing German switches the language, sets the document language and is p
   await page.getByRole("button", { name: "Deutsch", exact: true }).click();
 
   await expect(page.locator("html")).toHaveAttribute("lang", "de");
-  // The row is now labelled in German, and the language names stay as they were.
-  // The Theme row has a "System folgen" button too, so look inside the Language row.
   await expect(page.getByText("Sprache", { exact: true })).toBeVisible();
   const languageRow = page
     .locator(".settings-row")

@@ -8,28 +8,11 @@ interface ExternalFileViewProps {
   name: string;
   content: string;
   opening: boolean;
-  /** Message from the most recent failed `onOpenAsWorkspace` attempt, or
-   * `null` before any attempt or after a successful one closed this view.
-   * Cleared by the caller on retry and on close. */
   error: string | null;
   onClose: () => void;
   onOpenAsWorkspace: () => void;
 }
 
-/** ROADMAP.md's "Open a Markdown file from outside the workspace via OS
- * file association": the read-only scratch view its acceptance sketch
- * calls for when an externally-opened note resolves outside every known
- * workspace (or no workspace is open at all yet). Deliberately never
- * editable and never routed through the ordinary tab/save machinery:
- * every save path in this app (workspace settings, autosave,
- * `writeWorkspaceTextFile`) assumes its target is inside the active
- * workspace root, and this note by definition is not, so presenting it as
- * an ordinary editable tab would either silently fail every save or
- * require quietly widening what "inside the workspace" means -- exactly
- * what the roadmap entry itself warns against. `onOpenAsWorkspace` is the
- * one sanctioned way out of read-only: once its parent folder becomes the
- * active workspace, the file is opened again through the ordinary path
- * and this view is no longer involved. */
 export function ExternalFileView({
   path,
   name,
@@ -121,12 +104,7 @@ export function ExternalFileView({
               />
             )}
             {backlinksOpen && (
-              <BacklinksPanel
-                path={path}
-                onOpenFile={() => {
-                  /* external file: no workspace to open from */
-                }}
-              />
+              <BacklinksPanel path={path} onOpenFile={() => {}} />
             )}
           </div>
         </div>

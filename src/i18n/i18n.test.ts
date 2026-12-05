@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   activeLocale,
@@ -62,7 +61,6 @@ describe("resolveLocale", () => {
     expect(resolveLocale("system", ["fr-FR", "ja"])).toBe("en");
     expect(resolveLocale("system", [])).toBe("en");
     expect(resolveLocale("system", [""])).toBe("en");
-    // Object prototype names are not languages.
     expect(resolveLocale("system", ["constructor", "toString"])).toBe("en");
   });
 });
@@ -103,10 +101,7 @@ describe("t", () => {
     } finally {
       german["welcome.title"] = original;
     }
-    // A key unknown to every catalog returns the key itself.
     expect(t("no.such.key" as never)).toBe("no.such.key");
-    // Names every object inherits are not keys: they must not return a
-    // function, and must not break interpolation.
     for (const inherited of ["constructor", "toString", "__proto__"]) {
       expect(t(inherited as never)).toBe(inherited);
       expect(t(inherited as never, { name: "x" })).toBe(inherited);

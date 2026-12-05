@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render } from "@testing-library/preact";
 import {
@@ -21,8 +20,6 @@ afterEach(() => {
   outlineAnnouncement.value = null;
 });
 
-// Every fixture below scans as a text note; noteTitle only matters to the
-// Copy link action's own tests, which set it explicitly.
 const noteTitle = "Note";
 
 describe("OutlinePanel", () => {
@@ -42,7 +39,6 @@ describe("OutlinePanel", () => {
     expect(getByText("Constraints")).toBeTruthy();
     expect(getByText("Delivery")).toBeTruthy();
     expect(getByText("Android")).toBeTruthy();
-    // Android is indented deeper than Delivery, its parent.
     const deliveryRow = getByText("Delivery").closest(
       ".outline-row",
     ) as HTMLElement;
@@ -106,8 +102,6 @@ describe("OutlinePanel", () => {
     );
     const filter = getByLabelText("Filter headings") as HTMLInputElement;
     fireEvent.input(filter, { target: { value: "Heading 3" } });
-    // "Heading 3" only literally matches the row itself here since none of
-    // these headings are nested (no ancestor chain to also keep visible).
     expect(getByText("Heading 3")).toBeTruthy();
     expect(queryByText("Heading 0")).toBeNull();
   });
@@ -210,8 +204,6 @@ describe("OutlinePanel: copy and insert heading-link actions (F06 Phase 3)", () 
       await Promise.resolve();
       await Promise.resolve();
     });
-    // A second copy re-announces (a new requestId), not a no-op repeat of
-    // the unchanged message, but each click still only announces once.
     expect(outlineAnnouncement.value?.message).toBe(
       "Copied link to Section one.",
     );
@@ -229,9 +221,6 @@ describe("OutlinePanel: copy and insert heading-link actions (F06 Phase 3)", () 
       fireEvent.click(
         getByRole("button", { name: "Copy link to Section one" }),
       );
-      // Two microtask hops: one for copyHeadingLink's own await on
-      // navigator.clipboard.writeText, one for handleCopy awaiting
-      // copyHeadingLink's returned promise in turn.
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -275,9 +264,6 @@ describe("OutlinePanel: copy and insert heading-link actions (F06 Phase 3)", () 
     const { getAllByLabelText } = render(
       <OutlinePanel content={content} noteTitle="My Note" />,
     );
-    // Both Copy link and Insert link share the disabled-reason text as
-    // their accessible name while disabled; two duplicate headings times
-    // two actions each is four matching buttons.
     const disabledButtons = getAllByLabelText(
       "This heading's text repeats elsewhere in the note, so a link to it would be ambiguous.",
     );
@@ -353,8 +339,6 @@ describe("OutlinePanel content updates", () => {
     act(() => {
       vi.advanceTimersByTime(50);
     });
-    // The first pending scan (74ms after its own schedule) never got to
-    // run since the second edit's effect cleanup cancelled its timer.
     expect(queryByText("Two")).toBeNull();
     expect(queryByText("Three")).toBeNull();
 
@@ -387,7 +371,6 @@ describe("OutlinePanel filter-count announcement (section 15.2)", () => {
     act(() => {
       vi.advanceTimersByTime(300);
     });
-    // "Heading 1", "Heading 11".."Heading 19" all match.
     expect(outlineAnnouncement.value?.message).toBe("11 headings match.");
   });
 
@@ -430,8 +413,6 @@ describe("OutlinePanel filter-count announcement (section 15.2)", () => {
     act(() => {
       vi.advanceTimersByTime(300);
     });
-    // Only "Heading 2" itself and "Heading 20".."Heading 24" match; the
-    // superseded "Heading 1" filter's own count (11) never gets announced.
     expect(outlineAnnouncement.value?.message).toBe("6 headings match.");
   });
 });

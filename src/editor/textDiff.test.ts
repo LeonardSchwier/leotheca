@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { minimalChange } from "./textDiff";
 
-/** Applies a TextChange the same way `EditorView.dispatch({ changes })`
- * would, so tests can assert on the resulting text rather than hand-
- * checking from/to/insert individually. */
 function applyChange(
   oldText: string,
   change: ReturnType<typeof minimalChange>,
@@ -24,9 +21,6 @@ describe("minimalChange", () => {
     const oldText = "hello world";
     const change = minimalChange(oldText, "hello brave world");
     expect(applyChange(oldText, change)).toBe("hello brave world");
-    // The unchanged "hello " prefix and "world" suffix should be excluded
-    // from the replaced range, which is what lets CodeMirror keep a
-    // cursor position inside them stable.
     expect(oldText.slice(0, change.from)).toBe("hello ");
     expect(oldText.slice(change.to)).toBe("world");
   });
@@ -59,9 +53,6 @@ describe("minimalChange", () => {
   });
 
   it("does not let overlapping prefix/suffix scans double-count on a short, repetitive change", () => {
-    // "aaa" -> "aa": naive independent prefix/suffix scans could each
-    // claim more of the string than actually differs; from must never
-    // exceed to.
     const change = minimalChange("aaa", "aa");
     expect(change.from).toBeLessThanOrEqual(change.to);
     expect(applyChange("aaa", change)).toBe("aa");
@@ -74,9 +65,6 @@ describe("minimalChange", () => {
       '---\ntitle: "New"\n---\n\nBody text the user is editing, cursor down here.';
     const change = minimalChange(oldText, newText);
     expect(applyChange(oldText, change)).toBe(newText);
-    // The body (everything from the blank line on) must be entirely
-    // outside the replaced range, so CodeMirror can map a cursor there
-    // through the change unaffected.
     const bodyStart = oldText.indexOf("\n\nBody");
     expect(change.to).toBeLessThanOrEqual(bodyStart);
   });

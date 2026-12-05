@@ -1,9 +1,3 @@
-/**
- * Tests for F03 Phase 3: Transaction executor and recovery
- * Covers mutation lock, preflight validation, journal entries,
- * execution flow, rollback capability, and startup recovery
- */
-
 import { describe, expect, it, beforeEach, vi } from "vitest";
 import {
   acquireMutationLock,
@@ -31,7 +25,6 @@ import type {
 } from "./renamePlan";
 import type { Bookmark } from "../bookmarks/types";
 
-// Helper to create a basic editor layout state
 function createEditorLayout(
   tabPaths: string[] = [],
   activePath: string | null = null,
@@ -53,7 +46,6 @@ function createEditorLayout(
   };
 }
 
-// Helper to create basic workspace settings
 function createWorkspaceSettings(
   lastOpenPaths: string[] = [],
   lastActivePath: string | null = null,
@@ -65,7 +57,6 @@ function createWorkspaceSettings(
   };
 }
 
-// Helper to create a mock RenamePlan
 function createMockRenamePlan(
   oldPath: string,
   newPath: string,
@@ -80,7 +71,6 @@ function createMockRenamePlan(
   };
 }
 
-// Helper to create mock platform options
 function createMockOptions({
   readNote = vi.fn().mockResolvedValue(""),
   writeNote = vi.fn().mockResolvedValue(undefined),
@@ -171,8 +161,6 @@ describe("renameExecutor - Journal Management", () => {
   });
 
   it("should clear completed operations from journal", () => {
-    // This test would need a completed operation
-    // For now, test that it doesn't fail with empty journal
     clearCompletedOperations();
     expect(getRenameJournal()).toHaveLength(0);
   });
@@ -243,15 +231,15 @@ describe("renameExecutor - Preflight Validation", () => {
     const result = await preflightRename(
       "old.md",
       "new.md",
-      createMockRenamePlan("old.md", "new.md", [], []), // renamePlan - no edits, no blocks
+      createMockRenamePlan("old.md", "new.md", [], []),
       {
         editorLayout: createEditorLayout(),
         bookmarks: [],
         workspaceSettings: createWorkspaceSettings(),
-      }, // metadataMigrationPlan - same as current state
-      createEditorLayout(), // currentEditorLayout
-      [], // currentBookmarks
-      createWorkspaceSettings(), // currentWorkspaceSettings
+      },
+      createEditorLayout(),
+      [],
+      createWorkspaceSettings(),
     );
 
     expect(result.success).toBe(false);
@@ -290,7 +278,7 @@ describe("renameExecutor - Preflight Validation", () => {
       "new.md",
       createMockRenamePlan("old.md", "new.md", [], []),
       {
-        editorLayout: createEditorLayout(["new.md"], "new.md"), // migrated layout
+        editorLayout: createEditorLayout(["new.md"], "new.md"),
         bookmarks: [{ id: "1", kind: "file", label: "test", path: "new.md" }],
         workspaceSettings: createWorkspaceSettings(["new.md"], "new.md"),
       },
@@ -344,16 +332,11 @@ describe("renameExecutor - Complete Execution Flow", () => {
   });
 
   it("applies two wikilink edits in the same note without corrupting the second edit's position", async () => {
-    // A single note can link to the renamed note more than once; both
-    // edits' offsets are computed against this original content.
     const originalContent = "[[old]] and again [[old]] end";
     const firstFrom = originalContent.indexOf("[[old]]");
     const firstTo = firstFrom + "[[old]]".length;
     const secondFrom = originalContent.indexOf("[[old]]", firstTo);
     const secondTo = secondFrom + "[[old]]".length;
-    // Deliberately a different length than "[[old]]" so a stale offset
-    // (computed before the previous edit shifted the text) would corrupt
-    // the file instead of accidentally landing in the right place.
     const newText = "[[much-longer-new-name]]";
     const edits: PlannedWikiLinkEdit[] = [
       {
@@ -397,7 +380,6 @@ describe("renameExecutor - Complete Execution Flow", () => {
   });
 
   it("should fail when mutation lock cannot be acquired", async () => {
-    // First, acquire the lock
     acquireMutationLock();
 
     const mockOptions = createMockOptions();
@@ -419,7 +401,7 @@ describe("renameExecutor - Complete Execution Flow", () => {
     const mockOptions = createMockOptions();
     const result = await executeRenameOperation(
       "old.md",
-      "old.md", // Same path - should fail preflight
+      "old.md",
       createMockRenamePlan("old.md", "old.md", [], []),
       createEditorLayout(),
       [],
@@ -438,7 +420,6 @@ describe("renameExecutor - Rollback Capability", () => {
   });
 
   it("should detect incomplete operations", async () => {
-    // Start an operation but don't complete it
     startRenameOperation("old.md", "new.md");
 
     expect(hasIncompleteOperations()).toBe(true);
@@ -451,10 +432,8 @@ describe("renameExecutor - Rollback Capability", () => {
   });
 
   it("should rollback incomplete operations on startup recovery", async () => {
-    // Start an operation
     const entry = startRenameOperation("old.md", "new.md");
 
-    // Simulate some state changes that would need rollback
     const mockOptions = createMockOptions({
       renameFile: vi.fn().mockResolvedValue(undefined),
       readNote: vi.fn().mockResolvedValue("content"),
@@ -464,7 +443,6 @@ describe("renameExecutor - Rollback Capability", () => {
       saveWorkspaceSettings: vi.fn().mockResolvedValue(undefined),
     });
 
-    // Add some original state for rollback
     entry.originalWikilinks = [
       {
         path: "note.md",
@@ -480,7 +458,6 @@ describe("renameExecutor - Rollback Capability", () => {
       workspaceSettings: createWorkspaceSettings(["old.md"], "old.md"),
     };
 
-    // Mark as incomplete
     entry.completed = false;
 
     const result = await recoverFromIncompleteOperations(mockOptions);
@@ -555,10 +532,6 @@ describe("renameExecutor - Error Handling", () => {
   });
 
   it("rolls back a length-changing wikilink edit to the exact original content when a later step fails", async () => {
-    // The rewritten text ("[[much-longer-new-name]]") is deliberately a
-    // different length than the original ("[[old]]"): rollback must locate
-    // what to restore by the *written* text's actual length, not the
-    // pre-edit end offset, or it splices at the wrong position.
     const originalContent = "before [[old]] after";
     const from = originalContent.indexOf("[[old]]");
     const to = from + "[[old]]".length;
@@ -594,14 +567,6 @@ describe("renameExecutor - Error Handling", () => {
   });
 
   it("rollback does not corrupt a note whose own wikilink edit never actually landed", async () => {
-    // Two different notes each need one edit. The first note's write
-    // succeeds; the second note's *first* write attempt (the forward
-    // apply) fails, so the forward-apply loop never actually rewrites it.
-    // A later write attempt (rollback's) is allowed to succeed, so if
-    // rollback wrongly assumed the edit had landed and tried to "restore"
-    // it anyway, that corruption would actually be persisted and this test
-    // would catch it — a mock that always rejects for b.md would instead
-    // hide the bug by discarding rollback's (corrupted) write too.
     const contentA = "before [[old]] after";
     const contentB = "before [[old]] after";
     const fromA = contentA.indexOf("[[old]]");
@@ -642,26 +607,12 @@ describe("renameExecutor - Error Handling", () => {
     );
 
     expect(result.success).toBe(false);
-    // a.md's edit landed, then got rolled back to its exact original text.
     expect(store["a.md"]).toBe(contentA);
-    // b.md's edit never landed; rollback must recognize that (rather than
-    // assume the never-written newText is sitting there) and leave it
-    // untouched, never attempting a second, corrupting write.
     expect(store["b.md"]).toBe(contentB);
     expect(bWriteAttempts).toBe(1);
   });
 
   it("rolls back both occurrences when a note has two length-changing wikilink edits", async () => {
-    // Mirrors "applies two wikilink edits in the same note without
-    // corrupting the second edit's position" (forward apply), but for
-    // rollback: both edits' offsets are computed against the *original*
-    // content, and the forward apply already landed successfully (making
-    // both replacement texts a different length than the originals) before
-    // the file rename step fails and triggers rollback. Restoring the
-    // second (higher-offset) occurrence by its stale original offset would
-    // land inside the first occurrence's already-longer replacement text,
-    // fail its `verify` guard, and silently leave the corrupted text in
-    // place.
     const originalContent = "[[old]] and again [[old]] end";
     const firstFrom = originalContent.indexOf("[[old]]");
     const firstTo = firstFrom + "[[old]]".length;
@@ -691,8 +642,6 @@ describe("renameExecutor - Error Handling", () => {
       writeNote: vi.fn(async (_path: string, content: string) => {
         stored = content;
       }),
-      // Forward apply (both edits) succeeds; the file rename step then
-      // fails, triggering rollback of the already-landed edits.
       renameFile: vi.fn().mockRejectedValue(new Error("disk full")),
     });
 
@@ -758,11 +707,6 @@ describe("renameExecutor - Error Handling", () => {
   });
 
   it("leaves the workspace consistent when the file rename fails after reference rewrites", async () => {
-    // This is the core transactional integrity test: if the file rename
-    // fails (e.g. disk full, permissions) after the reference rewrites and
-    // metadata migration have already been applied, the workspace must be
-    // rolled back to a consistent state. No broken links, no orphaned
-    // references, no partial metadata.
     const originalContent = "before [[old]] after";
     const from = originalContent.indexOf("[[old]]");
     const to = from + "[[old]]".length;
@@ -780,7 +724,6 @@ describe("renameExecutor - Error Handling", () => {
       writeNote: vi.fn(async (path: string, content: string) => {
         store[path] = content;
       }),
-      // File rename fails — this is the critical failure point
       renameFile: vi
         .fn()
         .mockRejectedValue(new Error("ENOSPC: no space left on device")),
@@ -808,25 +751,13 @@ describe("renameExecutor - Error Handling", () => {
     expect(result.success).toBe(false);
     expect(result.error).toContain("File rename failed");
 
-    // CRITICAL: The note content must be restored to its original state.
-    // If the rollback fails, the note would contain a broken [[new-name]]
-    // link pointing to a file that was never actually renamed.
     expect(store["note.md"]).toBe(originalContent);
 
-    // The journal entry should be marked as failed/incomplete so that
-    // startup recovery can handle it.
     expect(result.journalEntry?.completed).toBe(false);
     expect(result.journalEntry?.step).toBe("failed");
   });
 
   it("does not create a dangling reference when rename fails mid-operation and the user retries", async () => {
-    // Bug: the retry mechanism can nullify the caller reference. If a
-    // rename fails and the user retries, the second attempt must not
-    // operate on stale state or create a dangling reference.
-    // We simulate this by verifying that after a failed rename, the
-    // workspace state (editor layout, bookmarks) is restored to the
-    // pre-rename state, not left in the half-migrated state.
-
     const originalLayout = createEditorLayout(["old.md"], "old.md");
     const originalBookmarks: Bookmark[] = [
       { id: "1", kind: "file", label: "test", path: "old.md" },
@@ -859,7 +790,6 @@ describe("renameExecutor - Error Handling", () => {
       }),
     });
 
-    // First attempt fails
     const firstResult = await executeRenameOperation(
       "old.md",
       "new.md",
@@ -873,10 +803,8 @@ describe("renameExecutor - Error Handling", () => {
     expect(firstResult.success).toBe(false);
     expect(metadataWriteCount).toBeGreaterThan(0);
 
-    // Reset for the retry
     resetRenameExecutor();
 
-    // Second attempt (retry) — must not inherit stale state
     const retryOptions = createMockOptions({
       readNote: vi.fn().mockResolvedValue("[[old]] rest"),
       writeNote: vi.fn().mockResolvedValue(undefined),
@@ -896,9 +824,6 @@ describe("renameExecutor - Error Handling", () => {
       retryOptions,
     );
 
-    // The retry should succeed if the filesystem is available,
-    // and it must operate on the ORIGINAL state, not the half-migrated
-    // state from the failed first attempt.
     expect(secondResult.success).toBe(true);
     expect(retryOptions.renameFile).toHaveBeenCalledWith("old.md", "new.md");
   });
@@ -910,13 +835,6 @@ describe("applyRenamePlan - Rollback", () => {
   });
 
   it("rolls back both occurrences in one note when a later file's write fails", async () => {
-    // Same underlying bug as executeRenameOperation's rollback, but through
-    // applyRenamePlan's own independent rollback code path (used by the
-    // lighter useRenamePreview "Apply" flow, not the full transactional
-    // executeRenameOperation). a.md gets two length-changing edits that
-    // both land; b.md's write then fails, triggering rollback of a.md's
-    // already-landed edits. Restoring the second occurrence by its stale
-    // pre-edit offset would fail `verify` and leave it corrupted.
     const contentA = "[[old]] and again [[old]] end";
     const firstFrom = contentA.indexOf("[[old]]");
     const firstTo = firstFrom + "[[old]]".length;

@@ -1,9 +1,6 @@
 import { useMemo } from "preact/hooks";
 import { pickRandomQuote } from "./inspirationQuotes";
 
-// Picked once per mount, not once per module load, so a fresh quote shows
-// each time the editor area actually becomes empty, not just once per app
-// session.
 export function EmptyEditorState() {
   const quote = useMemo(() => pickRandomQuote(), []);
   return (

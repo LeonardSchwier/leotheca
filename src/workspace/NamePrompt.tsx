@@ -4,10 +4,6 @@ interface NamePromptProps {
   title: string;
   placeholder: string;
   initialValue?: string;
-  /** Label for the submit button. Defaults to "Create": most uses of this
-   * dialog are creating something, but a caller doing something else (e.g.
-   * renaming) should say so, the button previously always said "Create"
-   * even on the rename dialogs, which is exactly what this prop fixes. */
   submitLabel?: string;
   error: string | null;
   onSubmit: (name: string) => void;

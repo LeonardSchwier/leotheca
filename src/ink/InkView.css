@@ -1,12 +1,8 @@
-/**
- * Freehand Phase 2b: InkView styling
- */
-
 .ink-view {
   display: flex;
   flex-direction: column;
   height: 100%;
-  min-height: 0; /* Allow flex children to shrink */
+  min-height: 0;
   background: var(--bg-raised);
 }
 
@@ -134,11 +130,10 @@
 
 .ink-surface-container {
   flex: 1;
-  min-height: 0; /* Allow flex children to shrink */
+  min-height: 0;
   position: relative;
 }
 
-/* Ensure InkSurface fills its container */
 .ink-surface-container .ink-surface {
   width: 100%;
   height: 100%;
@@ -146,7 +141,6 @@
   display: block;
 }
 
-/* Tool icon placeholders (can be replaced with actual icons) */
 .ink-tool-icon {
   display: inline-block;
   width: 1rem;

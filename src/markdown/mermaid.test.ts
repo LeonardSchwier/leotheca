@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("mermaid", () => ({
@@ -47,8 +46,6 @@ describe("app theme", () => {
 });
 
 describe("renderMermaidToSvg theming", () => {
-  // Regression: the renderer used to be initialized once with no theme, so
-  // every diagram stayed light on a dark app.
   it("draws with the dark mermaid theme in a dark app and re-initializes on a flip", async () => {
     vi.mocked(mermaid.render).mockResolvedValue({ svg: SVG } as never);
     await renderMermaidToSvg("graph TD; A-->B", "dark");

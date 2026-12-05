@@ -1,25 +1,30 @@
-/**
- * Desktop "Export note to PDF…": the already-rendered Preview HTML (math and
- * mermaid diagrams included) is wrapped in a paginated, print-optimized
- * document and handed to the webview's own print dialog, whose "Save as PDF"
- * destination writes the file. Reuses `printNote.ts` (iframe, stylesheet) and
- * `exportNoteHtml.ts` (image inlining); there is no second renderer and no
- * new dependency. Android has its own device-bound item and is not touched.
- */
-
 import katexCss from "katex/dist/katex.min.css?inline";
 import { inlineLocalImages } from "./exportNoteHtml";
 import { buildPrintDocument, printNoteHtml } from "./printNote";
 
 const MAX_FILE_NAME_LENGTH = 120;
 
-/** A note name made safe as the proposed PDF file name: path separators,
- * reserved and control characters become spaces, the result is trimmed and
- * is never empty or only dots. */
+const FILE_NAME_RESERVED_CHARACTERS = new Set('\\/:*?"<>|');
+const LAST_C0_CONTROL_CODE = 0x1f;
+const DELETE_CODE = 0x7f;
+
+function isFileNameUnsafe(character: string): boolean {
+  const code = character.charCodeAt(0);
+  return (
+    code <= LAST_C0_CONTROL_CODE ||
+    code === DELETE_CODE ||
+    FILE_NAME_RESERVED_CHARACTERS.has(character)
+  );
+}
+
+function replaceFileNameUnsafeCharacters(title: string): string {
+  return Array.from(title, (character) =>
+    isFileNameUnsafe(character) ? " " : character,
+  ).join("");
+}
+
 export function pdfFileName(title: string): string {
-  const cleaned = title
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, " ")
+  const cleaned = replaceFileNameUnsafeCharacters(title)
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, MAX_FILE_NAME_LENGTH)
@@ -41,17 +46,12 @@ const PDF_STYLESHEET = `
   .block-link-copy, .mermaid-placeholder:empty { display: none; }
 `;
 
-/** Pure: the full document the PDF is printed from. The title is the safe
- * file name, which print dialogs propose as the PDF name. */
 export function buildPdfDocument(title: string, bodyHtml: string): string {
   return buildPrintDocument(pdfFileName(title), bodyHtml, {
     extraCss: `${katexCss}\n${PDF_STYLESHEET}`,
   });
 }
 
-/** Resolves once every image in the print frame has loaded or failed and its
- * fonts are ready, or after `timeoutMs`, whichever comes first. Never
- * rejects: a missing `fonts` API or a broken image must not stop the export. */
 export function waitForPrintAssets(
   win: Window,
   timeoutMs = 5000,
@@ -93,15 +93,10 @@ export function waitForPrintAssets(
 }
 
 export interface ExportNotePdfDeps {
-  /** Overridable for tests. */
   inline?: (html: string) => Promise<string>;
-  /** Overridable for tests. */
   print?: typeof printNoteHtml;
 }
 
-/** Opens the print dialog on the PDF document for `bodyHtml`. Rejects only
- * when printing itself fails; image inlining problems fall back to the
- * original HTML. */
 export async function exportNotePdf(
   title: string,
   bodyHtml: string,
@@ -112,9 +107,7 @@ export async function exportNotePdf(
   let html = bodyHtml;
   try {
     html = await inline(bodyHtml);
-  } catch {
-    // keep the original HTML: images may not display, the text still prints
-  }
+  } catch {}
   await print(pdfFileName(title), html, {
     buildDocument: buildPdfDocument,
     waitForAssets: waitForPrintAssets,

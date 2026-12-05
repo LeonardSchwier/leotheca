@@ -27,8 +27,6 @@ fn map_io_error(error: io::Error) -> String {
     mutation_error(code, error.to_string())
 }
 
-/// The audit's F1 binding for these commands (master-spec KG-001): the
-/// webview-supplied `workspace_root` must be the native active root.
 fn require_active_root(
     workspace_root: &str,
     active: &tauri::State<'_, ActiveWorkspaceRoot>,
@@ -93,11 +91,6 @@ fn nearest_existing_ancestor(path: &Path) -> (PathBuf, PathBuf) {
     (existing, suffix)
 }
 
-/// F-004's create-new/rename-no-replace commands use the same canonical
-/// workspace containment policy as the older workspace mutation commands.
-/// This module deliberately owns only the no-replace mutation contract; the
-/// older overwrite commands remain in commands.rs because saves of an already
-/// open note are intentional replacements rather than creates.
 fn resolve_within_workspace(workspace_root: &str, relative_path: &str) -> Result<PathBuf, String> {
     let resolved = resolve_within_workspace_unchecked(workspace_root, relative_path)?;
     if is_grant_store_name(&resolved) {
@@ -443,9 +436,6 @@ mod tests {
     }
 }
 
-/// Audit 2026-11-08 finding F1 (KG-001) for the no-replace commands: a
-/// `workspace_root` that is not the native active root is refused with the
-/// `outside_workspace` code before the disk is touched.
 #[cfg(test)]
 mod active_root_binding_tests {
     use super::*;
@@ -555,8 +545,6 @@ mod active_root_binding_tests {
     }
 }
 
-/// Audit 2026-11-08 finding F2: the scoped no-replace commands refuse the
-/// workspace grant registry's file name inside any workspace.
 #[cfg(test)]
 mod grant_store_protection_tests {
     use super::*;

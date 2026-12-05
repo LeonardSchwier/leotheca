@@ -21,9 +21,6 @@ describe("fuzzyScore", () => {
   });
 
   it("ranks word-start matches higher than mid-word matches", () => {
-    // "my project notes" vs "mpn"
-    // word-start: m(pos0), p(pos3), n(pos9) — all word-starts
-    // vs "mpn" in "myproject" — m(pos0), p(pos2), n(pos5) — only m is word-start
     const wordStart = fuzzyScore("mpn", "my project notes");
     const midWord = fuzzyScore("mpn", "myproject");
     expect(wordStart).toBeGreaterThan(midWord);
@@ -50,17 +47,14 @@ describe("fuzzyScore", () => {
   });
 
   it("handles special characters as non-word boundaries", () => {
-    // "/" is a non-word char, so "n" at position after "/" is a word-start
     expect(fuzzyScore("n", "my/notes")).toBeGreaterThan(0);
   });
 
   it("matches diacritic-free query against diacritic-bearing target", () => {
-    // "cafe" should match "café" (accents folded away)
     expect(fuzzyScore("cafe", "café")).toBeGreaterThan(0);
   });
 
   it("matches diacritic-bearing query against diacritic-free target", () => {
-    // "café" should match "cafe"
     expect(fuzzyScore("café", "cafe")).toBeGreaterThan(0);
   });
 
@@ -71,9 +65,7 @@ describe("fuzzyScore", () => {
   });
 
   it("folds multiple diacritics simultaneously", () => {
-    // "naïve" → "naive"
     expect(fuzzyScore("naive", "naïve approach")).toBeGreaterThan(0);
-    // "señor" → "senor"
     expect(fuzzyScore("senor", "señor notes")).toBeGreaterThan(0);
   });
 
@@ -83,13 +75,10 @@ describe("fuzzyScore", () => {
   });
 
   it("still rejects non-matching diacritic-free queries", () => {
-    // "xyz" should not match "café"
     expect(fuzzyScore("xyz", "café")).toBe(-1);
   });
 
   it("scores consecutive matches higher than gaps between matched chars", () => {
-    // 'ac' in 'abc' — consecutive
-    // vs 'ac' in 'axbc' — gap of 1 between them
     const consec = fuzzyScore("ac", "abc");
     const gap = fuzzyScore("ac", "axbc");
     expect(consec).toBeGreaterThan(gap);
@@ -116,9 +105,6 @@ describe("fuzzyFilter", () => {
 
   it("returns matching items sorted by score descending", () => {
     const result = fuzzyFilter("mp", notes, (n) => n.name);
-    // Both "my project" and "my project notes" match;
-    // "my project notes" has more matched chars so may rank higher —
-    // just verify both are present and non-matching items are excluded
     expect(result.length).toBeGreaterThanOrEqual(2);
     const names = result.map((n) => n.name);
     expect(names).toContain("my project");

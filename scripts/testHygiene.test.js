@@ -2,10 +2,6 @@ import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-// A test that changes a repository with a direct git call (instead of through
-// scripts/testGit.js) acts on the real repository when a git hook runs it,
-// because git exports GIT_DIR into hooks. That emptied main once. Direct calls
-// with a literal read-only subcommand are fine; anything else is not.
 const SKIP_DIRS = new Set([
   "node_modules",
   ".git",
@@ -31,7 +27,6 @@ const READ_ONLY = new Set([
   "show-ref",
 ]);
 
-/** Direct git spawns in `source` that are not a literal read-only subcommand. */
 export function riskyGitCalls(source) {
   const risky = [];
   for (const m of source.matchAll(

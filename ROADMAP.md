@@ -167,6 +167,15 @@ Items with an owner. An expired lease means the item can be recovered.
 
   </details>
 
+- ⬜ **Catch semgrep and CodeQL findings before a pull request merges**: Semgrep and CodeQL are not required checks, so PR 164 merged while semgrep failed on main (a removed `nosemgrep` exposed the preview's `dangerouslySetInnerHTML`); PR 166 fixed it. Decide whether to require both, or run semgrep in the pre-push gate.
+
+  <details>
+  <summary>Details</summary>
+
+  The semgrep workflow says registry rule packs change without a commit, which is why it is not required. Options: pin the rule packs (vendor them) and make the job required; or add `semgrep scan` to `scripts/verify-fast.sh` when semgrep is installed. CodeQL flagged pre-existing alerts in a touched file (`src/markdown/mermaid.ts`) only after merge as well.
+
+  </details>
+
 ### Blocked
 
 Items that wait for access or a decision outside the repository.

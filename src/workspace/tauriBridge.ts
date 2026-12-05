@@ -3,12 +3,6 @@ import * as desktop from "./tauriBridgeImpl";
 import * as android from "./capacitorBridgeImpl";
 import { isPathWithinWorkspace, relativePathBetween } from "./paths";
 
-/**
- * Platform dispatcher. Every other file in this project imports storage
- * and platform-info functions from this exact path (unchanged since the
- * desktop-only prototype), so switching implementations here is the only
- * place that needs to know Tauri and Capacitor exist.
- */
 const impl = Capacitor.isNativePlatform() ? android : desktop;
 
 export type WorkspaceMutationErrorCode =
@@ -18,7 +12,6 @@ export type WorkspaceMutationErrorCode =
   | "permission_denied"
   | "io_failure";
 
-/** Stable cross-platform mutation failure exposed to UI and retry logic. */
 export class WorkspaceMutationError extends Error {
   constructor(
     public readonly code: WorkspaceMutationErrorCode,
@@ -63,20 +56,10 @@ function trackMutation(operation: Promise<void>): Promise<void> {
   });
 }
 
-/** Whether this session is running on the Android/Capacitor bridge rather
- * than the Tauri desktop shell. A function, not a precomputed constant, so
- * callers that need platform-specific tuning (e.g. linking/store.ts's
- * read concurrency) get a value tests can freely override per case with
- * `vi.fn()`, rather than one baked in at this module's own import time. */
 export function isNativePlatform(): boolean {
   return Capacitor.isNativePlatform();
 }
 
-// A workspace transition cannot safely replace Android's synthetic
-// `/workspace` SAF grant while an older read, mutation, or attachment write
-// is still inside the native bridge. Track every workspace-facing operation
-// here, at the one boundary all callers already share, so the transition can
-// drain them without teaching every feature its own lifecycle registry.
 let activeWorkspaceOperations = 0;
 const workspaceOperationDrainWaiters = new Set<() => void>();
 
@@ -98,23 +81,8 @@ export function drainWorkspaceOperations(): Promise<void> {
 
 export const pickWorkspaceFolder = impl.pickWorkspaceFolder;
 
-// The transition layer calls this before it publishes a workspace, both on
-// startup and on every later workspace switch. Keep the active root beside
-// the platform grant at this same boundary: clear the capability before an
-// activation attempt, and publish it only after the underlying activation
-// succeeds. An autosave can therefore never reuse a root from a failed or
-// superseded grant activation.
 let activeWorkspaceRoot: string | null = null;
 
-// Mirrors `activeWorkspaceRoot` above onto the desktop's native
-// `ActiveWorkspaceRoot` Tauri state, which `write_text_file`/
-// `write_binary_file`'s containment gate checks (2026-09-22 security
-// review). Called directly on `desktop` rather than through `impl`:
-// Android has no Tauri backend at all for `setActiveWorkspaceRoot`'s
-// `invoke` call to reach, and no equivalent need for it (its own writes
-// never go through those two commands), so this stays a plain desktop-only
-// side effect instead of a third cross-platform interface method every
-// `capacitorBridgeImpl.ts` change would otherwise need to keep matching.
 async function syncNativeActiveWorkspaceRoot(
   path: string | null,
 ): Promise<void> {
@@ -127,10 +95,6 @@ export async function restoreWorkspaceAccess(
   token?: string,
 ): Promise<void> {
   activeWorkspaceRoot = null;
-  // Same clear-before-attempt/publish-only-after-success sequencing this
-  // function already applies to its own `activeWorkspaceRoot` above: the
-  // native mirror must never trust a root from a failed or superseded
-  // activation either.
   await syncNativeActiveWorkspaceRoot(null);
   await impl.restoreWorkspaceAccess(path, token);
   activeWorkspaceRoot = path;
@@ -224,13 +188,6 @@ export const deleteWorkspacePathPermanent: typeof impl.deleteWorkspacePathPerman
       impl.deleteWorkspacePathPermanent(workspaceRoot, relativePath),
     );
 
-/**
- * Saves an already-open workspace file through the active workspace
- * capability rather than the older unrestricted absolute-path writer.
- * This is intentionally an overwrite operation: the note already exists,
- * and F-003's save coordinator owns revision ordering. New file creation
- * uses the separate no-replace mutation contract from F-004.
- */
 export function writeActiveWorkspaceTextFile(
   path: string,
   contents: string,
@@ -255,14 +212,6 @@ export function writeActiveWorkspaceTextFile(
   );
 }
 
-/**
- * The binary counterpart to `writeActiveWorkspaceTextFile` above, for a
- * file whose content isn't a string -- currently PDF annotation saves
- * (`pdf/PdfViewer.tsx`). Same overwrite-only contract and same active-
- * workspace containment check; there is no separate save-coordinator
- * revision ordering for binary files the way F-003 has for note text, so
- * callers are responsible for not racing two saves of the same path.
- */
 export function writeActiveWorkspaceBinaryFile(
   path: string,
   data: Uint8Array,
@@ -287,8 +236,6 @@ export function writeActiveWorkspaceBinaryFile(
   );
 }
 
-// App-private config, app metadata, and status-bar appearance are not bound to
-// a selected workspace grant and therefore do not participate in the drain.
 export const getAppConfigFilePath = impl.getAppConfigFilePath;
 export const getAppVersion = impl.getAppVersion;
 export const fileSrc: typeof impl.fileSrc = (path: string) =>
@@ -298,7 +245,6 @@ export const getWorkspaceStats: typeof impl.getWorkspaceStats = (
 ) => trackWorkspaceOperation(impl.getWorkspaceStats(path));
 export const setStatusBarAppearance = impl.setStatusBarAppearance;
 
-// F05: Android share intent bridge
 export type {
   AndroidStagedAttachment,
   PendingShareData,
@@ -308,13 +254,9 @@ export type {
 export const getPendingShareData = impl.getPendingShareData;
 export const hasPendingShareData = impl.hasPendingShareData;
 
-// Android favorites-list home-screen widget; a no-op on desktop.
 export type { FavoritesWidgetEntry } from "./tauriBridgeImpl";
 export const updateFavoritesWidget = impl.updateFavoritesWidget;
 
-// OS file-association "Open with Leotheca" opens; a no-op on Android (see
-// ROADMAP.md's "Open a Markdown file from outside the workspace via OS
-// file association", Desktop only per its own acceptance sketch).
 export type { ExternalMarkdownFile } from "./tauriBridgeImpl";
 export const takePendingExternalFile = impl.takePendingExternalFile;
 export const onExternalFileOpen = impl.onExternalFileOpen;

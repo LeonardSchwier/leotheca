@@ -1,19 +1,4 @@
 #!/usr/bin/env node
-// Mechanical checks for rules that used to exist only as prose
-// (CONSTITUTION.md, documentation/PROJECT_RULES.md, skills/). One script so the
-// pre-commit hook, the pre-push hook and CI run the identical logic.
-//
-// Usage (run from the repository root):
-//   node scripts/check-rules.mjs lines   --staged | <base> <head>
-//   node scripts/check-rules.mjs files   --staged            (conflict markers, big files)
-//   node scripts/check-rules.mjs format  --staged | <base> <head>
-//   node scripts/check-rules.mjs commits <base> <head>
-//   node scripts/check-rules.mjs deps <base> <head>      (dependency-intake line)
-//   node scripts/check-rules.mjs licenses
-//   node scripts/check-rules.mjs workflows
-//
-// Every subcommand exits 0 when clean and 1 with a readable list otherwise.
-
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -22,10 +7,6 @@ import { checkCommitMessage } from "./commit-msg-check.mjs";
 
 const EM_DASH = "—";
 
-// Competitor product names are matched by hash so this file does not itself
-// break the rule it enforces (PROJECT_RULES: use "Market Solution #N" labels).
-// Lowercase tokens are matched case-insensitively; the exact-case list holds
-// names that are also ordinary English words.
 const sha = (s) => createHash("sha256").update(s).digest("hex").slice(0, 16);
 export const COMPETITOR_HASHES_ANYCASE = new Set([
   "4e2295dd929e424a",
@@ -52,12 +33,8 @@ export const COMPETITOR_HASHES_ANYCASE = new Set([
 ]);
 export const COMPETITOR_HASHES_EXACT = new Set(["73bcfe98830b53a1"]);
 
-// A line may opt out with this marker plus a reason, e.g. a literal on-disk
-// folder name an importer must recognise. The marker keeps exceptions visible.
 export const ALLOW_MARKER = "rules-allow:";
 
-// Ledger-managed or vendored paths: the roadmap quotes feature names, the lock
-// file and vendored runtime data are not authored prose.
 const CONTENT_EXEMPT = [
   /^ROADMAP\.md$/,
   /^\.agents\//,
@@ -76,7 +53,6 @@ const CONTENT_EXEMPT = [
 export const isContentExempt = (path) =>
   CONTENT_EXEMPT.some((re) => re.test(path));
 
-// Lock files and vendored/binary data hold long hashes that look like secrets.
 const SECRET_EXEMPT = [
   /^package-lock\.json$/,
   /^src-tauri\/Cargo\.lock$/,
@@ -87,10 +63,6 @@ const SECRET_EXEMPT = [
 export const isSecretExempt = (path) =>
   SECRET_EXEMPT.some((re) => re.test(path));
 
-// The ledger helper writes a random 32-hex claim token into ROADMAP.md
-// `agent-state` comments. That value is not a credential, but its field name
-// looks like one. Only that exact field shape is removed before scanning, so a
-// real secret on the same line, or anywhere else in ROADMAP.md, is still found.
 const LEDGER_LINE = /^\s*<!-- agent-state: \{.*\} -->\s*$/;
 const LEDGER_TOKEN = /"token":"[0-9a-f]{32}"/;
 export function lineSecretProblems(path, text) {
@@ -111,10 +83,6 @@ const BIG_FILE_ALLOWED = [
   /^resources\//,
 ];
 
-// Secret-shaped tokens in added lines. Deterministic, offline, and run by the
-// hook and by CI, so it works where gitleaks is not installed. gitleaks adds
-// broader coverage when present (hooks/pre-commit). Patterns are assembled from
-// fragments so this file never contains a match for itself.
 const PEM = "-----BEGIN ";
 export const SECRET_PATTERNS = [
   [new RegExp(`${PEM}(?:[A-Z]+ )?PRIVATE KEY-----`), "private key block"],
@@ -129,7 +97,6 @@ export const SECRET_PATTERNS = [
   ],
 ];
 
-/** Secret problems for one added line; `rules-allow:` is deliberately NOT honoured. */
 export function secretProblems(text) {
   return SECRET_PATTERNS.filter(([re]) => re.test(text)).map(
     ([, label]) => `possible secret: ${label}`,
@@ -144,7 +111,6 @@ export function findCompetitor(text) {
   return null;
 }
 
-/** Problems for one added line of text. */
 export function lineProblems(text) {
   if (text.includes(ALLOW_MARKER)) return [];
   const out = [];
@@ -155,7 +121,6 @@ export function lineProblems(text) {
   return out;
 }
 
-/** Parse `git diff -U0` output into {path, line, text} for added lines. */
 export function parseAddedLines(diff) {
   const added = [];
   let path = null;
@@ -242,7 +207,7 @@ function checkFiles(target) {
   ]);
   for (const { path, line, text } of parseAddedLines(diff)) {
     if (/^(<{7}|>{7})( |$)/.test(text) || /^={7}$/.test(text)) {
-      if (/\.md$/.test(path) && /^={7}$/.test(text)) continue; // setext underline
+      if (/\.md$/.test(path) && /^={7}$/.test(text)) continue;
       problems.push(`${path}:${line}: merge conflict marker`);
     }
   }
@@ -306,8 +271,6 @@ function isValidRev(rev) {
 }
 
 function checkCommits([base, head]) {
-  // A new branch (all-zero base) or a force push leaves no usable base: fall
-  // back to the tip commit rather than failing open or scanning all history.
   const range =
     /^0+$/.test(base) || !isValidRev(base)
       ? `${head}~1..${head}`
@@ -329,9 +292,6 @@ function checkCommits([base, head]) {
   return report("Commit messages", problems);
 }
 
-// Dependency intake (skills/security-and-static-analysis.md section 3): a new or
-// changed dependency needs a "Dependency-intake:" line in a commit message of
-// the range, stating existence, maintenance, source, license, install scripts.
 export function parsePackageDeps(json) {
   const out = {};
   let pkg;
@@ -377,7 +337,6 @@ export function parseCargoDeps(toml) {
   return out;
 }
 
-/** Names added or whose spec changed between two dependency maps. */
 export function changedDeps(before, after) {
   return Object.keys(after)
     .filter((k) => before[k] !== after[k])
@@ -421,17 +380,6 @@ function checkDeps([base, head]) {
   );
 }
 
-// Evidence trailers: the legal/text-rights check, the database skill and the
-// second-model review are procedures (skills/text-rights-and-legal-check.md,
-// skills/database-best-practices.md, skills/pdlc-playbook.md stage 6). This
-// makes the evidence mechanical: a push that touches the matching paths needs
-// the matching trailer in a commit message of the pushed range, like
-// "Dependency-intake:". It proves the author recorded the result, not that the
-// result is right; "Review: self-review: <reason>" stays allowed and visible.
-// Only added, copied, modified and renamed paths count (a deleted file has no
-// text left to check). Dependency manifests (package.json, lockfiles, Cargo
-// files) are deliberately not legal paths: the "Dependency-intake:" line and
-// the licenses job in rules.yml already record and verify the license decision.
 const LEGAL_PATHS = [
   /^README\.md$/,
   /^CHANGELOG\.md$/,
@@ -508,9 +456,6 @@ function checkTrailers([base, head]) {
   );
 }
 
-// A spec newly archived under spec/completed/ must end with a reflection: what
-// the item taught about the process, and what was done about it
-// (skills/pdlc-playbook.md, stage 8).
 export const REFLECTION_RE = /^Reflection: \S.{20,}/m;
 export function reflectionProblems(files) {
   return files
@@ -544,8 +489,6 @@ function checkReflection([base, head]) {
   );
 }
 
-// A spec newly archived under spec/completed/ must say which glossary terms it
-// added or sharpened, or "none" (skills/pdlc-playbook.md, stage 3; GLOSSARY.md).
 export const GLOSSARY_RE = /^Glossary: \S/m;
 export function glossaryProblems(files) {
   return files
@@ -579,10 +522,6 @@ function checkGlossary([base, head]) {
   );
 }
 
-// The shape of what agents read first. A 27B local model follows short files
-// with a clear description; a long skill is split, not tolerated. Limits are
-// set just above today's largest files so they stop growth rather than demand
-// a rewrite (skills/README.md, "Shape of a skill").
 export const SHAPE_LIMITS = {
   skillLines: 200,
   agentsLines: 40,
@@ -631,8 +570,6 @@ function checkShape() {
   return report("Skill and entry file shape", shapeProblems(files));
 }
 
-// SPDX identifiers acceptable for a free-software, source-built MIT project.
-// Anything else (including a missing license field) needs a human decision.
 const LICENSE_ALLOWED = new Set([
   "MIT",
   "MIT-0",
@@ -650,8 +587,6 @@ const LICENSE_ALLOWED = new Set([
   "EPL-2.0",
   "Python-2.0",
 ]);
-// Reviewed individually. khroma 2.1.0 declares no license field in the registry
-// metadata; its repository ships an MIT LICENSE file.
 const LICENSE_REVIEWED = {
   khroma:
     "MIT (LICENSE file in upstream repository; registry metadata is empty)",
@@ -664,7 +599,6 @@ export function licenseProblem(expr) {
     .split(/\s+(?:AND|OR)\s+/i)
     .map((s) => s.trim())
     .filter(Boolean);
-  // For OR, one acceptable alternative suffices; for AND every term must be acceptable.
   const isOr = /\sOR\s/i.test(expr);
   const ok = ids.map((i) => LICENSE_ALLOWED.has(i));
   const pass = isOr ? ok.some(Boolean) : ok.every(Boolean);
@@ -688,8 +622,6 @@ function checkLicenses() {
   return report("Dependency licenses", problems);
 }
 
-// Action references must name a version (a tag or SHA). Floating branch refs
-// let an upstream push change CI without a commit here.
 export function workflowRefProblems(text) {
   const problems = [];
   text.split("\n").forEach((l, i) => {
@@ -712,13 +644,8 @@ function checkWorkflows() {
   return report("Workflow action pinning", problems);
 }
 
-// A pull request body must carry the three headings of
-// .github/pull_request_template.md, so the squash commit (built from the body)
-// records what changed, the evidence, and how dangerous the merge is.
 export const PR_BODY_HEADINGS = ["Summary", "Evidence", "Merge danger"];
 
-// Scans instead of using a regex, so an unterminated "<!--" drops the rest of
-// the text and no half-removed marker survives.
 function stripHtmlComments(text) {
   let out = "";
   let at = 0;
@@ -733,7 +660,6 @@ function stripHtmlComments(text) {
 }
 
 export function prBodyProblems(body) {
-  // Comments in the template are instructions, not content.
   const text = stripHtmlComments(String(body ?? "").replace(/\r/g, ""));
   const problems = [];
   for (const name of PR_BODY_HEADINGS) {

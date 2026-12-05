@@ -1,13 +1,3 @@
-/**
- * Printing a note reuses the already-rendered Preview pane's HTML (see
- * `editor/MarkdownPreview.tsx`): the caller passes in the live preview
- * container's own `innerHTML` for the current note, and this module only
- * wraps it in a standalone print-friendly document and drives the
- * browser's native print dialog, rather than running a second
- * Markdown-to-HTML pipeline. Desktop only for now (see ROADMAP.md's
- * "Print/export a note on Android" item for the mobile phase).
- */
-
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, "&amp;")
@@ -66,9 +56,6 @@ const PRINT_STYLESHEET = `
   }
 `;
 
-/** Pure: builds the full standalone HTML document a note is printed
- * from. Exported mainly so it can be unit tested directly, without the
- * browser-only iframe/print orchestration below. */
 export function buildPrintDocument(
   title: string,
   bodyHtml: string,
@@ -88,33 +75,13 @@ export function buildPrintDocument(
 }
 
 export interface PrintNoteDeps {
-  /** Overridable for tests; defaults to the real `document`. */
   doc?: Document;
-  /** Overridable for tests, since jsdom has no real print implementation.
-   * Defaults to calling `win.print()` on the throwaway iframe's own
-   * window. */
   triggerPrint?: (win: Window) => void;
-  /** How long to keep the iframe alive after triggering print, so a
-   * webview that reads the document asynchronously (rather than
-   * synchronously inside `print()`) still has it available. Overridable
-   * so tests don't need a real timer. */
   cleanupDelayMs?: number;
-  /** Builds the document written into the iframe. Defaults to
-   * `buildPrintDocument`; the PDF export passes its own. */
   buildDocument?: (title: string, bodyHtml: string) => string;
-  /** Awaited after the document is written and before print is
-   * triggered (images and fonts). A rejection never blocks printing. */
   waitForAssets?: (win: Window) => Promise<void>;
 }
 
-/**
- * Prints `bodyHtml` (the current note's already-rendered Preview
- * `innerHTML`) as a standalone document, via a throwaway hidden iframe
- * rather than printing the whole app window: printing only this iframe's
- * content means the sidebar, tab bar, and any other open note are never
- * part of what the OS print dialog sees, without having to hide every
- * other element in the live app with `@media print` visibility rules.
- */
 export function printNoteHtml(
   title: string,
   bodyHtml: string,
@@ -156,9 +123,6 @@ export function printNoteHtml(
   iframeDoc.write(buildDocument(title, bodyHtml));
   iframeDoc.close();
 
-  // Cleans up as soon as the OS print dialog actually closes, on a
-  // webview that fires this for an iframe's own window; `cleanupDelayMs`
-  // below is only a fallback for one that doesn't.
   win.addEventListener("afterprint", cleanup);
 
   const print = () => {

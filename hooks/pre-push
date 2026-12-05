@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Pre-push gate. Fast by default (about a minute): rule checks over the pushed
-# commits, then scripts/verify-fast.sh. A gate that takes tens of minutes gets
-# bypassed with --no-verify, which protects nothing, so the slow full pipeline
-# is explicit:  PREPUSH_FULL=1 git push   or   npm run ci
-#
-# Pushes that only touch the roadmap or files under .agents skip the application
-# checks (they cannot affect the app); commit message rules still run.
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
@@ -15,15 +8,12 @@ failed=0
 app_changed=0
 checked=0
 
-# Snapshot before anything runs: a test or script run by this gate must not
-# change HEAD or the local git identity (git exports GIT_DIR into hooks, and a
-# test that ran git without clearing it once emptied main). Checked at the end.
-head_before="$(git rev-parse HEAD 2>/dev/null || true)"
-user_before="$(git config --local --get user.name 2>/dev/null || true)"
+head_before="$(git rev-parse HEAD)"
+user_before="$(git config --local --default "" --get user.name)"
 
 while read -r local_ref local_sha remote_ref remote_sha; do
   [ -z "${local_sha:-}" ] && continue
-  if [ "$local_sha" = "$ZERO" ]; then # branch deletion
+  if [ "$local_sha" = "$ZERO" ]; then
     case "$remote_ref" in
       refs/heads/main | refs/heads/master)
         echo "pre-push: BLOCKED deleting $remote_ref" >&2
@@ -34,7 +24,6 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   fi
   checked=1
 
-  # Main changes only through a merged pull request (skills/pull-request-delivery.md).
   case "$remote_ref" in
     refs/heads/main | refs/heads/master)
       echo "pre-push: BLOCKED direct push to $remote_ref. Push your work branch and open a pull request with auto-merge." >&2
@@ -45,11 +34,9 @@ while read -r local_ref local_sha remote_ref remote_sha; do
 
   base="$remote_sha"
   if [ "$base" = "$ZERO" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-    # New branch: compare against main, falling back to the tip commit alone.
     base="$(git merge-base "$local_sha" origin/main 2>/dev/null || echo "$local_sha~1")"
   fi
 
-  # Force push / history rewrite: the remote tip must be an ancestor of what we send.
   if [ "$remote_sha" != "$ZERO" ] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null \
     && ! git merge-base --is-ancestor "$remote_sha" "$local_sha"; then
     echo "pre-push: BLOCKED non-fast-forward update of $remote_ref (force push). Fetch, merge, retest, push normally." >&2
@@ -67,17 +54,15 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   node scripts/check-rules.mjs glossary "$base" "$local_sha" || failed=1
   node scripts/check-rules.mjs shape || failed=1
 
-  # The ledger branch is main plus roadmap and handoff files. Merging main into it
-  # (needed before a finish) must not look like an application change, so judge
-  # it by what it adds on top of main.
   app_base="$base"
   ledger_ref="refs/heads/$(grep -o '"ledger_branch": "[^"]*"' CONSTITUTION.md | sed 's/.*: "//;s/"$//')"
   if [ "$remote_ref" = "$ledger_ref" ]; then
-    # A tree that fetched only the ledger branch has an old origin/main and would
-    # judge the merged-in main commits as application changes. Refresh it first.
-    git fetch -q origin main >/dev/null 2>&1 || true
-    mb="$(git merge-base "$local_sha" origin/main 2>/dev/null || true)"
-    [ -n "$mb" ] && app_base="$mb"
+    if ! git fetch -q origin main; then
+      echo "pre-push: could not refresh origin/main; judging the ledger push against the local copy" >&2
+    fi
+    if mb="$(git merge-base "$local_sha" origin/main)"; then
+      app_base="$mb"
+    fi
   fi
   if git diff --name-only "$app_base" "$local_sha" | grep -v -E "$METADATA_RE" | grep -q .; then
     app_changed=1
@@ -107,8 +92,8 @@ else
   }
 fi
 
-head_after="$(git rev-parse HEAD 2>/dev/null || true)"
-user_after="$(git config --local --get user.name 2>/dev/null || true)"
+head_after="$(git rev-parse HEAD)"
+user_after="$(git config --local --default "" --get user.name)"
 if [ "$head_after" != "$head_before" ] || [ "$user_after" != "$user_before" ]; then
   echo "pre-push: the checks changed the repository (HEAD $head_before -> $head_after, user.name [$user_before] -> [$user_after]); a test is not isolated. Refusing to push." >&2
   exit 1

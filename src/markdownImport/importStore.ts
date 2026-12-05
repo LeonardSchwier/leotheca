@@ -6,8 +6,6 @@ import {
   type MarkdownImportReport,
 } from "./markdownImport";
 
-/** Workspace-relative folder that receives each imported vault, as a new
- * subfolder named after the source folder. */
 export const IMPORT_TARGET_FOLDER = "Imported";
 
 export type MarkdownImportUiState =
@@ -25,7 +23,6 @@ export const markdownImportState = signal<MarkdownImportUiState>({
 });
 
 export function dismissMarkdownImport(): void {
-  // A running import owns the dialog; it can only be left by cancelling.
   if (markdownImportState.value.phase === "running") return;
   markdownImportState.value = { phase: "idle" };
 }
@@ -37,20 +34,12 @@ export async function requestCancelMarkdownImport(): Promise<void> {
   try {
     await cancelMarkdownImport();
   } catch {
-    // The run itself reports its own failure; a failed cancel request
-    // leaves the import running, so let the user try again.
     const current = markdownImportState.value;
     if (current.phase === "running")
       markdownImportState.value = { ...current, cancelling: false };
   }
 }
 
-/**
- * Starts an import. `onChanged` runs once files were written (including a
- * cancelled run that copied some) so the caller can refresh the file tree.
- * Resolves false when nothing ran (unsupported platform, picker dismissed,
- * or another import in progress).
- */
 export async function startMarkdownImport(
   onChanged: () => Promise<void> | void,
 ): Promise<boolean> {
@@ -77,10 +66,7 @@ export async function startMarkdownImport(
     if (outcome.report.notesCopied + outcome.report.otherFilesCopied > 0) {
       try {
         await onChanged();
-      } catch {
-        // The report is already shown; a failed tree refresh is recovered
-        // by the next normal refresh.
-      }
+      } catch {}
     }
     return true;
   } catch (error) {

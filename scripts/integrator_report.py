@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Classify open pull requests for the integrator (skills/integrator.md).
-
-Read-only: it calls `gh pr list` and the ledger helper, prints one line per
-pull request with the action the integrator should take, and changes nothing.
-
-usage: integrator_report.py --root <control checkout on the ledger branch> [--json]
-"""
 import argparse
 import json
 import re
@@ -18,7 +11,6 @@ OK = {"SUCCESS", "SKIPPED", "NEUTRAL"}
 
 
 def checks_state(rollup):
-    """'red' if any check failed, 'pending' if any is unfinished, else 'green'."""
     state = "green"
     for check in rollup or []:
         conclusion = (check.get("conclusion") or "").upper()
@@ -31,11 +23,6 @@ def checks_state(rollup):
 
 
 def classify(pr, live_items):
-    """Return (action, reason) for one pull request.
-
-    live_items: ids of roadmap items whose lease is running.
-    Actions: ignore, wait, owner, repair, merge.
-    """
     match = WORK_BRANCH.match(pr.get("headRefName", ""))
     if not match:
         return "ignore", "not an agent work branch"

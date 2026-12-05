@@ -27,69 +27,42 @@ import {
   renderCaptureTemplate,
 } from "../capture/captureTemplate";
 
-// F05-FR-27: Accessibility announcement signal
 export const captureAnnouncement = signal("");
 
-/** Global state for Capture Sheet */
 export const captureSheetOpen = signal(false);
 export const captureContent = signal("");
 export const captureTitle = signal("");
 export const captureSourceUrl = signal("");
 export const captureDestinationMode = signal<DestinationMode>("new");
 export const captureOpenAfterCapture = signal(true);
-export const captureTargetProfileId = signal<string | undefined>(undefined); // F05-FR-08
+export const captureTargetProfileId = signal<string | undefined>(undefined);
 
-// ── Quick Capture target picker signals ────────────────────────────────────
-/** The kind of capture target the user selected: inbox | daily | specific. */
 export const captureTargetKind = signal<"inbox" | "daily" | "specific">(
   "inbox",
 );
-/** Absolute note path for "specific" targets; empty otherwise. */
 export const captureTargetPath = signal("");
-/** Memoized target options (rebuilt when the sheet opens). */
 export const captureTargetOptions = signal<CaptureTargetOption[]>([]);
-/** Workspace markdown notes for the specific-note picker (loaded on demand). */
 export const captureNoteList = signal<Array<{ label: string; path: string }>>(
   [],
 );
 export const captureNoteListLoading = signal(false);
 
-// ── Quick Capture optional template ────────────────────────────────────────
-/** Absolute path of the chosen template, or "" for a plain capture (the
- * default). Deliberately survives closing the sheet so a user who always
- * captures with a template does not re-pick it; it is dropped on open when
- * the file is no longer in the templates folder. */
 export const captureTemplatePath = signal("");
-/** Templates offered in the sheet (the workspace's templates folder). */
 export const captureTemplateList = signal<NoteTemplate[]>([]);
 
-/** Callback type for when a capture is successfully created */
 export type OnCaptureCreated = (path: string, name: string) => void;
 
 interface CaptureSheetProps {
   onCreated?: OnCaptureCreated;
 }
 
-// F05-FR-27: Helper function to announce messages to screen readers
 export function announceCaptureMessage(message: string) {
   captureAnnouncement.value = message;
-  // Clear after announcement to allow repeat announcements
   setTimeout(() => {
     captureAnnouncement.value = "";
   }, 1000);
 }
 
-/**
- * F05: In-app Capture Sheet for universal quick capture.
- * Provides a focused, minimal UI for quickly capturing notes without
- * navigating away from the current workflow.
- *
- * UX-01 spec sections 20/24.5: renders inside the shared `Sheet` primitive,
- * which now owns modal semantics -- focus trap/restoration, Escape,
- * backdrop and Android back-button dismissal, and scroll locking -- so
- * this component only owns its own capture-specific behavior (destination
- * preview, pre-filled-content selection, submit).
- */
 export function CaptureSheet({ onCreated }: CaptureSheetProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -97,7 +70,6 @@ export function CaptureSheet({ onCreated }: CaptureSheetProps) {
   const titleRef = useRef<HTMLInputElement>(null);
   const urlRef = useRef<HTMLInputElement>(null);
 
-  // Use global signals for state to support pre-filling from pending captures
   const content = captureContent.value;
   const title = captureTitle.value;
   const sourceUrl = captureSourceUrl.value;
@@ -105,7 +77,6 @@ export function CaptureSheet({ onCreated }: CaptureSheetProps) {
   const targetKind = captureTargetKind.value;
   const targetPath = captureTargetPath.value;
 
-  // Load target options when the sheet opens
   useEffect(() => {
     if (captureSheetOpen.value) {
       const fileBookmarks = bookmarks.value
@@ -121,17 +92,9 @@ export function CaptureSheet({ onCreated }: CaptureSheetProps) {
         fileBookmarks,
         workspacePath.value ?? undefined,
       );
-      // Reset to inbox if not already set by openCaptureSheetWithData
-      if (
-        captureTargetKind.value === "inbox" &&
-        captureTargetPath.value === ""
-      ) {
-        // default: inbox
-      }
     }
   }, [captureSheetOpen.value]);
 
-  // Load workspace notes for the specific-note picker when needed
   useEffect(() => {
     if (
       captureSheetOpen.value &&
@@ -161,9 +124,6 @@ export function CaptureSheet({ onCreated }: CaptureSheetProps) {
     }
   }, [captureSheetOpen.value, captureTargetKind.value]);
 
-  // Load the templates for the optional "Template" select. Only when the
-  // existing Templates feature is on; the cancelled flag keeps a listing that
-  // resolves after the sheet closed (or the workspace changed) from publishing.
   useEffect(() => {
     if (!captureSheetOpen.value) return;
     const root = workspacePath.value;
@@ -196,14 +156,12 @@ export function CaptureSheet({ onCreated }: CaptureSheetProps) {
     workspaceSettings.value.templatesFolder,
   ]);
 
-  // F05-FR-27: Announce destination changes for screen readers
   useEffect(() => {
     const kindNames = {
       inbox: "Inbox (append)",
       daily: "Daily note",
       specific: "Specific note",
     };
-    // Only announce if there's actual content (not initial empty state)
     if (content || title || sourceUrl) {
       announceCaptureMessage(
         `Destination changed to: ${kindNames[targetKind] || targetKind}`,
@@ -211,17 +169,11 @@ export function CaptureSheet({ onCreated }: CaptureSheetProps) {
     }
   }, [targetKind, content, title, sourceUrl]);
 
-  // F05-FR-27: Focus management for accessibility. The Sheet primitive
-  // already focuses `textareaRef` (passed as `initialFocusRef` below) once
-  // on mount; this effect owns only this component's own additional
-  // behavior on top of that: selecting pre-filled content and announcing
-  // that the sheet opened.
   useEffect(() => {
     if (captureSheetOpen.value) {
       if (textareaRef.current && content) {
         textareaRef.current.select();
       }
-      // F05-FR-27: Announce that capture sheet is open
       announceCaptureMessage("Quick Capture sheet opened");
     }
   }, [content]);
@@ -229,10 +181,8 @@ export function CaptureSheet({ onCreated }: CaptureSheetProps) {
   const handleSubmit = useCallback(async () => {
     if (!workspacePath.value || isSubmitting) return;
 
-    // F05-FR-27: Validate content before submission
     if (content.trim() === "") {
       setSubmitError("Capture content is required");
-      // Focus on the textarea if it's empty
       if (textareaRef.current) {
         textareaRef.current.focus();
       }
@@ -240,7 +190,6 @@ export function CaptureSheet({ onCreated }: CaptureSheetProps) {
       return;
     }
 
-    // Validate the target picker selection
     if (targetKind === "specific" && !targetPath.trim()) {
       setSubmitError("Please select a note to capture into");
       announceCaptureMessage("Please select a note to capture into");
@@ -254,12 +203,10 @@ export function CaptureSheet({ onCreated }: CaptureSheetProps) {
       let resultPath = "";
       let resultName = "";
 
-      // Resolve the target option from the picker
       const option = captureTargetOptions.value.find(
         (o) => o.kind === targetKind,
       ) ?? { kind: targetKind, label: targetKind };
 
-      // For "specific" targets, the path comes from the user-typed field
       const effectiveOption: CaptureTargetOption =
         targetKind === "specific"
           ? { kind: "specific", label: targetPath, path: targetPath }
@@ -276,8 +223,6 @@ export function CaptureSheet({ onCreated }: CaptureSheetProps) {
         return;
       }
 
-      // Optional template: read and render before anything is written, so a
-      // failure leaves the typed capture and the workspace untouched.
       let shaped: string | null = null;
       const chosenTemplate = captureTemplateList.value.find(
         (t) => t.path === captureTemplatePath.value,
@@ -308,7 +253,6 @@ export function CaptureSheet({ onCreated }: CaptureSheetProps) {
       }
 
       if (targetKind === "daily") {
-        // Date-pattern destination: create a new note
         const datePattern =
           workspaceSettings.value.captureDatePattern ||
           "Daily/{{date:YYYY-MM-DD}}.md";
@@ -337,7 +281,6 @@ export function CaptureSheet({ onCreated }: CaptureSheetProps) {
         resultName = name;
         announceCaptureMessage(`Created note: ${name}`);
       } else {
-        // inbox / bookmarked / specific: append to the target note
         const notePath = resolvePathWithinWorkspace(
           workspacePath.value,
           workspacePath.value,
@@ -360,13 +303,10 @@ export function CaptureSheet({ onCreated }: CaptureSheetProps) {
         announceCaptureMessage(`Captured to ${name}`);
       }
 
-      // Notify caller and open the note if requested
       if (openAfterCapture && resultPath && resultName) {
         onCreated?.(resultPath, resultName);
       }
 
-      // Close the sheet. The Sheet primitive restores focus to whatever
-      // was focused before it opened.
       closeCaptureSheet();
     } catch (error) {
       setSubmitError(
@@ -393,8 +333,6 @@ export function CaptureSheet({ onCreated }: CaptureSheetProps) {
     closeCaptureSheet();
   }, []);
 
-  // Escape, Tab trapping, and dismissal are now owned by the Sheet
-  // primitive itself; this only needs the capture-specific submit shortcut.
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -434,7 +372,6 @@ export function CaptureSheet({ onCreated }: CaptureSheetProps) {
         fields except the capture body are optional.
       </p>
 
-      {/* F05-FR-27: Accessibility live region for announcements */}
       {captureAnnouncement.value && (
         <div
           role="status"
@@ -446,7 +383,6 @@ export function CaptureSheet({ onCreated }: CaptureSheetProps) {
         </div>
       )}
 
-      {/* F05-FR-27: Error announcement */}
       {submitError && (
         <div role="alert" aria-live="assertive" class="capture-sheet-error">
           {submitError}
@@ -513,7 +449,6 @@ export function CaptureSheet({ onCreated }: CaptureSheetProps) {
             onChange={(e) => {
               captureTargetKind.value = e.currentTarget.value as
                 "inbox" | "daily" | "specific";
-              // Reset path when switching away from "specific"
               if (e.currentTarget.value !== "specific") {
                 captureTargetPath.value = "";
               }
@@ -530,7 +465,6 @@ export function CaptureSheet({ onCreated }: CaptureSheetProps) {
           </span>
         </div>
 
-        {/* Specific-note sub-picker */}
         {targetKind === "specific" && (
           <div class="capture-sheet-field capture-sheet-specific">
             <label for="capture-target-note">
@@ -602,7 +536,6 @@ export function CaptureSheet({ onCreated }: CaptureSheetProps) {
           </label>
         </div>
 
-        {/* F05-FR-27: Destination preview with proper accessibility */}
         <div class="capture-sheet-preview" aria-live="polite">
           {targetKind === "inbox" && (
             <span>
@@ -656,22 +589,19 @@ export function CaptureSheet({ onCreated }: CaptureSheetProps) {
   );
 }
 
-/** Open the capture sheet with optional pre-filled content */
 export function openCaptureSheet(content?: string) {
   captureContent.value = content ?? "";
   captureSheetOpen.value = true;
 }
 
-/** Open the capture sheet with full capture data for editing a pending capture */
 export function openCaptureSheetWithData(data: {
   content?: string;
   title?: string;
   sourceUrl?: string;
   mode?: DestinationMode;
-  targetProfileId?: string; // F05-FR-08: Target profile UUID
+  targetProfileId?: string;
   openAfterCapture?: boolean;
 }) {
-  // Set all global signals to pre-fill the capture sheet
   captureContent.value = data.content ?? "";
   captureTitle.value = data.title ?? "";
   captureSourceUrl.value = data.sourceUrl ?? "";
@@ -681,25 +611,20 @@ export function openCaptureSheetWithData(data: {
   captureSheetOpen.value = true;
 }
 
-/** Close the capture sheet */
 export function closeCaptureSheet() {
   captureSheetOpen.value = false;
-  // Clear all state when closing to start fresh next time
   captureContent.value = "";
   captureTitle.value = "";
   captureSourceUrl.value = "";
   captureDestinationMode.value = "new";
   captureOpenAfterCapture.value = true;
-  // Reset target picker state
   captureTargetKind.value = "inbox";
   captureTargetPath.value = "";
   captureNoteList.value = [];
   captureTemplateList.value = [];
-  // F05-FR-27: Clear accessibility announcement
   captureAnnouncement.value = "";
 }
 
-/** Toggle the capture sheet */
 export function toggleCaptureSheet(content?: string) {
   if (captureSheetOpen.value) {
     closeCaptureSheet();

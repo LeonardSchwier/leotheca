@@ -23,7 +23,6 @@ export function ImageViewerOverlay({
   const containerRef = useRef<HTMLDivElement>(null);
   const dragStartPos = useRef<{ x: number; y: number } | null>(null);
 
-  // Load the actual file source for local images
   useEffect(() => {
     setError(null);
     if (src.startsWith("leotheca:")) {
@@ -34,9 +33,6 @@ export function ImageViewerOverlay({
           if (!cancelled) setResolvedSrc(resolved);
         })
         .catch(() => {
-          // fileSrc rejects when the file is gone or the path is unreadable.
-          // Handle it here (never leave an unhandled rejection) and surface a
-          // recoverable error state instead of hanging on "Loading...".
           if (!cancelled) setError("This image could not be loaded.");
         });
       return () => {
@@ -49,12 +45,12 @@ export function ImageViewerOverlay({
 
   const handleZoomIn = useCallback(() => {
     setScale((prev) => Math.min(prev * 1.5, 10));
-    setPosition({ x: 0, y: 0 }); // Reset position on zoom
+    setPosition({ x: 0, y: 0 });
   }, []);
 
   const handleZoomOut = useCallback(() => {
     setScale((prev) => Math.max(prev / 1.5, 0.1));
-    setPosition({ x: 0, y: 0 }); // Reset position on zoom
+    setPosition({ x: 0, y: 0 });
   }, []);
 
   const handleReset = useCallback(() => {
@@ -65,13 +61,11 @@ export function ImageViewerOverlay({
   const handleMouseDown = useCallback(
     (e: MouseEvent) => {
       if (e.button === 0) {
-        // Left mouse button
         setIsDragging(true);
         dragStartPos.current = {
           x: e.clientX - position.x,
           y: e.clientY - position.y,
         };
-        // Prevent text selection and other default behaviors
         e.preventDefault();
       }
     },
@@ -95,7 +89,6 @@ export function ImageViewerOverlay({
     dragStartPos.current = null;
   }, []);
 
-  // Add global mouse listeners for dragging
   useEffect(() => {
     if (isDragging) {
       document.addEventListener("mousemove", handleMouseMove);
@@ -136,7 +129,6 @@ export function ImageViewerOverlay({
     };
   }, [handleKeyDown]);
 
-  // Prevent body scrolling when overlay is open
   useEffect(() => {
     document.body.style.overflow = "hidden";
     return () => {

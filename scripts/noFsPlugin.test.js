@@ -2,10 +2,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// The WebView reaches files only through the app's own scoped commands. The
-// Tauri file-system plugin was registered but granted nothing (inert), so it
-// was removed. This guard fails if the plugin or an `fs:` permission returns.
-
 const read = (path) => readFileSync(path, "utf8");
 
 describe("tauri-plugin-fs is gone", () => {
@@ -16,8 +12,6 @@ describe("tauri-plugin-fs is gone", () => {
   });
 
   it("is not a direct dependency in the lockfiles", () => {
-    // tauri-plugin-dialog depends on the crate, so it stays in Cargo.lock as
-    // a library; the app itself must not list it.
     const lock = read("src-tauri/Cargo.lock");
     const app = lock
       .split("[[package]]")

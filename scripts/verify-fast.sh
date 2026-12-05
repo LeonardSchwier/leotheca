@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# The fast pre-push gate, also runnable by hand: npm run verify
-# Whole-project checks that finish in about a minute on a warm machine:
-# type check, lint, full unit tests, version consistency, ledger validation, and the
-# end-to-end suite when it exists and its browser is installed.
-# The slow full pipeline (Rust, Android, AppImage, Flatpak) is `npm run ci`.
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
@@ -38,8 +33,6 @@ if command -v python3 >/dev/null 2>&1; then
   fi
 fi
 
-# End-to-end: only when the suite exists, is wired to an npm script, and a
-# Playwright browser is already installed. Never downloads anything.
 if [ -d tests/e2e ] && grep -q '"test:e2e"' package.json; then
   browsers="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}"
   [ -d "$HOME/Library/Caches/ms-playwright" ] && browsers="$HOME/Library/Caches/ms-playwright"

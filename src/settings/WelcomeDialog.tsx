@@ -21,31 +21,6 @@ function reportRelinkFailure(error: unknown): void {
   window.alert(t("welcome.relinkFailed"));
 }
 
-/** F20 Phase 2b-iii-a, spec sections 9.4/17.2/17.3: the app's only "no
- * workspace is open" surface, shown whenever `App.tsx`'s `rootPath` is
- * empty. Three distinct cases, matched to the spec's own three startup
- * scenarios rather than one generic "choose a folder" message for all of
- * them:
- *
- * - No profiles exist at all (9.4): the plain first-run experience,
- *   unchanged from before this phase.
- * - `activeWorkspaceId` names a real catalog profile (17.2): that profile
- *   failed to open (this dialog wouldn't be showing otherwise), so name it
- *   and offer Retry and Relink directly, not just a bare error string.
- * - Profiles exist but none is recognized as active (17.3, e.g. every
- *   profile was forgotten while none was open, or a corrupt/legacy config
- *   named an unknown id): list them for one-click activation instead of
- *   requiring a detour through the header switcher.
- *
- * Retry reuses `activateWorkspaceProfile` itself: its own no-op guard
- * checks not just `activeWorkspaceId` but also that a workspace is
- * actually open, specifically so re-selecting the same failed profile
- * here retries instead of silently doing nothing (see that function's own
- * doc comment). Relink reuses the same `relinkWorkspaceProfile` Settings'
- * per-profile Relink button already calls; a successful relink of the
- * active profile activates it through the ordinary transition, which
- * closes this dialog itself once `workspacePath` becomes non-null.
- */
 export function WelcomeDialog() {
   const [loading, setLoading] = useState(false);
   const [activatingId, setActivatingId] = useState<string | null>(null);
@@ -63,17 +38,6 @@ export function WelcomeDialog() {
     try {
       await addWorkspaceFromPicker();
     } catch {
-      // setWorkspacePath publishes its own actionable, non-sensitive error
-      // when the failure happens there, and the dialog stays open for a
-      // retry. But addWorkspaceFromPicker can also reject before ever
-      // reaching it -- e.g. the native Android folder picker itself
-      // rejecting (a storage provider that doesn't support persistable
-      // access, confirmed as a real, already-handled case in
-      // FolderAccessPlugin.pickFolderResult's own try/catch) -- and that
-      // path never touches workspaceSelectionError at all. Left unhandled,
-      // this button would silently reset to its idle label with no
-      // feedback: a tap that visibly does nothing. Only fill in a generic
-      // fallback when nothing more specific was already published.
       if (!workspaceSelectionError.value) {
         workspaceSelectionError.value = t("welcome.couldNotOpenFolder");
       }
@@ -88,7 +52,6 @@ export function WelcomeDialog() {
     try {
       await activateWorkspaceProfile(id);
     } catch {
-      // Same as handleChoose: the store already publishes the error.
     } finally {
       setActivatingId(null);
     }

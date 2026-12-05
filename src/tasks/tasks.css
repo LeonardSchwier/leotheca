@@ -160,9 +160,6 @@
 }
 
 .task-hub-checkbox:disabled {
-  /* Pending toggle in flight (spec section 6.5 step 1): default cursor
-   * rather than the browser's pointer, so a momentarily-disabled control
-   * doesn't visually invite a click that does nothing yet. */
   cursor: default;
   opacity: 0.6;
 }
@@ -221,12 +218,6 @@
   text-decoration: underline;
   cursor: pointer;
 }
-
-/* App-wide *:focus-visible (src/styles/theme.css) already rings every
- * plain button by default; this panel introduces no custom `outline:
- * none` or non-standard focusable element that would need its own
- * override, unlike outline.css's buttons which sit flush against a
- * clipping edge. */
 
 @media (max-width: 720px) {
   .task-hub-row {

@@ -1,7 +1,3 @@
-/** @vitest-environment node */
-// Regression guard for the repository tidy-up: a 100 MB AppImage and session
-// logs naming a private network once landed in the tracked tree. This fails
-// when a tracked file is too large or a machine-specific marker comes back.
 import { execFileSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
@@ -10,15 +6,10 @@ import { describe, expect, it } from "vitest";
 const root = resolve(__dirname, "..");
 const MAX_BYTES = 5 * 1024 * 1024;
 
-// Tracked files allowed to exceed MAX_BYTES. Empty on purpose: add a path
-// here only with a written reason, never to silence a stray build artifact.
 const SIZE_ALLOWLIST: readonly string[] = [];
 
-// Handoffs record other machines' sessions verbatim and are exempt from the
-// content scan (they are still scrubbed by hand when they leak a path).
 const SCAN_EXEMPT_PREFIXES = [".agents/handoffs/"];
 
-// Patterns are assembled from parts so this file does not match itself.
 const octet = "(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)";
 const FORBIDDEN: Array<{ name: string; re: RegExp }> = [
   {
@@ -52,7 +43,7 @@ describe("repository hygiene", () => {
     try {
       return statSync(resolve(root, f)).isFile();
     } catch {
-      return false; // deleted in the working tree but still indexed
+      return false;
     }
   });
 

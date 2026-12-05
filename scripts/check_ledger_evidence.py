@@ -1,26 +1,4 @@
 #!/usr/bin/env python3
-"""Check that finished roadmap items carry hosted CI evidence.
-
-CONSTITUTION.md says completion needs evidence, not confidence. This makes the
-cheapest part of that rule mechanical: the note recorded when an item is
-finished must name a hosted workflow run id (for example "CI 42340859598") or
-say "hosted CI unavailable". It does not prove the run was green, only that the
-author had to point at one, so a reviewer or a later audit can look.
-
-A finish note may say `hosted CI pending` when the local gate is green and the
-push landed. The run ids then belong in the item's handoff file
-(.agents/handoffs/*<id>*.md). Such an item passes while it is younger than 24
-hours; the weekly audit fails when it is older and no handoff names a run id.
-
-Modes (exactly one):
-  --base REF    items that are `done` now but were not `done` in REF
-                (used on every push and pull request)
-  --since DATE  every `done` item completed on or after DATE (YYYY-MM-DD)
-                (used by the weekly audit; older items predate the rule)
-
-Run: python3 scripts/check_ledger_evidence.py --root <checkout> --base <ref>
-"""
-
 import argparse
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -30,8 +8,6 @@ import sys
 
 import agent_ledger
 
-# A workflow name (or the word run) followed within 40 non-digit characters by
-# an 8+ digit number: GitHub Actions run ids are 10 or 11 digits.
 RUN_ID = re.compile(r"(?i)\b(?:run|runs|ci|release|rules|agent policy|pages|workflow)\b[^0-9]{0,40}\d{8,}")
 UNAVAILABLE = re.compile(r"(?i)hosted ci (?:is |was )?(?:unavailable|not available|absent)")
 PENDING = re.compile(r"(?i)hosted ci (?:is |was )?pending")
@@ -40,7 +16,6 @@ PENDING_GRACE = timedelta(hours=24)
 
 
 def evidence_problems(note):
-    """Return a list of problems with a finish note (empty when it is acceptable)."""
     if not isinstance(note, str) or not note.strip():
         return ["the finish note is empty"]
     if RUN_ID.search(note) or UNAVAILABLE.search(note) or PENDING.search(note):
@@ -49,13 +24,11 @@ def evidence_problems(note):
 
 
 def is_pending_only(note):
-    """True when the note promises evidence later and names no run id itself."""
     note = note if isinstance(note, str) else ""
     return bool(PENDING.search(note)) and not RUN_ID.search(note) and not UNAVAILABLE.search(note)
 
 
 def handoff_has_run_id(root, item_id):
-    """True when a handoff file of this item names a hosted run id."""
     handoffs = Path(root) / ".agents" / "handoffs"
     if not handoffs.is_dir():
         return False
@@ -67,13 +40,11 @@ def done_items(items):
 
 
 def newly_done(current, base):
-    """Items done in `current` that were not done in `base` (new ids count as new)."""
     already = {item["metadata"]["id"] for item in done_items(base)}
     return [item for item in done_items(current) if item["metadata"]["id"] not in already]
 
 
 def done_since(items, since):
-    """Done items whose completed_at date is on or after `since` (YYYY-MM-DD)."""
     return [item for item in done_items(items) if str(item["metadata"].get("completed_at", ""))[:10] >= since]
 
 

@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cleanup,
@@ -19,9 +18,6 @@ const {
   MockWorkspaceRelinkConflictError: class extends Error {},
 }));
 
-// The same stand-in for ./store as SettingsPanelCurrentTests.tsx, plus what
-// the real WorkspaceProfilesSettings and WorkspaceSwitcher read, so the German
-// sweep covers the sub-panels the Settings panel renders.
 vi.mock("./store", () => ({
   activateWorkspaceProfile: vi.fn(async () => {}),
   activeWorkspaceId: signal<string | null>(null),
@@ -61,7 +57,6 @@ vi.mock("../workspace/tauriBridge", () => ({
 vi.mock("../linking/store", () => ({
   rebuildLinkIndex: vi.fn(),
 }));
-// Diagnostics belong to another directory and stay English in this slice.
 vi.mock("../diagnostics/DiagnosticsPanel", () => ({
   DiagnosticsPanel: () => <button>Mock diagnostic row</button>,
 }));
@@ -106,8 +101,6 @@ const PROFILE: WorkspaceProfile = {
   lastOpenedAt: 2,
 };
 
-// The English text of every key of these surfaces that has no placeholder
-// and reads differently in German: none of it may be left on screen.
 const englishOnly = Object.keys(en)
   .filter(
     (key) =>
@@ -157,8 +150,6 @@ function search(getByLabelText: (text: string) => HTMLElement, label: string) {
 beforeEach(() => {
   languagePreference.value = "de";
   settingsPanelOpen.value = true;
-  // Every optional row reachable: a workspace is open, the features that
-  // reveal extra rows are on, and every alert is active.
   workspacePath.value = "/vault";
   workspaceSettings.value = {
     ...DEFAULT_WORKSPACE_SETTINGS,
@@ -218,10 +209,6 @@ describe("SettingsPanel: German", () => {
     await waitFor(() => expect(navLabels()[0]).toBe("General"));
   });
 
-  // The sweep compares what is on screen with the English text of the catalog
-  // keys, so it can only find a string that has a key: a literal nobody migrated
-  // is invisible to it. Review and the grep over the migrated files cover that;
-  // the keys with a `{placeholder}` have explicit assertions instead.
   it("has enough translated settings texts for the English sweep to mean something", () => {
     expect(englishOnly.length).toBeGreaterThan(80);
   });
@@ -229,7 +216,6 @@ describe("SettingsPanel: German", () => {
   it("shows every category in German and leaves no English text behind", async () => {
     const { container, findByText, getByText, getByRole, getByLabelText } =
       renderPanel();
-    // The statistics load asynchronously and show in every category.
     await findByText("Arbeitsbereichsstatistik");
 
     const nav = container.querySelector(".settings-nav") as HTMLElement;
@@ -269,7 +255,6 @@ describe("SettingsPanel: German", () => {
     await findByText("Arbeitsbereichsstatistik");
     const nav = container.querySelector(".settings-nav") as HTMLElement;
 
-    // General
     expect(getByRole("heading", { name: "Allgemein" })).toBeTruthy();
     expect(getByText("Stammordner")).toBeTruthy();
     expect(getByText("Ordner wechseln")).toBeTruthy();
@@ -298,21 +283,18 @@ describe("SettingsPanel: German", () => {
     expect(getByText("Arbeitsbereichsstatistik")).toBeTruthy();
     expect(getByText("Durchschnittliche Zeilen pro Notiz")).toBeTruthy();
 
-    // Workspace profiles
     fireEvent.click(within(nav).getByText("Arbeitsbereichsprofile"));
     expect(getByText("Research (aktuell)")).toBeTruthy();
     expect(getByText("Neu verknüpfen")).toBeTruthy();
     expect(getByText("Vergessen")).toBeTruthy();
     expect(getByRole("combobox", { name: "Symbol für Research" })).toBeTruthy();
 
-    // Features
     fireEvent.click(within(nav).getByText("Funktionen"));
     expect(getByRole("heading", { name: "Funktionsauswahl" })).toBeTruthy();
     expect(getByText("Akzentdesigns")).toBeTruthy();
     expect(getByText("Sammlungen")).toBeTruthy();
     expect(getByText("Vorlagen")).toBeTruthy();
 
-    // Appearance
     fireEvent.click(within(nav).getByText("Darstellung"));
     const themeRow = getByText("Design").closest(
       ".settings-row",
@@ -327,13 +309,10 @@ describe("SettingsPanel: German", () => {
     expect(getByText("Geteilt")).toBeTruthy();
     expect(getByText("Vorschau")).toBeTruthy();
 
-    // Shortcuts: the command names come from the shared registry and stay
-    // English in this slice, the section around them does not.
     fireEvent.click(within(nav).getByText("Tastenkürzel"));
     expect(getByRole("heading", { name: "Tastenkürzel" })).toBeTruthy();
     expect(getByText("Command palette")).toBeTruthy();
 
-    // About
     fireEvent.click(within(nav).getByText("Über"));
     expect(getByRole("heading", { name: "Über" })).toBeTruthy();
     expect(getByText("Lizenz")).toBeTruthy();
@@ -383,8 +362,6 @@ describe("SettingsPanel: German", () => {
 
 describe("SettingsPanel: search in German and English", () => {
   beforeEach(() => {
-    // Active alerts are never hidden by a search, so they would keep the
-    // empty state away.
     workspaceSettingsCorrupted.value = false;
     globalConfigCorrupted.value = false;
     workspaceSettingsSaveError.value = null;
@@ -441,7 +418,6 @@ describe("SettingsPanel: search in German and English", () => {
     expect(second.getByText('No settings match "Schriftgröße".')).toBeTruthy();
     second.unmount();
 
-    // The search text of a row may differ from its hint; English keeps it.
     const third = renderPanel();
     search(third.getByLabelText, "Search settings")("from your file manager");
     expect(

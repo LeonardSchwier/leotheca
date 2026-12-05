@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/preact";
 import { useState } from "preact/hooks";
@@ -144,7 +143,6 @@ describe("InkSurface", () => {
     expect(onCommitStroke).not.toHaveBeenCalled();
   });
 
-  // Maintenance review: non-primary mouse button handling (right-click, middle-click)
   it("does not start a stroke with right mouse button", () => {
     const onCommitStroke = vi.fn();
     const { getByLabelText } = render(
@@ -155,7 +153,6 @@ describe("InkSurface", () => {
     ) as unknown as SVGSVGElement;
     mockBounds(surface);
 
-    // Right-click (button 2)
     fireEvent.pointerDown(surface, {
       pointerId: 3,
       pointerType: "mouse",
@@ -184,7 +181,6 @@ describe("InkSurface", () => {
     ) as unknown as SVGSVGElement;
     mockBounds(surface);
 
-    // Middle-click (button 1)
     fireEvent.pointerDown(surface, {
       pointerId: 4,
       pointerType: "mouse",
@@ -203,7 +199,6 @@ describe("InkSurface", () => {
     expect(onCommitStroke).not.toHaveBeenCalled();
   });
 
-  // Maintenance review: lost pointer capture handling
   it("discards stroke when pointer capture is lost before pointer up", () => {
     const onCommitStroke = vi.fn();
     const { getByLabelText } = render(
@@ -213,10 +208,8 @@ describe("InkSurface", () => {
       "Ink drawing surface",
     ) as unknown as SVGSVGElement;
     mockBounds(surface);
-    // Mock hasPointerCapture to return false (simulating lost capture)
     surface.hasPointerCapture = vi.fn(() => false);
 
-    // Start a stroke
     fireEvent.pointerDown(surface, {
       pointerId: 5,
       pointerType: "mouse",
@@ -225,7 +218,6 @@ describe("InkSurface", () => {
       clientY: 30,
     });
 
-    // Try to move - should be ignored due to lost capture
     fireEvent.pointerMove(surface, {
       pointerId: 5,
       pointerType: "mouse",
@@ -234,7 +226,6 @@ describe("InkSurface", () => {
       clientY: 35,
     });
 
-    // Try to finish - should discard since capture was lost
     fireEvent.pointerUp(surface, {
       pointerId: 5,
       pointerType: "mouse",
@@ -246,7 +237,6 @@ describe("InkSurface", () => {
     expect(onCommitStroke).not.toHaveBeenCalled();
   });
 
-  // Eraser input bridge: Freehand Phase 2b-a
   it("reports captured eraser samples without committing an ink stroke", () => {
     const onCommitStroke = vi.fn();
     const onEraseAt = vi.fn();
@@ -356,7 +346,6 @@ describe("InkSurface", () => {
     );
   });
 
-  // Eraser input bridge: non-primary mouse button handling
   it("does not start a stroke with right mouse button", () => {
     const onCommitStroke = vi.fn();
     const onEraseAt = vi.fn();

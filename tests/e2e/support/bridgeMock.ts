@@ -1,26 +1,8 @@
-/**
- * Stateful in-memory stand-in for the Tauri native bridge.
- *
- * The built frontend talks to Rust only through `window.__TAURI_INTERNALS__.invoke`.
- * This mock implements the same command set over a Map-backed filesystem, so a
- * write really changes what a later read, listing, search or backlink sees, and
- * records every call so tests can assert what reached the "native" side
- * (autosave, trash, rename) instead of trusting UI state alone.
- *
- * `bridgeMockInPage` is serialized by Playwright and runs inside the page, so it
- * must stay self-contained: no imports and no references to module scope.
- */
-
 export interface BridgeMockOptions {
-  /** Absolute workspace root. */
   root: string;
-  /** Absolute app config directory (holds config.json). */
   configDir: string;
-  /** Workspace files, keyed by path relative to `root`. */
   files: Record<string, string>;
-  /** Extra directories to create even though they hold no file. */
   dirs?: string[];
-  /** Optional preset for the global config's `theme` field. */
   theme?: "system" | "light" | "dark";
 }
 
@@ -32,7 +14,6 @@ export interface BridgeCall {
 
 export interface BridgeState {
   calls: BridgeCall[];
-  /** Commands the app invoked that this mock does not implement. */
   unhandled: string[];
   files: Record<string, string>;
   dirs: string[];
@@ -78,7 +59,6 @@ export function bridgeMockInPage(opts: BridgeMockOptions): void {
     files.set(path, content);
   };
   const fail = (code: string, message: string): never => {
-    // Rust returns `code: message` strings; tauriBridge.ts decodes that shape.
     throw `${code}: ${message}`;
   };
   const exists = (p: string) => files.has(p) || dirs.has(p);
@@ -179,7 +159,7 @@ export function bridgeMockInPage(opts: BridgeMockOptions): void {
     return content as string;
   };
 
-  type Args = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  type Args = Record<string, any>;
 
   const commands: Record<string, (a: Args) => unknown> = {
     list_dir: (a) => listDir(a.path),
@@ -224,8 +204,6 @@ export function bridgeMockInPage(opts: BridgeMockOptions): void {
       if (exists(target)) fail("already_exists", a.relativePath);
       ensureDir(target);
     },
-    // The workspace variants take paths relative to `workspaceRoot` (the Rust
-    // side joins and confines them); the plain one takes absolute paths.
     rename_path: (a) => void move(a.from, a.to),
     rename_workspace_path: (a) =>
       void move(

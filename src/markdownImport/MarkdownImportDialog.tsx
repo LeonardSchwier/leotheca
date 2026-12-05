@@ -54,9 +54,9 @@ function IssueSection({
 
 function ReportView({ report }: { report: MarkdownImportReport }) {
   const copy = () => {
-    void navigator.clipboard.writeText(formatImportReport(report)).catch(() => {
-      // Copying is a convenience; the report stays visible.
-    });
+    void navigator.clipboard
+      .writeText(formatImportReport(report))
+      .catch(() => {});
   };
   const nothing = report.totalFiles === 0;
   return (
@@ -131,8 +131,6 @@ function ReportView({ report }: { report: MarkdownImportReport }) {
   );
 }
 
-/** Progress, cancel, and the final report for a Markdown vault import.
- * Mounted once at the app root; renders nothing while idle. */
 export function MarkdownImportDialog() {
   const state = markdownImportState.value;
   if (state.phase === "idle") return null;

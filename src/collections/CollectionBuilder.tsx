@@ -18,20 +18,6 @@ import { evaluateQueryNode, type NoteRecord } from "./collectionQuery";
 import { FilterRowsMenu } from "./FilterRowsMenu";
 import "./collections.css";
 
-/**
- * F09 Phase 1's query builder. Implements the full nested AND/OR group
- * model (spec section 6.1) recursively, but deliberately narrower than
- * the spec's own section 8 builder experience: no property-key typeahead
- * beyond a plain `<datalist>`, no debounced live-preview sample notes, no
- * "estimated broad query" warning, and no sort-key configuration UI
- * (collections always sort by path ascending, see collectionQuery.ts).
- * All of that is explicitly Phase 2 scope in the spec's own section 22
- * rollout plan ("query builder polish", "sort configuration"), so this
- * phase's roadmap entry narrows the builder to it rather than the query
- * engine or schema, both of which already support everything Phase 2
- * will add UI for.
- */
-
 const SYSTEM_FIELD_OPTIONS: { field: SystemFieldName; label: string }[] = [
   { field: "name", label: "Note name" },
   { field: "path", label: "Path" },
@@ -84,10 +70,6 @@ const OPERATOR_LABELS: Record<QueryOperatorV1, string> = {
   "contains-segment": "contains segment",
 };
 
-// NO_VALUE_QUERY_OPERATORS (collectionTypes.ts) is the shared source of
-// truth for this split with collectionDecode.ts's decodeQueryClause; see
-// that constant's own doc comment for why keeping two independent lists
-// here was itself the bug this file's own maintenance-review entry fixed.
 const NO_VALUE_OPERATORS = NO_VALUE_QUERY_OPERATORS;
 
 function inferClauseFamily(clause: QueryClauseV1): FamilyKey {
@@ -259,8 +241,6 @@ function ValueEditor({ family, operator, value, onChange }: ValueEditorProps) {
     );
   }
 
-  // "string" family, "path" family, and list's "contains-item" all edit a
-  // single text value; only the QueryValueV1 tag differs.
   const valueType = family === "path" ? "path" : "string";
   const text =
     value?.type === "string" || value?.type === "path" ? value.value : "";
@@ -557,16 +537,9 @@ export interface CollectionBuilderProps {
   initialName: string;
   initialDescription: string;
   initialQuery: QueryGroupV1;
-  /** For the live match count only (spec section 8.5, narrowed here to a
-   * plain synchronous count with no debounce, see this file's own doc
-   * comment). */
   notes: NoteRecord[];
   propertyKeys: string[];
-  /** Optional: the collection's view shape (for the filter rows menu).
-   * When provided, the builder shows the "All views" / "This view"
-   * filter rows menu below the query builder. */
   initialView?: CollectionViewV1;
-  /** Optional: callback when the view's filter rows change. */
   onViewChange?: (view: CollectionViewV1) => void;
   onSave: (input: {
     name: string;
@@ -577,11 +550,6 @@ export interface CollectionBuilderProps {
   onCancel: () => void;
 }
 
-/** A minimal, controlled draft state holder: CollectionsPanel owns
- * whether the builder is open at all and remounts it (via a `key`) per
- * collection being edited, so this component can keep its own local
- * `useState` for the in-progress draft without a separate "dirty draft"
- * signal elsewhere. */
 export function CollectionBuilder({
   initialName,
   initialDescription,
@@ -656,7 +624,6 @@ export function CollectionBuilder({
             const newView = updated.view;
             setView(newView);
             if (onViewChange) onViewChange(newView);
-            // Also sync root query if "All views" filters changed
             if (updated.query.type === "group") {
               setQuery(updated.query);
             }

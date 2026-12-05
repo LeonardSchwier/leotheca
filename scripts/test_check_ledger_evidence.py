@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Behavioral tests for check_ledger_evidence.py.
-
-Run: PYTHONDONTWRITEBYTECODE=1 python3 scripts/test_check_ledger_evidence.py
-"""
-
 from contextlib import redirect_stderr, redirect_stdout
 import importlib.util
 import io

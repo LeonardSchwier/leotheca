@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/preact";
 import { parseFrontmatterProperties } from "../editor/frontmatterEdits";
@@ -92,7 +91,6 @@ describe("Collapsible groups in list view", () => {
     const headings = getAllByRole("heading", { level: 3 });
     expect(headings.map((h) => h.textContent)).toContain("Projects (2)");
     expect(headings.map((h) => h.textContent)).toContain("Inbox (1)");
-    // Each group has a collapse toggle.
     expect(getByRole("button", { name: /collapse Projects/i })).toBeTruthy();
   });
 
@@ -113,10 +111,8 @@ describe("Collapsible groups in list view", () => {
 
     const toggle = getByRole("button", { name: /collapse Projects/i });
     fireEvent.click(toggle);
-    // After collapse, Alpha's open button is gone from the DOM.
     expect(queryByRole("button", { name: /Alpha/ })).toBeNull();
     expect(getByRole("button", { name: /expand Projects/i })).toBeTruthy();
-    // Re-expanding restores the notes.
     fireEvent.click(getByRole("button", { name: /expand Projects/i }));
     expect(getByRole("button", { name: /Alpha/ })).toBeTruthy();
   });
@@ -136,7 +132,6 @@ describe("Collapsible groups in list view", () => {
   });
 
   function getByTextSafe() {
-    // The ungrouped list still renders note names.
     return document.body.textContent!.includes("Alpha");
   }
 });

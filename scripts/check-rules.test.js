@@ -35,7 +35,6 @@ describe("added-line rules", () => {
   });
 
   it("flags a hashed competitor name case-insensitively, but not ordinary words", () => {
-    // Build the probe from a hash-known token so this test file never spells one.
     const known = ["obsidian", "logseq", "typora", "joplin", "evernote"].find(
       (w) =>
         COMPETITOR_HASHES_ANYCASE.has(
@@ -129,7 +128,6 @@ describe("workflow action pinning", () => {
 });
 
 describe("secret scan", () => {
-  // Fixtures are assembled so this file never contains a real-looking token.
   const aws = "AK" + "IA" + "ABCDEFGHIJKLMNOP";
   const gh = "gh" + "p_" + "a".repeat(36);
   const pem = "-----BEGIN " + "RSA PRIVATE KEY-----";

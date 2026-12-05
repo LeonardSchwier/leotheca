@@ -3,13 +3,6 @@ import { linkIndex, type LinkIndex } from "../linking/store";
 import { parseWikiLinks } from "../linking/wikiSyntax";
 import { planNoteRename } from "./renamePlan";
 
-/** Builds a fixture `LinkIndex` and a matching `readNote` reader from the
- * same real note content, mirroring diagnostics.test.ts's own
- * `buildFixtureIndex` convention (real `parseWikiLinks` output, assigned
- * to the live `linkIndex` signal since `resolveWikiLinkTarget` reads it
- * directly). `liveNotes` defaults to `notes` itself; pass a second,
- * different map to simulate a note that changed on disk since the index
- * was last built (this module's own freshness guarantee). */
 function fixture(
   notes: Record<string, string>,
   liveNotes: Record<string, string> = notes,
@@ -102,7 +95,6 @@ describe("planNoteRename", () => {
       readNote,
     );
     expect(plan.edits).toHaveLength(1);
-    // Basename unchanged by the move, so the link text is unchanged too.
     expect(plan.edits[0].newText).toBe("[[Project]]");
   });
 
@@ -173,9 +165,6 @@ describe("planNoteRename", () => {
   });
 
   it("does not block on a rename that resolves its own former ambiguity", async () => {
-    // Renaming to a name nothing else uses is never ambiguous, even
-    // though pathsByNoteName still has a stale-looking multi-path entry
-    // for the *old* name if two notes happened to share it.
     const { index, readNote } = fixture({
       "/vault/Old.md": "content",
       "/vault/Referrer.md": "[[Old]]",
@@ -210,15 +199,6 @@ describe("planNoteRename", () => {
   });
 
   it("cannot find a reference added to a note that had none at all when the index was last built (disclosed candidate-filter limitation)", async () => {
-    // A deliberate, disclosed gap (see renamePlan.ts's own doc comment):
-    // this module uses wikiLinksByPath purely as a candidate filter for
-    // which notes are worth reading at all, so a note with zero
-    // wikilinks at index-build time is never even considered a
-    // candidate, no matter what it contains by the time this actually
-    // runs. A full, guaranteed-fresh plan needs a real full-workspace
-    // read, deferred to whichever phase wires this into the actual
-    // Analyze step (spec 9.2), which can trigger a fresh
-    // rebuildLinkIndex first.
     const stale = {
       "/vault/Old.md": "content",
       "/vault/Referrer.md": "no reference yet",
@@ -325,12 +305,6 @@ describe("planNoteRename", () => {
 });
 
 describe("planNoteRename Markdown-style link migration (F03 Phase 2b-ii)", () => {
-  // The Markdown-link scan only runs for notes that already appear as a
-  // wikilink-scan candidate (see renamePlan.ts's own "reuse the same
-  // candidate paths from the wikilink scan for efficiency" comment), so
-  // every referrer fixture below also carries an unrelated wikilink purely
-  // to become a scanned candidate; it plays no other role in the assertion.
-
   it("keeps the .md extension when the rename stays in the same folder, instead of stripping it", async () => {
     const { index, readNote } = fixture({
       "/vault/notes.md": "content",
@@ -358,9 +332,6 @@ describe("planNoteRename Markdown-style link migration (F03 Phase 2b-ii)", () =>
       readNote,
     );
     expect(plan.markdownEdits).toHaveLength(1);
-    // This exercises the "target is in a subdirectory of the referrer"
-    // fast path, which already preserved the extension before the fix;
-    // kept as coverage since this whole feature had none before this claim.
     expect(plan.markdownEdits![0].newText).toBe("[a link](sub/renamed.md)");
   });
 

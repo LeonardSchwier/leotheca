@@ -1,6 +1,3 @@
-/** The single source of truth for which keyboard shortcuts exist and how
- * they're described, so the Settings panel and the help dialog can't drift
- * out of sync with each other (or with App.tsx's own keydown handler). */
 export interface KeyboardShortcut {
   keys: string;
   description: string;

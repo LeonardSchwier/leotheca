@@ -1,4 +1,3 @@
-// Firefox exposes `browser`; Chrome exposes `chrome` (and `browser` only in recent versions).
 const api = globalThis.browser ?? globalThis.chrome;
 
 async function saveClip(clip) {
@@ -9,8 +8,6 @@ async function saveClip(clip) {
   });
 }
 
-// Answer through sendResponse and return true (async reply): a Promise return
-// value is not understood by every Chrome version.
 api.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.type !== "save-clip") return false;
   saveClip(message.clip).then(
@@ -34,8 +31,5 @@ api.commands.onCommand.addListener(async (command) => {
     if (!tab?.id) return;
     const result = await api.tabs.sendMessage(tab.id, { type: "build-clip" });
     if (result?.ok) await saveClip(result.clip);
-  } catch {
-    // The active page may not accept content scripts (browser pages, the store).
-    // There is no UI on a keyboard shortcut, so there is nothing to report to.
-  }
+  } catch {}
 });

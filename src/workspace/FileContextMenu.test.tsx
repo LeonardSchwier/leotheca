@@ -1,12 +1,6 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/preact";
 
-// fileTreeStore.ts pulls in ../settings/store for workspaceSettings, whose
-// module-load side effects (window.matchMedia, CSS variable syncing) don't
-// apply here and jsdom doesn't implement matchMedia. Mocking it out lets the
-// rest of fileTreeStore (the real contextMenuTarget/contextMenuPos signals
-// this test drives directly) load and run for real.
 vi.mock("../settings/store", () => ({
   workspaceSettings: { value: {} },
   updateWorkspaceSettings: vi.fn(),

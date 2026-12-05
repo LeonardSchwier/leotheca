@@ -34,7 +34,7 @@ canonical example to read first.
 3. **Skip fenced code blocks and other excluded contexts.** Every existing scanner (`headings.ts`, `tables.ts`) explicitly walks past fenced code blocks (and, for headings, block-level HTML comments) rather than pattern-matching the whole raw string. A structural marker that looks real but sits inside a code fence or comment must not be reported. Write a test proving this exclusion, not just an assumption it works.
 4. **Handle both LF and CRLF line endings identically.** Test this directly with a fixture using each.
 5. **Record parse warnings/ambiguity rather than silently normalizing them away** when the input is malformed-but-parseable (a ragged table row, a duplicate heading name). Callers can decide what to do with a warning; they cannot recover information a scanner already discarded.
-6. **A documented, tested limitation is fine; a silent one is not.** `headings.ts` does not recognize a heading-like line inside a blockquote or list item, and says so directly in its own doc comment and in the roadmap entry that shipped it, rather than pretending full CommonMark compliance.
+6. **A documented, tested limitation is fine; a silent one is not.** `headings.ts` does not recognize a heading-like line inside a blockquote or list item, and says so in a named test (`recognizes only top-level headings, not heading-like lines in blockquotes or list items`) and in the roadmap entry that shipped it, rather than pretending full CommonMark compliance.
 
 ## Reuse, don't duplicate, existing normalization
 

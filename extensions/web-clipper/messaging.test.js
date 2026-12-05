@@ -1,11 +1,4 @@
-/** @vitest-environment jsdom */
-/* global document, window */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-// Regression: the first version replied by returning a value from the listener
-// and read the Firefox-only `browser` global. Chrome ignores a bare return
-// value, so every clip failed there. These tests pin the sendResponse protocol
-// and the `chrome` fallback, with a fake extension API as the boundary.
 
 function fakeApi() {
   const listeners = { message: [], command: [] };

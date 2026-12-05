@@ -62,17 +62,12 @@ const THEME_OPTIONS: { value: ThemePreference; label: MessageKey }[] = [
   { value: "dark", label: "settings.theme.dark" },
 ];
 
-/** A language is named in itself, so it is the same text whatever the
- * interface language is; only "Follow System" is translated. */
 function languageOptionLabel(value: LanguagePreference): string {
   return value === "system"
     ? t("settings.language.followSystem")
     : LANGUAGE_NAMES[value];
 }
 
-// Searching "Sprache" must find the row even while the interface is English,
-// and "language" while it is German: someone who landed in the wrong
-// language has to be able to find this setting.
 const LANGUAGE_ROW_SEARCH_TERMS: string[] = [
   ...Object.values(catalogs).map(
     (catalog) => catalog["settings.language.label"],
@@ -152,13 +147,6 @@ const READING_FONT_OPTIONS: { value: ReadingFont; label: MessageKey }[] = [
   { value: "mono", label: "settings.readingFont.mono" },
 ];
 
-/**
- * Case-insensitive substring match of `query` against any of `texts` (a
- * setting's own label, plus its hint when it has one). An empty or
- * whitespace-only query matches everything, so the panel looks exactly as
- * it did before this feature existed until the user actually types
- * something (competitor-queued item, see ROADMAP.md's "Settings search").
- */
 export function matchesSettingsSearch(
   query: string,
   ...texts: string[]
@@ -168,15 +156,8 @@ export function matchesSettingsSearch(
   return texts.some((text) => text.toLowerCase().includes(q));
 }
 
-/** A message key whose text a settings row can be found by. */
 export type SettingsSearchTerm = MessageKey;
 
-/**
- * `matchesSettingsSearch` over message keys: each term is tested in the
- * active language and in English, so a German user finds a row by either
- * name. In English both are the same text, so English behaves exactly as a
- * search over the literal strings did.
- */
 export function matchesSettingsSearchTerms(
   query: string,
   ...terms: SettingsSearchTerm[]
@@ -190,18 +171,9 @@ export function matchesSettingsSearchTerms(
 }
 
 interface SettingsPanelProps {
-  /** Opens (or focuses an already-open tab for) a note, mirroring every
-   * other sidebar panel's own prop of the same name (see TagsPanel,
-   * TaskHubPanel, BookmarksPanel). Used by the Health section's Link
-   * Diagnostics list to jump to a finding's source note. */
   onOpenFile: (path: string, name: string) => void | Promise<void>;
 }
 
-/** UX-01 spec section 16.1: "Settings opens as a large adaptive dialog...
- * left category navigation; right scrollable content pane." Matches this
- * app's own existing section groupings (each already gated by its own
- * `xVisible` boolean below) rather than forcing the spec's own merely
- * "suggested" category list (16.1) onto a different existing structure. */
 type SettingsCategory =
   | "general"
   | "profiles"
@@ -217,28 +189,12 @@ export function SettingsPanel({ onOpenFile }: SettingsPanelProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] =
     useState<SettingsCategory>("general");
-  // UX-01 spec 16.2: "A category landing page lists the same categories.
-  // Selecting a category opens a detail page." Deliberately not driven by
-  // any JS-side viewport-width check: the category list and the detail
-  // pane both stay in the DOM at every width, and this state's effect on
-  // which one is visible is entirely scoped to App.css's own
-  // `max-width: 720px` media query (the same breakpoint this panel's
-  // existing narrow-width override already uses). Outside that query this
-  // flag has no visible effect at all -- nav and content render side by
-  // side exactly as they did before this pass, matching 16.1. Resets to
-  // the landing page every time Settings re-opens (an effect below), not
-  // persisted across a close/reopen.
   const [compactDetailOpen, setCompactDetailOpen] = useState(false);
+  const panelIsOpen = settingsPanelOpen.value;
   useEffect(() => {
-    if (settingsPanelOpen.value) setCompactDetailOpen(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- settingsPanelOpen.value is a signal read, not plain outer-scope state; the component (and so this effect's own deps array) already re-runs whenever it changes.
-  }, [settingsPanelOpen.value]);
+    if (panelIsOpen) setCompactDetailOpen(false);
+  }, [panelIsOpen]);
 
-  // Link Diagnostics (Health section) reads the shared linkIndex directly,
-  // the same as it did in its old sidebar-panel home; refreshed on open so
-  // it isn't showing a stale scan from before the panel opened, mirroring
-  // the same on-open rebuildLinkIndex call every other sidebar panel already
-  // does in App.tsx.
   effect(() => {
     if (settingsPanelOpen.value && workspacePath.value) {
       void rebuildLinkIndex(
@@ -289,14 +245,6 @@ export function SettingsPanel({ onOpenFile }: SettingsPanelProps) {
     }
   };
 
-  // Filter matches for every row a search query could plausibly find,
-  // computed once per render and reused both to hide/show the individual
-  // row and to decide whether the section holding it has anything left to
-  // show at all. The two workspace-scoped alerts (save error, corrupted
-  // settings file) are deliberately never hidden by a search query: they
-  // are transient status, not an "option" to find, and hiding an active
-  // error because it doesn't match the search text would be a real UX
-  // regression, not a filtering convenience.
   const showRootFolder = matches(
     "settings.rootFolder.label",
     "settings.rootFolder.change",
@@ -420,9 +368,6 @@ export function SettingsPanel({ onOpenFile }: SettingsPanelProps) {
 
   const showExternalFileOpenRow =
     showExternalFileOpen && !Capacitor.isNativePlatform();
-  // The "Open with .md — set as default" guidance, resolved for the current
-  // platform. Computed once per render (it's a pure, cheap function); kept as
-  // a local so the JSX below can reference it and tests can stub the import.
   const defaultHandlerContract: DefaultHandlerContract | null =
     showExternalFileOpenRow ? currentDefaultHandlerContract() : null;
   const generalVisible =
@@ -483,10 +428,6 @@ export function SettingsPanel({ onOpenFile }: SettingsPanelProps) {
     !aboutVisible &&
     !healthVisible;
 
-  // A search query overrides category selection entirely (shows every
-  // matching section regardless of which category is selected), matching
-  // this panel's existing pre-category search behavior exactly rather than
-  // narrowing search results to just the active category.
   const inActiveCategory = (category: SettingsCategory): boolean =>
     searchQuery.trim() !== "" || activeCategory === category;
 
@@ -524,11 +465,6 @@ export function SettingsPanel({ onOpenFile }: SettingsPanelProps) {
     { id: "about", label: "settings.category.about", visible: aboutVisible },
   ];
 
-  // A live search already bypasses category selection (inActiveCategory
-  // above); at compact width it also bypasses the category-list landing
-  // page itself and jumps straight to results, the same way selecting a
-  // category explicitly would -- typing to search is itself a clear
-  // enough signal the user doesn't need the intermediate list screen.
   const compactShowingDetail = compactDetailOpen || searchQuery.trim() !== "";
   const returnToCompactList = () => {
     setCompactDetailOpen(false);
@@ -599,10 +535,6 @@ export function SettingsPanel({ onOpenFile }: SettingsPanelProps) {
               ))}
           </nav>
           <div class="settings-content">
-            {/* UX-01 spec 16.2: "Each category retains a stable heading and
-            Close or Back action." Only visible under App.css's own
-            `max-width: 720px` media query -- see compactDetailOpen's own
-            doc comment above for why this needs no JS-side width check. */}
             <button
               type="button"
               class="settings-compact-back"
@@ -1777,12 +1709,6 @@ export function SettingsPanel({ onOpenFile }: SettingsPanelProps) {
         <div
           class="modal-overlay"
           onClick={(e) => {
-            // This overlay is nested inside the settings panel's own
-            // modal-overlay (see the license modal being a sibling of
-            // .settings-panel below, both under the same outer div): without
-            // stopping propagation here, a backdrop click closes the license
-            // view correctly but then bubbles up to the outer overlay's own
-            // click handler too, closing the whole Settings panel with it.
             e.stopPropagation();
             setShowLicense(false);
           }}

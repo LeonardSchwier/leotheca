@@ -1,7 +1,3 @@
-// Runs from the npm `prepare` script after `npm ci` / `npm install`.
-// Points git at the tracked hooks/ directory so contributors get the gates with
-// no extra dependency. It must never fail an install: CI, Flatpak and offline
-// source builds have no git work tree (or no git), and exit 0 silently there.
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
@@ -26,8 +22,6 @@ try {
   )
     process.exit(0);
   if (git(["rev-parse", "--is-inside-work-tree"]) !== "true") process.exit(0);
-  // Only when this package is the repository root, not a dependency checked
-  // out inside someone else's work tree.
   if (resolve(git(["rev-parse", "--show-toplevel"])) !== resolve(process.cwd()))
     process.exit(0);
   if (!existsSync("hooks/pre-commit")) process.exit(0);
@@ -35,10 +29,7 @@ try {
   let current = "";
   try {
     current = git(["config", "--local", "--get", "core.hooksPath"]);
-  } catch {
-    // unset
-  }
-  // Respect a hook manager the contributor chose themselves.
+  } catch {}
   if (current && current !== "hooks") {
     say(`core.hooksPath is already '${current}'; left unchanged.`);
     process.exit(0);
@@ -52,7 +43,6 @@ try {
     );
   }
 } catch {
-  // Never block an install over developer convenience.
   say("could not configure git hooks (not a git checkout?)");
 }
 process.exit(0);

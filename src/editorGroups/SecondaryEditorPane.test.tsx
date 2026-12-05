@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/preact";
 import type { OpenTab } from "../workspace/types";
@@ -24,13 +23,6 @@ vi.mock("../editor/MarkdownEditor", () => ({
   ),
 }));
 
-// SecondaryEditorPane pulls in MarkdownPreview, which pulls in
-// settings/store, whose module-load side effects read window.matchMedia
-// (system-theme detection); jsdom doesn't implement it. A static top-level
-// `import` is hoisted ahead of any plain statement in this file regardless
-// of source order, so SecondaryEditorPane is loaded dynamically, after the
-// stub is in place -- the same pattern TaskHubPanel.test.tsx/
-// BookmarksPanel.test.tsx already use for the same reason.
 window.matchMedia = vi.fn().mockImplementation((query: string) => ({
   matches: false,
   media: query,

@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/preact";
 import { parseFrontmatterProperties } from "../editor/frontmatterEdits";
@@ -42,9 +41,6 @@ function successfulEdit(): CollectionResultsProps["onEditProperty"] {
   return async () => "ok";
 }
 
-/** jsdom does not implement the DataTransfer constructor. The component
- * reads `event.dataTransfer.getData("text/leotheca-kanban-note")` in
- * its drop handler, so a minimal mock is sufficient. */
 function mockDataTransfer(): {
   getData: (t: string) => string;
   setData: (t: string, v: string) => void;

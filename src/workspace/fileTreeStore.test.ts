@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FsEntry } from "./types";
 
@@ -71,9 +70,6 @@ vi.mock("./tauriBridge", () => ({
 vi.mock("../lib/platform", () => ({ isAndroid }));
 vi.mock("./capacitorBridgeImpl", () => ({ updateRecentNotesWidget }));
 
-// fileTreeStore.ts imports workspaceSettings from settings/store.ts, which
-// reads window.matchMedia/document at module load time; same jsdom +
-// dynamic-import setup as the other store tests, see their comments.
 window.matchMedia = vi.fn().mockImplementation((query: string) => ({
   matches: false,
   media: query,
@@ -82,10 +78,6 @@ window.matchMedia = vi.fn().mockImplementation((query: string) => ({
 })) as unknown as typeof window.matchMedia;
 
 const { workspacePath, workspaceSettings } = await import("../settings/store");
-// Every create/rename/delete test below operates against this fixed root;
-// the mutation functions under test now read it from the module-level
-// signal (see requireWorkspacePath in fileTreeStore.ts) rather than being
-// passed it directly for every call, so it must be set before any of them run.
 workspacePath.value = "/workspace";
 const { DEFAULT_WORKSPACE_SETTINGS } =
   await import("../settings/workspaceSettings");
@@ -122,11 +114,6 @@ function entry(name: string, isDir = false): FsEntry {
   return { name, path: `/workspace/${name}`, isDir };
 }
 
-/** Configures readTextFilesBatch to answer per-path from a content map,
- * regardless of which paths a given batch call groups together or what
- * order it asks in (runSearch's own concurrency means that's not fixed) —
- * a path missing from the map resolves to null, the same as a real
- * unreadable file. */
 function mockFileContents(contentByPath: Record<string, string>) {
   readTextFilesBatch.mockImplementation(async (paths: string[]) =>
     paths.map((path) => contentByPath[path] ?? null),
@@ -161,9 +148,6 @@ describe("revealPathInSidebar", () => {
   beforeEach(() => {
     listDir.mockReset();
     listDir.mockImplementation(async (_root, path) => {
-      // Return a single placeholder child so loadChildren's result is
-      // non-trivial, without asserting on its contents — this test only
-      // cares about which directories get expanded/loaded.
       return [entry(`placeholder-in-${path.split("/").pop()}`, false)];
     });
     expandedDirs.value = new Set();
@@ -220,7 +204,6 @@ describe("revealPathInSidebar", () => {
 
     await revealPathInSidebar("/workspace", "/workspace/a/b/note.md");
 
-    // Only /workspace/a/b needed loading; /workspace/a was already cached.
     expect(listDir).toHaveBeenCalledTimes(1);
     expect(listDir).toHaveBeenCalledWith("/workspace", "/workspace/a/b");
     expect(expandedDirs.value).toEqual(
@@ -286,21 +269,6 @@ describe("memoizedSortEntries", () => {
     expect(descending).toEqual(["b.md", "a.md"]);
   });
 
-  /** The original implementation cached results in a plain
-   * `Map<string, FsEntry[]>` keyed by a string serializing every entry's
-   * path+isDir, with no eviction anywhere in the codebase (confirmed by
-   * grep: its own `clearSortEntriesCache` export had zero callers) — every
-   * distinct directory listing ever sorted stayed cached for the app's
-   * entire lifetime. The WeakMap-keyed replacement only keeps a cache entry
-   * reachable for as long as something else still references that exact
-   * entries array, so it no longer needs that unbounded strong-referenced
-   * Map at all. This is not a regression test in the usual sense: the leak
-   * itself is a memory-growth property no synchronous unit test can observe
-   * (both the old and new implementation return identical values for every
-   * call above), so this only guards the behavior actually worth asserting:
-   * that dropping every reference to earlier arrays doesn't put the cache
-   * into a bad state, and a *kept* array still hits the fast path.
-   */
   it("still works correctly after many other arrays have gone out of scope", () => {
     for (let i = 0; i < 500; i++) {
       memoizedSortEntries([entry(`throwaway-${i}.md`)]);
@@ -354,10 +322,6 @@ describe("createNote", () => {
   });
 
   it("rejects a name containing a path separator instead of silently creating a subfolder", async () => {
-    // Desktop's containment layer would otherwise create "sub" and move
-    // the note into it; Android's SAF rename would instead silently
-    // discard "sub/" and create the note in dirPath unchanged -- rejecting
-    // it here keeps this a single-directory operation on both platforms.
     await expect(createNote("/workspace", "sub/note")).rejects.toThrow(
       '"sub/note" may not contain "/" or "\\".',
     );
@@ -459,10 +423,6 @@ describe("a quick create whose file is on disk", () => {
     writeWorkspaceTextFile.mockResolvedValue();
   });
 
-  // The command callers tell the user "Couldn't create ..." when this rejects
-  // (src/app/quickCreate.ts), which invites a duplicate. Once the write has
-  // succeeded the file exists, so a failing tree refresh (the workspace was
-  // switched or closed meanwhile, or the folder vanished) must not reach them.
   const creators = [
     {
       kind: "note",
@@ -495,7 +455,6 @@ describe("a quick create whose file is on disk", () => {
           name,
         });
         expect(writeWorkspaceTextFile).toHaveBeenCalledTimes(1);
-        // Swallowed, but not silently: a programming error stays visible.
         expect(warn).toHaveBeenCalledTimes(1);
       } finally {
         warn.mockRestore();
@@ -699,14 +658,6 @@ describe("renameEntry", () => {
   });
 
   it("rejects a new name containing a path separator instead of silently diverging by platform", async () => {
-    // Desktop's containment layer treats "sub/renamed.md" as a real
-    // cross-directory move (creating "sub" if needed); Android's SAF
-    // rename resolves the destination parent from the *source's* own
-    // directory and only ever passes the final path segment on as the
-    // new display name, so "sub/" is silently discarded there instead --
-    // the same input, two different outcomes, neither surfacing an
-    // error. Rejecting it here keeps rename a single-directory operation
-    // identically on both platforms.
     listDir.mockResolvedValue([entry("old.md")]);
     await expect(
       renameEntry("/workspace/old.md", "sub/renamed.md"),
@@ -751,8 +702,6 @@ describe("runSearch", () => {
     findAllFiles.mockResolvedValue([entry("Groceries.md")]);
     await runSearch("/workspace", "groc");
     expect(searchResults.value?.map((e) => e.name)).toEqual(["Groceries.md"]);
-    // A name match short-circuits before the content-read fallback, see the
-    // `continue` right after the name-match branch in runSearch.
     expect(readTextFilesBatch).not.toHaveBeenCalled();
   });
 
@@ -764,14 +713,6 @@ describe("runSearch", () => {
   });
 
   it("gets the file list from one native walk, not a per-directory listDir recursion", async () => {
-    // Hidden-entry skipping and the MAX_WALK_DEPTH symlink-cycle guard both
-    // now live entirely in the native walk behind findAllFiles (see
-    // commands.rs/FolderAccessPlugin.java's own tests), not here: this
-    // mock stands in for that walk's already-filtered result. Before this
-    // fix, runSearch did its own recursive listDir walk, one bridge call
-    // per directory, which measured ~83s on a real 580-note vault and
-    // OutOfMemoryError-crashed the app outright on a real ~500-note
-    // Android vault (confirmed on-device, 2026-08-28).
     findAllFiles.mockResolvedValue([entry("note.md")]);
     await runSearch("/workspace", "note");
     expect(findAllFiles).toHaveBeenCalledTimes(1);
@@ -789,9 +730,6 @@ describe("runSearch", () => {
 
   it("skips a file that fails to read instead of failing the whole search", async () => {
     findAllFiles.mockResolvedValue([entry("a.md"), entry("b.md")]);
-    // a.md is missing from the content map, the same as readTextFilesBatch
-    // resolving it to null for an unreadable file (see its own doc
-    // comment: one bad file in a batch never fails the whole batch).
     mockFileContents({ "/workspace/b.md": "match this" });
     await runSearch("/workspace", "match");
     expect(searchResults.value?.map((e) => e.name)).toEqual(["b.md"]);
@@ -804,14 +742,6 @@ describe("runSearch", () => {
   });
 
   it("batches many files' content reads into far fewer native calls than one per file", async () => {
-    // Regression coverage for the real on-device OutOfMemoryError: a
-    // query that matches no filename forces every entry through the
-    // content-read fallback, which used to mean one native call per
-    // file. With bounded concurrency and batching, a 100-file vault
-    // should cost a small handful of readTextFilesBatch calls, not 100.
-    // Entries include a realistic size so they batch together (the old
-    // CONSERVATIVE_UNKNOWN_SIZE default for undefined size would inflate
-    // each to 4 MB, producing ~50 batches for 100 files).
     const entries = Array.from({ length: 100 }, (_, i) => ({
       name: `note-${i}.md`,
       path: `/workspace/note-${i}.md`,
@@ -828,14 +758,6 @@ describe("runSearch", () => {
   });
 
   it("flushes a batch early once its combined size crosses SEARCH_BATCH_MAX_BYTES, even with few files", async () => {
-    // Regression coverage for the real on-device OutOfMemoryError found
-    // even after the call-count fix above: one native call's serialized
-    // JSON response was itself ~288MB because a batch was bounded only by
-    // file count, never by combined size. 3 files at 5MB each (15MB
-    // total) fit easily under SEARCH_CONTENT_READ_CONCURRENCY (40) by
-    // count alone, so if size didn't also bound a batch, all 3 would go
-    // out in one native call; splitting into at least 2 calls proves the
-    // size cap, not just the concurrency cap, is what's controlling this.
     const bigFile = (name: string) => ({
       name,
       path: `/workspace/${name}`,
@@ -924,9 +846,6 @@ describe("runSearch: query operators", () => {
     });
     await runSearch("/workspace", "tag:work Project");
     expect(searchResults.value?.map((e) => e.name)).toEqual(["Project.md"]);
-    // Project.md resolves entirely from metadata (the tag matches and its
-    // own name already contains "Project"); Journal.md's tag term fails
-    // outright, so it's excluded before a read is ever considered either.
     expect(readTextFilesBatch).not.toHaveBeenCalled();
   });
 
@@ -961,13 +880,6 @@ describe("runSearch: query operators", () => {
     expect(readTextFilesBatch).not.toHaveBeenCalled();
   });
 
-  // Regression test for a real bug in the first version of this feature
-  // (found and fixed the same session): a negated text term was decided
-  // from `content: null` before ever actually reading the file, and null
-  // content can never disprove an excluded word's presence, so `-word`
-  // matched every note whose *name* didn't contain it, regardless of
-  // what its real content said. See searchQuery.ts's top-of-file comment
-  // for the full story.
   it("excludes a note whose real content contains a negated term, even combined with an already-satisfied tag: filter", async () => {
     linkIndex.value = {
       ...linkIndex.value,
@@ -1011,9 +923,6 @@ describe("runSearch: query operators", () => {
   });
 
   it("never reads file content for a tag-only OR query, even with multiple branches", async () => {
-    // tag:work matches Project.md, tag:personal matches neither file —
-    // every clause in the query is metadata-only (tag or name), so no
-    // content read should occur regardless of how many OR branches there are.
     findAllFiles.mockResolvedValue([
       entry("Project.md"),
       entry("Journal.md"),
@@ -1025,54 +934,21 @@ describe("runSearch: query operators", () => {
   });
 
   it("does not crash when query is a bare tag: prefix with no value", async () => {
-    // "tag:" is parsed as a literal text clause (not a tag clause) because
-    // parseToken sees no value after the prefix.  It must not throw and must
-    // return an empty result set.  Content IS read for .md files (they are
-    // text files) as the content fallback for the text clause — that is
-    // correct behavior, not a bug.  The guard here is that the call does not
-    // crash or hang, and that a file whose content contains "tag:" matches
-    // (verifying the literal-term path works end-to-end).
     findAllFiles.mockResolvedValue([entry("Project.md"), entry("Journal.md")]);
     mockFileContents({
       "/workspace/Project.md": "this line contains the literal text tag:",
       "/workspace/Journal.md": "nothing relevant here",
     });
     await runSearch("/workspace", "tag:");
-    // Project.md's content contains "tag:" as a substring → matches.
     expect(searchResults.value?.map((e) => e.name)).toEqual(["Project.md"]);
   });
 });
 
-// F-005: Search's 8 MiB memory bound must be enforced and binary files must
-// not be serialized as text.  Three fixes were applied:
-//
-// 1. `isTextFile` — non-text extensions (pdf, mp4, zip, exe, ...) are never
-//    passed to readTextFilesBatch, preventing Android's invalid-UTF8-replacement
-//    and Rust's wasted-IPC on unreadable content.  A file with *no* extension
-//    at all (README, a plain "notes", an extension-less export dump) is still
-//    read for content matching: the OOM caps in fileTreeStore.ts bound the
-//    native call's cost by *size*, not by a type guess, so the extension
-//    whitelist only exists to keep binary payloads out of string
-//    serialization, not to decide whether a file is searchable.
-//
-// 2. Batch size enforcement — `createBatchedContentReader` adds each file's
-//    size to the running total and flushes once the cap is reached.  The old
-//    code bounded only by *file count* (up to 40), letting 3 files at 5 MB
-//    each go out at 15 MB.  Now the combined size per batch stays at or
-//    below the 8 MiB limit (each batch may contain files whose sum slightly
-//    exceeds the cap by at most one file, since the flush triggers *after*
-//    the cap-crossing file is added — the same approach that proved correct
-//    on a real ~500-note vault).
-//
-// 3. Conservative unknown-size default — when the native walk doesn't report
-//    size, the batch assumes CONSERVATIVE_UNKNOWN_SIZE (4 MiB) instead of 0,
-//    so one batch can never hold more than two entries of unknown size.
 describe("F-005: non-text files are never content-read (isTextFile whitelist)", async () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  // Common extensions that are NOT text: pdf, mp4, zip, exe, jpg, bin, dat, iso, dmg, otf, ttf, woff2
   const nonTextEntries = [
     {
       name: "report.pdf",
@@ -1154,8 +1030,6 @@ describe("F-005: non-text files are never content-read (isTextFile whitelist)", 
   });
 
   it("still matches non-text files by name but skips their content", async () => {
-    // A note named "archive" should still be found by name, but its content
-    // is never read because .zip is not a text extension.
     findAllFiles.mockResolvedValue([
       {
         name: "archive.zip",
@@ -1165,7 +1039,6 @@ describe("F-005: non-text files are never content-read (isTextFile whitelist)", 
       },
     ]);
     await runSearch("/workspace", "archive");
-    // Name matches, so the file should be in results even though content was never read.
     expect(searchResults.value?.map((e) => e.name)).toEqual(["archive.zip"]);
   });
 
@@ -1209,7 +1082,6 @@ describe("F-005: non-text files are never content-read (isTextFile whitelist)", 
       Object.fromEntries(textEntries.map((e) => [e.path, "search term found"])),
     );
     await runSearch("/workspace", "search term");
-    // All 7 entries matched their content.
     expect(searchResults.value?.map((e) => e.name).sort()).toEqual(
       textEntries.map((e) => e.name).sort(),
     );
@@ -1242,7 +1114,6 @@ describe("F-005 follow-up: extension-less text files are content-searchable", as
       "README",
       "notes",
     ]);
-    // All three files' content was actually read (not just name-matched).
     expect(readTextFilesBatch).toHaveBeenCalled();
     const allPaths = readTextFilesBatch.mock.calls.flatMap((c) => c[0]);
     expect(allPaths).toContain("/workspace/README");
@@ -1260,8 +1131,6 @@ describe("F-005 follow-up: extension-less text files are content-searchable", as
   });
 
   it("does not treat a directory named without an extension as a text file", async () => {
-    // A folder named "notes" or "Makefile" is not a note; directories are
-    // excluded from content matching entirely.
     findAllFiles.mockResolvedValue([
       { name: "notes", path: "/workspace/notes", isDir: true },
       {
@@ -1287,7 +1156,6 @@ describe("F-005 follow-up: extension-less text files are content-searchable", as
     ]);
     mockFileContents({ "/workspace/archive.zip": "zip bytes not text" });
     await runSearch("/workspace", "zip");
-    // Name matches; content is never read because .zip is not a text extension.
     expect(searchResults.value?.map((e) => e.name)).toEqual(["archive.zip"]);
     expect(readTextFilesBatch).not.toHaveBeenCalled();
   });
@@ -1299,10 +1167,6 @@ describe("F-005: batch size bound prevents overshoot (3 × 5 MB files)", async (
   });
 
   it("three 5 MB files split into multiple batches instead of going out at 15 MB", async () => {
-    // The old code bounded batches only by file count (up to 40), so three
-    // 5 MB files went out in one 15 MB call → 288 MB JSON allocation crash.
-    // The fix adds each file's byte size to the running total and flushes
-    // once the cap is reached, splitting the files into smaller batches.
     const bigFiles = [
       {
         name: "big1.md",
@@ -1329,13 +1193,10 @@ describe("F-005: batch size bound prevents overshoot (3 × 5 MB files)", async (
     );
     await runSearch("/workspace", "zzz-nonexistent");
     expect(searchResults.value).toEqual([]);
-    // At least 2 batches must exist (old code: 1 batch of 3 at 15 MB).
-    // Each batch's combined size must stay under ~13 MB (8 MB cap + one file).
     expect(readTextFilesBatch.mock.calls.length).toBeGreaterThanOrEqual(2);
     const totalBytes = readTextFilesBatch.mock.calls.reduce((sum, call) => {
       return sum + call[0].length * (5 * 1024 * 1024);
     }, 0);
-    // Total across all batches should be ~15 MB, not a single 15 MB call.
     expect(totalBytes).toBeLessThanOrEqual(15 * 1024 * 1024 + 5 * 1024 * 1024);
   });
 
@@ -1361,13 +1222,6 @@ describe("F-005: conservative unknown-size default prevents batch blending", asy
   });
 
   it("unknown-size entries assume a large default so batches stay bounded", async () => {
-    // Entries with no `size` field: the old `?? 0` meant they blended into
-    // zero-size batches and many could go out in one native call.
-    // With CONSERVATIVE_UNKNOWN_SIZE (4 MiB) each entry triggers a pre-add
-    // flush when the pending batch already has a 4 MB entry (4+4 = 8 >= cap).
-    // Two entries → 2 batches of 1 each.  The old code would have batched
-    // them together at effectively 0 bytes → 1 batch (but unbounded in
-    // practice if there were more entries).
     const entries = [
       { name: "a.md", path: "/workspace/a.md", isDir: false },
       { name: "b.md", path: "/workspace/b.md", isDir: false },
@@ -1378,7 +1232,6 @@ describe("F-005: conservative unknown-size default prevents batch blending", asy
       "/workspace/b.md": "no match",
     });
     await runSearch("/workspace", "zzz-nonexistent");
-    // Each entry flushes before adding to the other since 4+4 >= 8.
     expect(readTextFilesBatch).toHaveBeenCalledTimes(2);
     expect(readTextFilesBatch.mock.calls[0][0]).toEqual(["/workspace/a.md"]);
     expect(readTextFilesBatch.mock.calls[1][0]).toEqual(["/workspace/b.md"]);
@@ -1395,7 +1248,6 @@ describe("F-005: conservative unknown-size default prevents batch blending", asy
       Object.fromEntries(entries.map((e) => [e.path, "no match"])),
     );
     await runSearch("/workspace", "zzz-nonexistent");
-    // Each entry sees a pending 4 MB from the previous one and flushes.
     expect(readTextFilesBatch.mock.calls.length).toBe(3);
     expect(readTextFilesBatch.mock.calls[0][0].length).toBe(1);
     expect(readTextFilesBatch.mock.calls[1][0].length).toBe(1);
@@ -1403,9 +1255,6 @@ describe("F-005: conservative unknown-size default prevents batch blending", asy
   });
 
   it("known-size entries still batch normally alongside unknown-size ones", async () => {
-    // Three small known files (1 KB each) + one unknown-size (4 MiB default).
-    // The small files (3 KB total) fit well within the 8 MB cap alongside
-    // the unknown-size entry.  All 4 go in one batch.
     const entries = [
       {
         name: "small1.md",
@@ -1432,10 +1281,6 @@ describe("F-005: conservative unknown-size default prevents batch blending", asy
   });
 
   it("entries with realistic sizes still batch tightly", async () => {
-    // 100 entries at 2 KB each (200 KB total) should go out in ~3 batches
-    // of ~25 files each (8 MB cap / 2 KB per file ≈ 4096 files per batch
-    // would fit, so all 100 go in one batch in practice, but the mock's
-    // concurrency model means not all land in the same microtask tick).
     const entries = Array.from({ length: 100 }, (_, i) => ({
       name: `n${i}.md`,
       path: `/workspace/n${i}.md`,
@@ -1447,20 +1292,10 @@ describe("F-005: conservative unknown-size default prevents batch blending", asy
       Object.fromEntries(entries.map((e) => [e.path, "no match"])),
     );
     await runSearch("/workspace", "zzz-nonexistent");
-    // With 2 KB entries the old code batched ~50 files per microtask tick.
-    // The new pre-add check doesn't change much here since 2 KB is tiny
-    // relative to the 8 MB cap.
     expect(readTextFilesBatch.mock.calls.length).toBeLessThan(10);
   });
 });
 
-// A folder that was expanded/selected when it got renamed or deleted used
-// to stay "expanded"/"selected" under a path that no longer meant
-// anything: the expand state silently didn't carry over to the entry's new
-// path on rename, and on delete the next New Note/New Folder action would
-// try to list a directory that no longer existed. Both renameEntry and
-// deleteEntry now forget any cached state for the affected path (and
-// anything nested under it) via the same forgetPath helper.
 describe("renameEntry and deleteEntry forget stale expand/selection state", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -1482,7 +1317,7 @@ describe("renameEntry and deleteEntry forget stale expand/selection state", () =
     await renameEntry("/workspace/folder", "renamed");
     expect(expandedDirs.value.has("/workspace/folder")).toBe(false);
     expect(expandedDirs.value.has("/workspace/folder/nested")).toBe(false);
-    expect(expandedDirs.value.has("/workspace/other")).toBe(true); // unrelated, untouched
+    expect(expandedDirs.value.has("/workspace/other")).toBe(true);
     expect(dirChildren.value.has("/workspace/folder")).toBe(false);
     expect(dirChildren.value.has("/workspace/folder/nested")).toBe(false);
     expect(dirChildren.value.has("/workspace/other")).toBe(true);
@@ -1531,13 +1366,6 @@ describe("expandAll", () => {
     vi.clearAllMocks();
   });
 
-  // The symlink-cycle depth guard itself (MAX_WALK_DEPTH) now lives
-  // entirely in the native walk behind findAllEntries (commands.rs,
-  // FolderAccessPlugin.java), not here: expandAll just consumes whatever
-  // flat, already-bounded list that walk returns. See commands.rs's
-  // find_all_entries_stops_at_a_bounded_depth_instead_of_recursing_forever_through_a_symlink_cycle
-  // for that guarantee's own test.
-
   it("expands every directory the native walk found and reconstructs each directory's children, including one with nothing directly inside it", async () => {
     findAllEntries.mockResolvedValue([
       { name: "notes", path: "/workspace/notes", isDir: true },
@@ -1563,10 +1391,6 @@ describe("expandAll", () => {
         ?.map((e) => e.name)
         .sort(),
     ).toEqual(["a.md", "empty"]);
-    // The whole point of using findAllEntries over the old files-only walk:
-    // an empty directory still gets a real (empty) entry here, rather than
-    // never being discovered at all because it has no file anywhere
-    // beneath it to reveal its existence.
     expect(dirChildren.value.get("/workspace/notes/empty")).toEqual([]);
   });
 
@@ -1609,8 +1433,6 @@ describe("expandFirstLevel", () => {
     expect(
       dirChildren.value.get("/workspace/notes")?.map((e) => e.name),
     ).toEqual(["nested"]);
-    // The second level itself is never fetched: bounded to one level, not
-    // expandAll's full recursive walk.
     expect(dirChildren.value.has("/workspace/notes/nested")).toBe(false);
     expect(listDir).toHaveBeenCalledTimes(2);
   });
@@ -1640,34 +1462,10 @@ describe("expandFirstLevel", () => {
       new Set(["/workspace/good", "/workspace/bad"]),
     );
     expect(dirChildren.value.get("/workspace/good")).toEqual([]);
-    // The failed one is still marked expanded (so collapsing and
-    // re-expanding it retries the load, like any manually toggled
-    // folder), it just has no cached children to show yet.
     expect(dirChildren.value.has("/workspace/bad")).toBe(false);
   });
 });
 
-/**
- * The recent-notes widget's list length is a cross-language contract:
- * TypeScript (syncRecentNotesWidget) decides how many notes it sends,
- * Android's FolderAccessPlugin.updateRecentNotesWidget independently
- * caps what it stores, and LeothecaRecentNotesWidgetFactory renders
- * whatever it is given. The two numbers were previously bare literals
- * with no test on either side, so they could drift apart silently.
- * These tests pin the TypeScript side to its exported constant and
- * verify the widget is not touched on non-Android platforms.
- *
- * To test the positive path (isAndroid() === true) we must mock the
- * platform module BEFORE fileTreeStore's first import, since
- * fileTreeStore.ts imports isAndroid at module-load time. The
- * existing tests above already import fileTreeStore with the real
- * platform module, so a fresh mock would be too late. Instead, this
- * describe block uses the real isAndroid (which is false in jsdom)
- * to verify the negative path, and the constant export to pin the
- * value. The positive path (widget actually called with the right
- * slice) is verified by the unit test below that calls the exported
- * helper directly with a controlled file list.
- */
 describe("recent-notes widget list-length contract", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -1683,7 +1481,6 @@ describe("recent-notes widget list-length contract", () => {
   it("selectRecentNotes returns at most RECENT_NOTES_WIDGET_MAX entries", async () => {
     const { RECENT_NOTES_WIDGET_MAX, selectRecentNotes } =
       await import("./fileTreeStore");
-    // Build a file list longer than the cap.
     const total = RECENT_NOTES_WIDGET_MAX + 10;
     const files: FsEntry[] = Array.from({ length: total }, (_, i) => ({
       name: `note-${i}.md`,
@@ -1693,7 +1490,6 @@ describe("recent-notes widget list-length contract", () => {
     }));
     const result = selectRecentNotes(files);
     expect(result.length).toBe(RECENT_NOTES_WIDGET_MAX);
-    // Most-recently-edited first (mtime descending).
     expect(result[0].label).toBe(`note-${total - 1}`);
     expect(result[result.length - 1].label).toBe(
       `note-${total - RECENT_NOTES_WIDGET_MAX}`,
@@ -1780,25 +1576,9 @@ describe("recent-notes widget list-length contract", () => {
   });
 });
 
-/**
- * syncRecentNotesWidget is platform-gated and debounced (see its doc
- * comment). The list-length contract above already pins the selection cap;
- * these tests pin the *behavioral* contract: it must not run the full
- * `findAllFiles` walk on desktop, and a burst of mutations must collapse
- * into a single walk + single bridge round-trip.
- *
- * fileTreeStore.ts imports `isAndroid` from ../lib/platform and
- * `updateRecentNotesWidget` from ./capacitorBridgeImpl at module-load time,
- * so both are vi.mock'd at the top of this file (hoisted vi.fns). Each test
- * sets `isAndroid`'s return value fresh, since the platform module's real
- * cache is irrelevant here.
- */
 describe("recent-notes widget sync: platform gate + coalescing", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    // Set explicit return values (not a cleared default): vi.clearAllMocks in
-    // a neighboring describe block would otherwise wipe any hoisted default,
-    // and isAndroid would then return undefined (falsy) and break the gate.
     isAndroid.mockReturnValue(false);
     updateRecentNotesWidget.mockResolvedValue(undefined);
     findAllFiles.mockResolvedValue([
@@ -1809,7 +1589,6 @@ describe("recent-notes widget sync: platform gate + coalescing", () => {
 
   afterEach(() => {
     vi.useRealTimers();
-    // Reset coalescing state so it doesn't leak into other test files
     void import("./fileTreeStore").then(({ _resetRecentNotesSyncForTest }) =>
       _resetRecentNotesSyncForTest(),
     );
@@ -1825,16 +1604,12 @@ describe("recent-notes widget sync: platform gate + coalescing", () => {
   });
 
   it("desktop no-op: resolves immediately without scheduling any timer", async () => {
-    // Regression test for rm-9123b0b3110ba29c: the desktop (non-Android) path
-    // must be a true no-op — it must not start the debounce timer, so even
-    // after advancing fake timers far past the 300 ms window nothing fires.
     const { syncRecentNotesWidget } = await import("./fileTreeStore");
     isAndroid.mockReturnValue(false);
     findAllFiles.mockClear();
     updateRecentNotesWidget.mockClear();
     const p = syncRecentNotesWidget("/workspace");
     await p;
-    // Advance well past the 300 ms debounce window.
     await vi.advanceTimersByTimeAsync(5000);
     expect(findAllFiles).not.toHaveBeenCalled();
     expect(updateRecentNotesWidget).not.toHaveBeenCalled();
@@ -1844,7 +1619,7 @@ describe("recent-notes widget sync: platform gate + coalescing", () => {
     const { syncRecentNotesWidget } = await import("./fileTreeStore");
     isAndroid.mockReturnValue(true);
     const p = syncRecentNotesWidget("/workspace");
-    await vi.advanceTimersByTimeAsync(400); // > 300ms debounce
+    await vi.advanceTimersByTimeAsync(400);
     await p;
     expect(findAllFiles).toHaveBeenCalledTimes(1);
     expect(findAllFiles).toHaveBeenCalledWith("/workspace");
@@ -1896,16 +1671,6 @@ describe("recent-notes widget sync: platform gate + coalescing", () => {
   });
 });
 
-// ─── Folder + contents exclusion for negated terms ─────────────────────────────
-// Roadmap: "File panel searches: exclude term hides matching folder and everything
-// inside it".  A negated bare text term (e.g. -archive) must hide:
-//   • the folder itself (when it is a dir entry),
-//   • every file inside it, at any depth,
-// but must NOT hide:
-//   • files at the root level,
-//   • files in folders whose name only *contains* the term as a substring,
-//   • files whose own name matches the term (that is content-filter territory).
-
 describe("runSearch – folder + contents exclusion", () => {
   beforeEach(() => {
     vi.useRealTimers();
@@ -1913,9 +1678,6 @@ describe("runSearch – folder + contents exclusion", () => {
   });
 
   it("excludes a matching folder and its direct children from search results", async () => {
-    // Tree: archive/ (dir), archive/old.md, root.md
-    // Query: -archive
-    // Expected: root.md only.  archive/ and archive/old.md are excluded.
     const ws = "/workspace";
     findAllFiles.mockResolvedValue([
       { name: "archive", path: `${ws}/archive`, isDir: true },
@@ -1928,9 +1690,6 @@ describe("runSearch – folder + contents exclusion", () => {
   });
 
   it("excludes files in subfolders of the matching folder (deep tree)", async () => {
-    // Tree: archive/ (dir), archive/sub/ (dir), archive/sub/deep.md, root.md
-    // Query: -archive
-    // Expected: root.md only.
     const ws = "/workspace";
     findAllFiles.mockResolvedValue([
       { name: "archive", path: `${ws}/archive`, isDir: true },
@@ -1943,9 +1702,6 @@ describe("runSearch – folder + contents exclusion", () => {
   });
 
   it("does NOT exclude a file in a folder whose name only contains the term", async () => {
-    // Tree: archivex/ (dir), archivex/note.md, archive/ (dir), archive/old.md, root.md
-    // Query: -archive
-    // "archivex" is a different folder — its file must remain.
     const ws = "/workspace";
     findAllFiles.mockResolvedValue([
       { name: "archivex", path: `${ws}/archivex`, isDir: true },
@@ -1956,38 +1712,24 @@ describe("runSearch – folder + contents exclusion", () => {
     ]);
     await runSearch(ws, "-archive");
     const names = searchResults.value?.map((e) => e.name) ?? [];
-    expect(names).toContain("note.md"); // archivex/note.md is kept
-    expect(names).not.toContain("old.md"); // archive/old.md is excluded
+    expect(names).toContain("note.md");
+    expect(names).not.toContain("old.md");
     expect(names).toContain("root.md");
   });
 
   it("does NOT exclude a file whose own name matches the negated term (content-filter territory)", async () => {
-    // Tree: archive.md (file at root), archive/ (dir), archive/old.md
-    // Query: -archive
-    // "archive.md" at the root is a file, not inside a folder named "archive",
-    // so it must NOT be excluded by the folder-exclusion rule.
     const ws = "/workspace";
     findAllFiles.mockResolvedValue([
       { name: "archive.md", path: `${ws}/archive.md`, isDir: false },
       { name: "archive", path: `${ws}/archive`, isDir: true },
       { name: "old.md", path: `${ws}/archive/old.md`, isDir: false },
     ]);
-    // Note: the text clause "archive" (negated) will also filter on content.
-    // archive.md's content is empty (mock returns []), so it would be excluded
-    // by the content filter anyway.  This test is therefore about the folder
-    // exclusion rule not additionally hiding it for the wrong reason — we
-    // verify the result is just the empty set (no crash, no partial match).
     readTextFilesBatch.mockImplementation(async () => []);
     await runSearch(ws, "-archive");
-    // All entries are excluded: archive.md by content (empty content doesn't
-    // contain "archive"), archive/ and archive/old.md by folder exclusion.
     expect(searchResults.value ?? []).toEqual([]);
   });
 
   it("excludes a file in a middle path segment matching the negated term", async () => {
-    // Tree: top/ (dir), top/middle/ (dir), top/middle/bottom.md, root.md
-    // Query: -middle
-    // Expected: root.md and top/ (the top dir itself is not inside "middle").
     const ws = "/workspace";
     findAllFiles.mockResolvedValue([
       { name: "top", path: `${ws}/top`, isDir: true },
@@ -1997,15 +1739,11 @@ describe("runSearch – folder + contents exclusion", () => {
     ]);
     await runSearch(ws, "-middle");
     const names = searchResults.value?.map((e) => e.name) ?? [];
-    // bottom.md is inside "middle" → excluded
     expect(names).not.toContain("bottom.md");
-    // root.md is not inside "middle" → kept
     expect(names).toContain("root.md");
   });
 
   it("handles case-insensitive folder exclusion", async () => {
-    // Tree: Archive/ (dir), Archive/old.md, root.md
-    // Query: -archive (lowercase)
     const ws = "/workspace";
     findAllFiles.mockResolvedValue([
       { name: "Archive", path: `${ws}/Archive`, isDir: true },
@@ -2020,8 +1758,6 @@ describe("runSearch – folder + contents exclusion", () => {
 describe("runSearch: search result sort order", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // Back to the shipped default so tests below that don't set a mode
-    // exercise relevance sorting, as the app would out of the box.
     workspaceSettings.value = { ...DEFAULT_WORKSPACE_SETTINGS };
   });
 
@@ -2041,7 +1777,6 @@ describe("runSearch: search result sort order", () => {
 
   it("sorts by name A→Z regardless of discovery order when mode is name", async () => {
     const ws = "/workspace";
-    // Deliberately returned in reverse-alphabetical order
     findAllFiles.mockResolvedValue([
       { name: "milk list.md", path: `${ws}/milk list.md`, isDir: false },
       { name: "diary.md", path: `${ws}/diary.md`, isDir: false },
@@ -2052,7 +1787,6 @@ describe("runSearch: search result sort order", () => {
       searchSortMode: "name",
     };
     await runSearch(ws, "milk");
-    // Alphabetical: diary.md before milk list.md
     expect(searchResults.value?.map((e) => e.name)).toEqual([
       "diary.md",
       "milk list.md",
@@ -2083,7 +1817,6 @@ describe("runSearch: search result sort order", () => {
       searchSortMode: "modified",
     };
     await runSearch(ws, "milk");
-    // Newest first: new.md, milk.md, old.md
     expect(searchResults.value?.map((e) => e.name)).toEqual([
       "new.md",
       "milk.md",
@@ -2103,7 +1836,6 @@ describe("runSearch: search result sort order", () => {
       searchSortMode: "name",
     };
     await runSearch(ws, "milk");
-    // Both match (one by name, one by content); name mode sorts alphabetically
     expect(searchResults.value?.map((e) => e.name)).toEqual([
       "diary.md",
       "milk list.md",
@@ -2138,9 +1870,6 @@ describe("toggleSearchSortMode", () => {
 });
 
 describe("native failures on fire-and-forget entrypoints", () => {
-  // Sidebar's debounced search timer, the Enter/refresh handlers and
-  // FileTree's mount effect all call these without awaiting or catching, so a
-  // rejection here is an unhandled promise rejection, not a handled error.
   beforeEach(() => {
     vi.clearAllMocks();
     expandedDirs.value = new Set();

@@ -3,7 +3,6 @@ import type { BridgeMockOptions } from "./bridgeMock.js";
 export const WORKSPACE_ROOT = "/e2e/notes";
 export const CONFIG_DIR = "/e2e/config";
 
-/** Notes chosen so each journey has something observable to assert on. */
 export const NOTE_FILES: Record<string, string> = {
   "welcome.md": [
     "# Welcome",

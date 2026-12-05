@@ -1,7 +1,3 @@
-/**
- * Tests for F05 capture destinations functionality
- */
-
 import { describe, expect, it } from "vitest";
 import {
   validateDatePattern,
@@ -128,6 +124,6 @@ describe("isValidDestinationMode", () => {
   it("returns false for invalid modes", () => {
     expect(isValidDestinationMode("invalid")).toBe(false);
     expect(isValidDestinationMode("")).toBe(false);
-    expect(isValidDestinationMode("Append")).toBe(false); // case sensitive
+    expect(isValidDestinationMode("Append")).toBe(false);
   });
 });

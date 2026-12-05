@@ -116,9 +116,6 @@ describe("loadWorkspaceSettings", () => {
     expect(corrupt).toBe(false);
   });
 
-  // A first use of a workspace has no `.leotheca/settings.json` (and often no
-  // `.leotheca` folder). Each platform words that its own way; none of them is
-  // a reason to warn.
   it.each([
     [
       "a Rust io error on Linux and macOS",
@@ -143,10 +140,6 @@ describe("loadWorkspaceSettings", () => {
     expect((await loadWorkspaceSettings(ROOT)).corrupt).toBe(false);
   });
 
-  // A settings.json that is there but cannot be read must not be shown as "no
-  // file yet": the store would then write the defaults over it on the next tab
-  // switch. It comes back as defaults flagged corrupt, so the store keeps the
-  // bytes until the user chooses to rewrite the file.
   it.each([
     ["a permission error", "Permission denied (os error 13)"],
     ["an I/O error", "Input/output error (os error 5)"],
@@ -184,8 +177,6 @@ describe("loadWorkspaceSettings", () => {
   );
 
   it("fills in fields missing from an older settings file with today's defaults, not corrupt", async () => {
-    // A settings.json written before uiZoom/lastOpenPaths existed, the
-    // real shape of files already on disk from earlier sessions.
     readTextFile.mockResolvedValueOnce(
       JSON.stringify({ version: 1, sortOrder: "name-desc" }),
     );
@@ -254,11 +245,6 @@ describe("saveWorkspaceSettings", () => {
   });
 });
 
-// Audit follow-up F-008: decodeWorkspaceSettings is the pure function
-// loadWorkspaceSettings delegates to once it has raw text in hand; testing
-// it directly, with no native read in the way, is what lets these fixtures
-// cover every failure shape precisely rather than only the shapes a real
-// file happens to exist in.
 describe("decodeWorkspaceSettings", () => {
   it("treats a JSON syntax error as corrupt and falls back to full defaults", () => {
     const { settings, corrupt } = decodeWorkspaceSettings(
@@ -535,10 +521,6 @@ describe("decodeWorkspaceSettings", () => {
   });
 });
 
-// F07 Phase 2b: Comprehensive tests for isValidEditorLayoutState validation
-// These tests cover all the specific failure cases mentioned in the feedback
-// for commit 07820fa7, ensuring the validator rejects structurally invalid state.
-
 describe("isValidEditorLayoutState", () => {
   const WORKSPACE_ROOT = "/workspace";
 
@@ -764,7 +746,7 @@ describe("isValidEditorLayoutState", () => {
     it("rejects wrong type for splitEnabled", () => {
       const invalidLayout = {
         activeGroupId: "primary",
-        splitEnabled: "true", // should be boolean
+        splitEnabled: "true",
         preferredRatio: 0.5,
         compactVisibleGroupId: "primary",
         groups: {
@@ -785,7 +767,7 @@ describe("isValidEditorLayoutState", () => {
       const invalidLayout = {
         activeGroupId: "primary",
         splitEnabled: false,
-        preferredRatio: "0.5", // should be number
+        preferredRatio: "0.5",
         compactVisibleGroupId: "primary",
         groups: {
           primary: {
@@ -826,7 +808,7 @@ describe("isValidEditorLayoutState", () => {
 
     it("rejects invalid activeGroupId values", () => {
       const invalidLayout = {
-        activeGroupId: "tertiary", // invalid
+        activeGroupId: "tertiary",
         splitEnabled: false,
         preferredRatio: 0.5,
         compactVisibleGroupId: "primary",
@@ -849,7 +831,7 @@ describe("isValidEditorLayoutState", () => {
         activeGroupId: "primary",
         splitEnabled: false,
         preferredRatio: 0.5,
-        compactVisibleGroupId: "none", // invalid
+        compactVisibleGroupId: "none",
         groups: {
           primary: {
             id: "primary",
@@ -957,7 +939,7 @@ describe("isValidEditorLayoutState", () => {
         groups: {
           primary: {
             id: "primary",
-            tabPaths: [42, "valid.md"], // 42 is not a string
+            tabPaths: [42, "valid.md"],
             pinnedPaths: [],
             activePath: null,
           },
@@ -977,7 +959,7 @@ describe("isValidEditorLayoutState", () => {
         groups: {
           primary: {
             id: "primary",
-            tabPaths: [null, "valid.md"], // null is not a valid path
+            tabPaths: [null, "valid.md"],
             pinnedPaths: [],
             activePath: null,
           },
@@ -997,7 +979,7 @@ describe("isValidEditorLayoutState", () => {
         groups: {
           primary: {
             id: "primary",
-            tabPaths: ["notes\u0000evil.md"], // null byte
+            tabPaths: ["notes\u0000evil.md"],
             pinnedPaths: [],
             activePath: null,
           },
@@ -1017,7 +999,7 @@ describe("isValidEditorLayoutState", () => {
         groups: {
           primary: {
             id: "primary",
-            tabPaths: ["../../outside.md"], // path traversal
+            tabPaths: ["../../outside.md"],
             pinnedPaths: [],
             activePath: null,
           },
@@ -1037,7 +1019,7 @@ describe("isValidEditorLayoutState", () => {
         groups: {
           primary: {
             id: "primary",
-            tabPaths: ["/etc/passwd"], // absolute path
+            tabPaths: ["/etc/passwd"],
             pinnedPaths: [],
             activePath: null,
           },
@@ -1057,7 +1039,7 @@ describe("isValidEditorLayoutState", () => {
         groups: {
           primary: {
             id: "primary",
-            tabPaths: ["notes\\evil.md"], // backslash
+            tabPaths: ["notes\\evil.md"],
             pinnedPaths: [],
             activePath: null,
           },
@@ -1077,7 +1059,7 @@ describe("isValidEditorLayoutState", () => {
         groups: {
           primary: {
             id: "primary",
-            tabPaths: [""], // empty path
+            tabPaths: [""],
             pinnedPaths: [],
             activePath: null,
           },
@@ -1098,7 +1080,7 @@ describe("isValidEditorLayoutState", () => {
           primary: {
             id: "primary",
             tabPaths: ["notes/valid.md"],
-            pinnedPaths: [42], // not a string
+            pinnedPaths: [42],
             activePath: null,
           },
         },
@@ -1118,7 +1100,7 @@ describe("isValidEditorLayoutState", () => {
           primary: {
             id: "primary",
             tabPaths: ["notes/valid.md"],
-            pinnedPaths: ["notes/pinned.md"], // not in tabPaths
+            pinnedPaths: ["notes/pinned.md"],
             activePath: null,
           },
         },
@@ -1138,7 +1120,7 @@ describe("isValidEditorLayoutState", () => {
           primary: {
             id: "primary",
             tabPaths: ["notes/valid.md", "../evil.md"],
-            pinnedPaths: ["../evil.md"], // traversal in pinned
+            pinnedPaths: ["../evil.md"],
             activePath: null,
           },
         },
@@ -1185,7 +1167,7 @@ describe("isValidEditorLayoutState", () => {
           },
           secondary: {
             id: "secondary",
-            tabPaths: ["notes/duplicate.md"], // same path in both groups
+            tabPaths: ["notes/duplicate.md"],
             pinnedPaths: [],
             activePath: null,
           },
@@ -1209,7 +1191,7 @@ describe("isValidEditorLayoutState", () => {
             id: "primary",
             tabPaths: [],
             pinnedPaths: [],
-            activePath: "notes/nonexistent.md", // has activePath but no tabs
+            activePath: "notes/nonexistent.md",
           },
         },
       };
@@ -1229,7 +1211,7 @@ describe("isValidEditorLayoutState", () => {
             id: "primary",
             tabPaths: ["notes/valid.md"],
             pinnedPaths: [],
-            activePath: "notes/nonexistent.md", // not in tabPaths
+            activePath: "notes/nonexistent.md",
           },
         },
       };
@@ -1249,7 +1231,7 @@ describe("isValidEditorLayoutState", () => {
             id: "primary",
             tabPaths: ["notes/valid.md"],
             pinnedPaths: [],
-            activePath: 42, // not a string
+            activePath: 42,
           },
         },
       };
@@ -1262,7 +1244,7 @@ describe("isValidEditorLayoutState", () => {
   describe("secondary group validation", () => {
     it("rejects activeGroupId=secondary when no secondary group exists", () => {
       const invalidLayout = {
-        activeGroupId: "secondary", // references non-existent group
+        activeGroupId: "secondary",
         splitEnabled: false,
         preferredRatio: 0.5,
         compactVisibleGroupId: "primary",
@@ -1285,7 +1267,7 @@ describe("isValidEditorLayoutState", () => {
         activeGroupId: "primary",
         splitEnabled: false,
         preferredRatio: 0.5,
-        compactVisibleGroupId: "secondary", // references non-existent group
+        compactVisibleGroupId: "secondary",
         groups: {
           primary: {
             id: "primary",
@@ -1314,7 +1296,7 @@ describe("isValidEditorLayoutState", () => {
             activePath: null,
           },
           secondary: {
-            id: "wrong", // should be "secondary"
+            id: "wrong",
             tabPaths: [],
             pinnedPaths: [],
             activePath: null,
@@ -1388,7 +1370,6 @@ describe("isValidEditorLayoutState", () => {
         compactVisibleGroupId: "primary",
         groups: {
           primary: {
-            // missing id
             tabPaths: [],
             pinnedPaths: [],
             activePath: null,
@@ -1408,7 +1389,7 @@ describe("isValidEditorLayoutState", () => {
         compactVisibleGroupId: "primary",
         groups: {
           primary: {
-            id: "wrong", // should be "primary"
+            id: "wrong",
             tabPaths: [],
             pinnedPaths: [],
             activePath: null,
@@ -1462,8 +1443,6 @@ describe("isValidEditorLayoutState", () => {
   });
 });
 
-// F07 Phase 2b: Migration tests
-// Tests for migrateLegacyToEditorLayout function
 describe("migrateLegacyToEditorLayout", () => {
   describe("basic migration", () => {
     it("migrates empty legacy data to primary-only layout", () => {
@@ -1583,7 +1562,6 @@ describe("migrateLegacyToEditorLayout", () => {
         legacyActive,
       );
 
-      // Simulate running migration again on the migrated result's tabPaths/activePath
       const migratedAgain = migrateLegacyToEditorLayout(
         migratedOnce.groups.primary.tabPaths,
         migratedOnce.groups.primary.activePath,
@@ -1631,7 +1609,6 @@ describe("migrateLegacyToEditorLayout", () => {
   });
 });
 
-// F07 Phase 2b: isLegacyWorkspace tests
 describe("isLegacyWorkspace", () => {
   it("identifies v1 workspace with lastOpenPaths but no editorLayout", () => {
     const record = {
@@ -1694,7 +1671,6 @@ describe("isLegacyWorkspace", () => {
   });
 });
 
-// F07 Phase 2b: Integration tests for decodeWorkspaceSettings with legacy migration
 describe("decodeWorkspaceSettings with legacy migration", () => {
   describe("v1 to v2 migration", () => {
     it("migrates v1 workspace with legacy fields to v2 with editorLayout", () => {
@@ -1713,7 +1689,7 @@ describe("decodeWorkspaceSettings with legacy migration", () => {
       );
 
       expect(corrupt).toBe(false);
-      expect(settings.version).toBe(2); // Bumped to v2
+      expect(settings.version).toBe(2);
       expect(settings.editorLayout).toBeDefined();
       expect(settings.editorLayout?.groups.primary.tabPaths).toEqual([
         "/workspace/note1.md",
@@ -1803,13 +1779,11 @@ describe("decodeWorkspaceSettings with legacy migration", () => {
         ROOT,
       );
 
-      // Paths escaping workspace are filtered out, so only valid paths are migrated
-      expect(corrupt).toBe(true); // Should be corrupt because of the escaping path
+      expect(corrupt).toBe(true);
       expect(settings.version).toBe(2);
       expect(settings.editorLayout?.groups.primary.tabPaths).toEqual([
         "/workspace/note.md",
       ]);
-      // lastActivePath was escaping, so it becomes null, migration uses last valid path
       expect(settings.editorLayout?.groups.primary.activePath).toBe(
         "/workspace/note.md",
       );
@@ -1906,10 +1880,8 @@ describe("decodeWorkspaceSettings with legacy migration", () => {
       const invalidV2Settings = {
         version: 2,
         editorLayout: {
-          // Missing required fields
           activeGroupId: "primary",
           splitEnabled: false,
-          // Missing preferredRatio, compactVisibleGroupId, groups
         },
       };
 
@@ -1932,9 +1904,7 @@ describe("decodeWorkspaceSettings with legacy migration", () => {
         lastActivePath: null,
         uiZoom: 100,
         editorLayout: {
-          // Invalid editorLayout
           activeGroupId: "primary",
-          // Missing other required fields
         },
         frontmatterAliasesEnabled: true,
         mathRenderingEnabled: true,
@@ -1959,9 +1929,8 @@ describe("decodeWorkspaceSettings with legacy migration", () => {
         ROOT,
       );
 
-      // With invalid editorLayout present and no legacy to migrate to, flags corruption
       expect(corrupt).toBe(true);
-      expect(settings.version).toBe(1); // Version not bumped since no migration occurred
+      expect(settings.version).toBe(1);
       expect(settings.editorLayout).toEqual(
         DEFAULT_WORKSPACE_SETTINGS.editorLayout,
       );
@@ -1969,7 +1938,6 @@ describe("decodeWorkspaceSettings with legacy migration", () => {
   });
 });
 
-// F07 Phase 2b: Round-trip tests
 describe("round-trip encode/decode", () => {
   describe("v2 format round-trip", () => {
     it("preserves valid v2 layout through encode/decode cycle", () => {
@@ -1997,18 +1965,12 @@ describe("round-trip encode/decode", () => {
         },
       };
 
-      // Encode: serialize to JSON
       const encoded = JSON.stringify(originalLayout);
 
-      // Decode: parse and validate
       const { settings, corrupt } = decodeWorkspaceSettings(encoded, ROOT);
 
       expect(corrupt).toBe(false);
       expect(settings.version).toBe(2);
-      // A missing viewMode on either group is filled in with the same
-      // default a freshly created group gets (see withDefaultedViewModes),
-      // rather than round-tripping as undefined and violating
-      // EditorLayoutState's non-optional viewMode field.
       expect(settings.editorLayout).toEqual({
         ...originalLayout.editorLayout,
         groups: {
@@ -2054,8 +2016,6 @@ describe("round-trip encode/decode", () => {
       expect(settings.fontSize).toBe(18);
       expect(settings.sortOrder).toBe("name-desc");
       expect(settings.uiZoom).toBe(125);
-      // See withDefaultedViewModes: a missing primary viewMode is filled in
-      // with its usual default rather than round-tripping as undefined.
       expect(settings.editorLayout).toEqual({
         ...originalSettings.editorLayout,
         groups: {
@@ -2100,7 +2060,6 @@ describe("round-trip encode/decode", () => {
 
   describe("migration then save then reload", () => {
     it("migrated v1 settings can be saved and reloaded as v2", async () => {
-      // Start with v1 settings
       const v1Settings = {
         version: 1,
         sortOrder: "name-asc",
@@ -2109,7 +2068,6 @@ describe("round-trip encode/decode", () => {
         lastActivePath: "/workspace/note1.md",
       };
 
-      // Simulate loading and migrating
       const { settings: migratedSettings } = decodeWorkspaceSettings(
         JSON.stringify(v1Settings),
         ROOT,
@@ -2118,10 +2076,8 @@ describe("round-trip encode/decode", () => {
       expect(migratedSettings.version).toBe(2);
       expect(migratedSettings.editorLayout).toBeDefined();
 
-      // Simulate saving the migrated settings
       const savedContent = JSON.stringify(migratedSettings, null, 2);
 
-      // Simulate reloading from saved content
       const { settings: reloadedSettings, corrupt } = decodeWorkspaceSettings(
         savedContent,
         ROOT,
@@ -2166,11 +2122,9 @@ describe("round-trip encode/decode", () => {
   });
 });
 
-// F07 Phase 2b: Full lifecycle tests
 describe("full lifecycle: write -> read -> use -> save -> reload", () => {
   describe("complete workflow", () => {
     it("handles full workflow for v2 workspace", async () => {
-      // 1. Write: Create v2 settings
       const v2Settings = {
         ...DEFAULT_WORKSPACE_SETTINGS,
         version: 2,
@@ -2191,10 +2145,8 @@ describe("full lifecycle: write -> read -> use -> save -> reload", () => {
         },
       };
 
-      // Simulate saving
       const savedContent = JSON.stringify(v2Settings, null, 2);
 
-      // 2. Read: Load from disk
       const { settings: loadedSettings, corrupt: initialCorrupt } =
         decodeWorkspaceSettings(savedContent, ROOT);
 
@@ -2202,24 +2154,19 @@ describe("full lifecycle: write -> read -> use -> save -> reload", () => {
       expect(loadedSettings.version).toBe(2);
       expect(loadedSettings.fontSize).toBe(18);
 
-      // 3. Use: Modify settings (e.g., user changes font size)
       const modifiedSettings = {
         ...loadedSettings,
         fontSize: 20,
       };
 
-      // 4. Save: Persist modified settings
       const modifiedContent = JSON.stringify(modifiedSettings, null, 2);
 
-      // 5. Reload: Load modified settings
       const { settings: reloadedSettings, corrupt: finalCorrupt } =
         decodeWorkspaceSettings(modifiedContent, ROOT);
 
       expect(finalCorrupt).toBe(false);
       expect(reloadedSettings.version).toBe(2);
       expect(reloadedSettings.fontSize).toBe(20);
-      // See withDefaultedViewModes: a missing primary viewMode is filled in
-      // with its usual default rather than round-tripping as undefined.
       expect(reloadedSettings.editorLayout).toEqual({
         ...v2Settings.editorLayout,
         groups: {
@@ -2232,7 +2179,6 @@ describe("full lifecycle: write -> read -> use -> save -> reload", () => {
     });
 
     it("handles full workflow for v1 workspace with migration", async () => {
-      // 1. Write: Simulate existing v1 settings on disk
       const v1Settings = {
         version: 1,
         fontSize: 16,
@@ -2261,7 +2207,6 @@ describe("full lifecycle: write -> read -> use -> save -> reload", () => {
 
       const v1Content = JSON.stringify(v1Settings, null, 2);
 
-      // 2. Read: Load v1 settings (should trigger migration)
       const { settings: migratedSettings, corrupt: migrationCorrupt } =
         decodeWorkspaceSettings(v1Content, ROOT);
 
@@ -2274,16 +2219,13 @@ describe("full lifecycle: write -> read -> use -> save -> reload", () => {
         "/workspace/note2.md",
       ]);
 
-      // 3. Use: Modify settings after migration
       const modifiedSettings = {
         ...migratedSettings,
         fontSize: 18,
       };
 
-      // 4. Save: Persist migrated and modified settings
       const modifiedContent = JSON.stringify(modifiedSettings, null, 2);
 
-      // 5. Reload: Load saved v2 settings
       const { settings: reloadedSettings, corrupt: reloadCorrupt } =
         decodeWorkspaceSettings(modifiedContent, ROOT);
 
@@ -2293,7 +2235,6 @@ describe("full lifecycle: write -> read -> use -> save -> reload", () => {
       expect(reloadedSettings.editorLayout).toEqual(
         modifiedSettings.editorLayout,
       );
-      // Legacy fields are preserved for backward compatibility
       expect(reloadedSettings.lastOpenPaths).toEqual([
         "/workspace/note1.md",
         "/workspace/note2.md",
@@ -2319,7 +2260,6 @@ describe("full lifecycle: write -> read -> use -> save -> reload", () => {
       const invalidSettings = {
         version: 2,
         editorLayout: {
-          // Missing required fields
           activeGroupId: "primary",
         },
       };
@@ -2360,16 +2300,15 @@ describe("full lifecycle: write -> read -> use -> save -> reload", () => {
         ROOT,
       );
 
-      expect(corrupt).toBe(true); // Unknown version is corrupt
-      expect(settings.version).toBe(3); // But version is preserved
+      expect(corrupt).toBe(true);
+      expect(settings.version).toBe(3);
       expect(
         (settings as unknown as Record<string, unknown>).someFutureField,
-      ).toBe("data"); // Future fields preserved
+      ).toBe("data");
     });
   });
 });
 
-// F07 Phase 2b: Negative tests for migration edge cases
 describe("migration edge cases and boundary conditions", () => {
   describe("migrateLegacyToEditorLayout edge cases", () => {
     it("handles empty lastOpenPaths", () => {
@@ -2401,7 +2340,7 @@ describe("migration edge cases and boundary conditions", () => {
     it("handles lastActivePath as empty string", () => {
       const result = migrateLegacyToEditorLayout(["/workspace/note.md"], "");
       expect(result.groups.primary.tabPaths).toEqual(["/workspace/note.md"]);
-      expect(result.groups.primary.activePath).toBe("/workspace/note.md"); // Falls back to last path
+      expect(result.groups.primary.activePath).toBe("/workspace/note.md");
     });
   });
   describe("isLegacyWorkspace edge cases", () => {
@@ -2440,12 +2379,11 @@ describe("migration edge cases and boundary conditions", () => {
       const record = {
         lastActivePath: null,
       };
-      expect(isLegacyWorkspace(record)).toBe(true); // null !== undefined, so it's considered legacy
+      expect(isLegacyWorkspace(record)).toBe(true);
     });
   });
 });
 
-// F07 Phase 2b: Integration with existing decodeWorkspaceSettings behavior
 describe("decodeWorkspaceSettings legacy integration", () => {
   it("preserves existing behavior for non-legacy v2 settings", () => {
     const v2Settings = {
@@ -2474,8 +2412,6 @@ describe("decodeWorkspaceSettings legacy integration", () => {
     );
 
     expect(corrupt).toBe(false);
-    // See withDefaultedViewModes: a missing primary viewMode is filled in
-    // with its usual default rather than round-tripping as undefined.
     expect(settings).toEqual({
       ...v2Settings,
       editorLayout: {
@@ -2491,11 +2427,6 @@ describe("decodeWorkspaceSettings legacy integration", () => {
   });
 
   it("defaults a legacy v2 layout's missing viewMode instead of leaving it undefined", () => {
-    // A real file written by a build that predates the viewMode field:
-    // isValidEditorLayoutState's own comment documents that this must
-    // still validate (not be flagged corrupt), but EditorLayoutState's
-    // type declares viewMode as a required ViewMode, not optional, so the
-    // decoded value must not actually be undefined at runtime.
     const preViewModeSettings = {
       ...DEFAULT_WORKSPACE_SETTINGS,
       version: 2,
@@ -2529,7 +2460,6 @@ describe("decodeWorkspaceSettings legacy integration", () => {
     expect(corrupt).toBe(false);
     expect(settings.editorLayout?.groups.primary.viewMode).toBe("source");
     expect(settings.editorLayout?.groups.secondary?.viewMode).toBe("preview");
-    // Every other field survives untouched.
     expect(settings.editorLayout?.groups.primary.tabPaths).toEqual([
       "/workspace/note.md",
     ]);
@@ -2596,17 +2526,13 @@ describe("decodeWorkspaceSettings legacy integration", () => {
     );
 
     expect(corrupt).toBe(false);
-    // Should use the valid v2 editorLayout, not migrate from legacy
     expect(settings.editorLayout?.groups.primary.tabPaths).toEqual([
       "/workspace/v2.md",
     ]);
-    expect(settings.version).toBe(1); // Version not bumped since no migration occurred
+    expect(settings.version).toBe(1);
   });
 
   it("handles invalid editorLayout with legacy present by migrating", () => {
-    // Note: This test has invalid editorLayout but also has legacy data.
-    // However, since editorLayout exists (even if invalid), isLegacyWorkspace returns false,
-    // so it doesn't migrate. This is the current behavior.
     const invalidEditorLayoutSettings = {
       version: 1,
       sortOrder: "name-asc",
@@ -2617,7 +2543,6 @@ describe("decodeWorkspaceSettings legacy integration", () => {
       lastActivePath: null,
       uiZoom: 100,
       editorLayout: {
-        // Invalid: missing required fields
         activeGroupId: "primary",
       },
       frontmatterAliasesEnabled: true,
@@ -2643,10 +2568,8 @@ describe("decodeWorkspaceSettings legacy integration", () => {
       ROOT,
     );
 
-    // Since editorLayout exists (even if invalid), isLegacyWorkspace returns false
-    // So it uses default editorLayout and flags corruption
     expect(corrupt).toBe(true);
-    expect(settings.version).toBe(1); // Version not bumped since no migration occurred
+    expect(settings.version).toBe(1);
     expect(settings.editorLayout).toEqual(
       DEFAULT_WORKSPACE_SETTINGS.editorLayout,
     );

@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/preact";
 
@@ -7,13 +6,6 @@ const { readTextFile, writeTextFile } = vi.hoisted(() => ({
   writeTextFile: vi.fn<(path: string, content: string) => Promise<void>>(),
 }));
 
-// A partial mock, preserving every other real tauriBridge export: this
-// panel transitively pulls in settings/store.ts, whose own top-level
-// effects call other real tauriBridge exports (setStatusBarAppearance,
-// etc.) that must stay real, not become `undefined`, or module import
-// itself throws. Map the capability-aware autosave writer to the same
-// write spy because this suite tests Task Hub behavior, while the bridge's
-// containment contract has dedicated tests in tauriBridge.test.ts.
 vi.mock("../workspace/tauriBridge", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("../workspace/tauriBridge")>();
@@ -27,15 +19,6 @@ vi.mock("../workspace/tauriBridge", async (importOriginal) => {
 
 import { scanTasks, type TaskRecord } from "../markdown/tasks";
 
-// This panel transitively imports settings/store.ts (via workspace/store.ts
-// and its own createSaveCoordinator usage in tests below), whose top-level
-// effects read window.matchMedia/document at module load time; jsdom
-// provides document but not matchMedia, and it must be stubbed before that
-// module chain is ever imported. A static top-level `import` is hoisted
-// ahead of any plain statement in this file regardless of source order, so
-// every module under test here is loaded dynamically, after the stub is in
-// place, the same pattern src/bookmarks/BookmarksPanel.test.tsx already
-// uses for the same reason.
 window.matchMedia = vi.fn().mockImplementation((query: string) => ({
   matches: false,
   media: query,
@@ -109,7 +92,6 @@ describe("TaskHubPanel", () => {
       new Map([["/vault/a.md", scanTasks("- [ ] Open one\n- [x] Done one\n")]]),
     );
     const { getByText, getByLabelText } = renderPanel();
-    // Default status filter is Open, so only the open task shows by default.
     expect(getByText("Open one")).toBeTruthy();
     expect(getByLabelText(/^Open task: Open one, in a$/)).toBeTruthy();
     fireEvent.click(getByText("All"));
@@ -252,10 +234,6 @@ describe("TaskHubPanel", () => {
   });
 });
 
-// The status/grouping/filters toolbar itself uses the words "Open" and
-// "Completed"; every task fixture below uses a task text that could never
-// collide with that toolbar copy (a plain getByText("Open") would
-// otherwise also match the Open status button, not just an open task).
 describe("TaskHubPanel: status filter", () => {
   it("defaults to Open, hiding completed tasks", () => {
     setTasksByPath(
@@ -405,11 +383,6 @@ describe("TaskHubPanel: toggle completion", () => {
         "- [x] Call the dentist\n",
       ),
     );
-    // The write flipped it to completed; the default Open filter re-evaluates
-    // against the freshly indexed state and the row leaves the visible list
-    // (the same effect a completed-from-Open row has anywhere else in the
-    // spec, see section 11's focus-policy requirement this phase doesn't
-    // itself implement, only the filter re-evaluation it depends on).
     await waitFor(() => expect(queryByText("Call the dentist")).toBeNull());
 
     fireEvent.click(getByText("All"));
@@ -424,9 +397,6 @@ describe("TaskHubPanel: toggle completion", () => {
       new Promise((resolve) => (resolveRead = resolve)),
     );
     const { getByRole, getByLabelText } = renderPanel();
-    // Stay on the All filter so the row (about to become completed) is
-    // still on screen to observe re-enabling, rather than leaving the
-    // default Open filter, which would correctly remove it instead.
     fireEvent.click(getByRole("radio", { name: "All" }));
     const checkbox = getByLabelText(/^Open task: Task/) as HTMLInputElement;
     fireEvent.click(checkbox);

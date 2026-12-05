@@ -1,7 +1,3 @@
-/**
- * F05: Universal Quick Capture module exports
- */
-
 export {
   CaptureSheet,
   openCaptureSheet,

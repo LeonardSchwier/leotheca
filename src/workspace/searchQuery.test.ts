@@ -180,12 +180,6 @@ describe("matchesSearchQuery", () => {
     expect(ctx.getContentLower).not.toHaveBeenCalled();
   });
 
-  // Regression test for a real bug in the first version of this feature:
-  // a negated text clause was decided from `content: null` before ever
-  // reading the file, and null content can never disprove an excluded
-  // word's presence, so `-badword` matched every note whose *name*
-  // didn't contain it, without checking a single file's real content.
-  // See this file's own top-of-file comment for the full story.
   it("excludes a note whose real content contains a negated term", async () => {
     const ctx = contextFor({
       nameLower: "diary.md",
@@ -207,10 +201,6 @@ describe("matchesSearchQuery", () => {
   });
 
   it("a negated term combined with an already-satisfied metadata clause still checks real content", async () => {
-    // Before the fix, tag:work (satisfied) plus -badword (assumed
-    // satisfied from null content) would match here without ever
-    // reading the file; the real content actually contains "badword",
-    // so this must NOT match.
     const ctx = contextFor({
       tagsLower: ["work"],
       content: "contains badword",
@@ -304,10 +294,6 @@ describe("matchesSearchQuery", () => {
   });
 
   it("only ever reads content through the caller's own getContentLower, never bypassing it", async () => {
-    // matchesSearchQuery doesn't memoize on its own, that's the caller's
-    // job (see fileTreeStore.ts's runSearch): this confirms a caller that
-    // does memoize, exactly as runSearch does, only pays for one real
-    // read even though two text clauses both need the content here.
     let reads = 0;
     let cached: Promise<string | null> | null = null;
     const getContentLower = () => {
@@ -324,14 +310,6 @@ describe("matchesSearchQuery", () => {
     expect(reads).toBe(1);
   });
 });
-
-// ─── isExcludedDir ────────────────────────────────────────────────────────────
-// New: folder + contents exclusion for negated text terms.
-// A negated bare term like -archive should hide the folder "archive" and
-// every file inside it (archive/note.md, archive/sub/note.md), but NOT
-// a folder whose name merely *contains* the term (e.g. "archivex") or a
-// file whose content happens to contain it (that is the content-filter
-// semantics, already covered by matchesSearchQuery).
 
 describe("isExcludedDir", () => {
   const clauses = parseSearchQuery("-archive");
@@ -354,12 +332,10 @@ describe("isExcludedDir", () => {
   });
 
   it("excludes the matching folder itself", () => {
-    // When the entry IS the folder "archive", its name matches.
     expect(isExcludedDir(clauses, "archive", "archive")).toBe(true);
   });
 
   it("does NOT exclude a file whose folder name merely contains the term as a substring", () => {
-    // "archivex" is a different folder; the term "archive" should not match it.
     expect(isExcludedDir(clauses, "archivex/note.md", "note.md")).toBe(false);
   });
 
@@ -368,8 +344,6 @@ describe("isExcludedDir", () => {
   });
 
   it("does NOT exclude a file whose name (not folder) matches the negated term", () => {
-    // The exclusion is for folders, not files: a file named "archive.md" at
-    // the root is NOT excluded (that is content-filter territory).
     expect(isExcludedDir(clauses, "archive.md", "archive.md")).toBe(false);
   });
 

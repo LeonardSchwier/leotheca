@@ -15,25 +15,11 @@ import {
 import type { SaveCoordinator } from "../workspace/saveCoordinator";
 import "./tasks.css";
 
-// Re-exported so existing callers (this module's own component tests)
-// keep working unchanged now that the pure query pipeline lives in
-// taskQuery.ts, the module layout spec/f02-workspace-task-hub.md section
-// 8.1 recommends: this panel owns rendering and the toggle/navigation
-// wiring, taskQuery.ts owns filter/group/sort, taskMutation.ts owns the
-// conflict-checked write.
 export { flattenTasks } from "./taskQuery";
 
 interface TaskHubPanelProps {
   onOpenFile: (path: string, name: string) => void | Promise<void>;
-  /** Called right after a task row is selected and a reveal has been
-   * requested, mirroring OutlinePanel's own prop of the same name: a host
-   * that needs to make the editor visible (e.g. switching out of a
-   * preview-only view mode) can do so here. */
   onNavigated?: () => void;
-  /** The app's single SaveCoordinator instance, the same one App.tsx's
-   * own handleChange uses, so a toggle-complete edit and a normal editor
-   * autosave for the same path are never two independent writers (spec
-   * section 8.4). */
   save: SaveCoordinator;
 }
 
@@ -55,28 +41,6 @@ function parseTagsOrPaths(raw: string): string[] {
     .filter(Boolean);
 }
 
-/**
- * F02 Phase 2 (spec/f02-workspace-task-hub.md): the sidebar panel listing
- * every GitHub-Flavored-Markdown task-list item found across the
- * workspace, a projection of the shared workspace metadata index
- * (`linkIndex.value.tasksByPath`/`tagsByPath`), not a second task
- * database. Selecting a row's label opens its note and reveals the task's
- * exact source location (unchanged from Phase 1); the checkbox is now a
- * real, conflict-checked toggle (`taskMutation.ts`) rather than a
- * read-only visual indicator.
- *
- * Implements the spec's Status, Path, Tags, and Text filters (section
- * 6.3) and Note/Folder/None grouping, plus Note-order and Text sorting.
- * Explicitly not implemented, disclosed in `taskQuery.ts`'s own header
- * comment and the F02 Phase 2 ROADMAP.md entry: due-state filtering,
- * grouping, and sorting (needs due-date extraction Phase 1 never added to
- * `scanTasks`), "recently modified note" sorting (needs a per-note
- * modification time `LinkIndex` does not expose), and persisted
- * `TaskHubSettingsV1` query state (session-only here, the spec's own safe
- * default for the fields it says must be session-only, extended in this
- * phase to every field rather than mixing persisted and session-only
- * state for a small first cut).
- */
 export function TaskHubPanel({
   onOpenFile,
   onNavigated,
@@ -161,13 +125,6 @@ export function TaskHubPanel({
     query.tags.length > 0 ||
     query.text.trim() !== "";
 
-  // Spec section 6.6 asks for two distinct empty-filtered states, not one:
-  // "No open tasks" (with a one-click way to reveal completed ones) at the
-  // exact default query, and a generic "No tasks match these filters"
-  // (with Clear filters) once the user has actually applied a filter of
-  // their own. Without this split, "Clear filters" on a workspace with
-  // only completed tasks would reset back to the very default query that
-  // produced the empty result in the first place, an unfixable dead end.
   const isDefaultQuery = !filtersActive;
 
   return (

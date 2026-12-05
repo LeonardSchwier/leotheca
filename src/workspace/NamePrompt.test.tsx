@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/preact";
 import { NamePrompt } from "./NamePrompt";
@@ -22,10 +21,6 @@ describe("NamePrompt", () => {
   });
 
   it("uses a custom submit label when given one, e.g. for renaming", () => {
-    // The real bug this project shipped and this test locks in: the submit
-    // button used to always say "Create", even on the rename dialogs. Note
-    // the dialog's own title is "Rename" too, so this specifically checks
-    // the *button*, not just that "Rename" appears somewhere on the page.
     const { getByRole, queryByText } = render(
       <NamePrompt
         title="Rename"

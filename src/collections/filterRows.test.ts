@@ -146,7 +146,6 @@ describe("reorderFilterRow", () => {
     const collection = makeCollection({
       query: { type: "group", operator: "and", children: [c1, c2, c3] },
     });
-    // Move c1 (index 0) to index 2
     const result = reorderFilterRow(collection, "all", 0, 2);
     const root = result.query as QueryGroupV1;
     expect(root.children).toHaveLength(3);
@@ -162,7 +161,6 @@ describe("reorderFilterRow", () => {
     const collection = makeCollection({
       query: { type: "group", operator: "and", children: [c1, c2, c3] },
     });
-    // Move c3 (index 2) to index 0
     const result = reorderFilterRow(collection, "all", 2, 0);
     const root = result.query as QueryGroupV1;
     expect(root.children[0]).toBe(c3);
@@ -195,10 +193,8 @@ describe("moveFilterRowScope", () => {
       query: { type: "group", operator: "and", children: [clause] },
     });
     const result = moveFilterRowScope(collection, "all", 0, "this");
-    // Clause removed from root
     const root = result.query as QueryGroupV1;
     expect(root.children).toHaveLength(0);
-    // Clause added to view filters
     expect(result.view.filters).toHaveLength(1);
     expect(result.view.filters![0]).toBe(clause);
   });
@@ -263,7 +259,7 @@ describe("validateFilterRows", () => {
 
   it("flags duplicate clauses in same scope", () => {
     const c1 = makeClause();
-    const c2 = makeClause(); // same field+operator
+    const c2 = makeClause();
     const state = { all: [c1, c2], thisView: [] };
     const errors = validateFilterRows(state);
     expect(errors).toHaveLength(1);
@@ -274,11 +270,7 @@ describe("validateFilterRows", () => {
     const c1 = makeClause();
     const c2 = makeClause();
     const state = { all: [c1], thisView: [c2] };
-    // Same field+operator in different scopes is allowed
-    // (they filter different result sets)
-    // Actually our validation checks across both scopes — let's verify
     const errors = validateFilterRows(state);
-    // The validator flags duplicates across ALL scopes, so this should error
     expect(errors).toHaveLength(1);
   });
 });

@@ -41,20 +41,14 @@ describe("printNoteHtml", () => {
       expect(iframes.length).toBe(bodyBefore + 1);
       const iframe = iframes[iframes.length - 1] as HTMLIFrameElement;
 
-      // The iframe's own document actually received the built print
-      // document, not just an empty/blank frame.
       expect(iframe.contentDocument?.title).toBe("My Note");
       expect(iframe.contentDocument?.body.innerHTML).toContain(
         "<h1>Hello</h1>",
       );
 
-      // print() is called on the iframe's own window, not the host
-      // window: printing only this content, never the whole app chrome.
       expect(triggerPrint).toHaveBeenCalledTimes(1);
       expect(triggerPrint).toHaveBeenCalledWith(iframe.contentWindow);
 
-      // Not removed immediately: some webviews read the document
-      // asynchronously after print() returns.
       expect(document.contains(iframe)).toBe(true);
 
       vi.advanceTimersByTime(500);
@@ -161,8 +155,6 @@ describe("printNoteHtml", () => {
       listeners["afterprint"]();
       expect(fakeIframe.remove).toHaveBeenCalledTimes(1);
 
-      // The fallback timeout firing afterward must not remove it a
-      // second time (or throw), now that afterprint already cleaned up.
       vi.advanceTimersByTime(60_000);
       expect(fakeIframe.remove).toHaveBeenCalledTimes(1);
     } finally {

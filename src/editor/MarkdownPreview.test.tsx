@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/preact";
 
@@ -199,11 +198,6 @@ describe("MarkdownPreview: search-query highlighting", () => {
   });
 
   it("does not split an HTML character reference like &amp; when the query matches inside it", () => {
-    // marked/DOMPurify render a literal "&" in the source as the entity
-    // "&amp;" in the sanitized HTML; searching for a substring of that
-    // entity ("amp") must never wrap part of it in a <span>, since the
-    // browser would then reparse the severed "&" as a literal character
-    // instead of resolving the entity, corrupting the rendered text.
     const { container } = render(
       <MarkdownPreview source="AT&T reported" searchQuery="amp" />,
     );
@@ -212,10 +206,6 @@ describe("MarkdownPreview: search-query highlighting", () => {
   });
 
   it("does not split an HTML character reference when the query is the entity's leading &", () => {
-    // A lone "&" in the source becomes "&amp;" in the sanitized HTML;
-    // the entity-splitting logic treats "&amp;" as a single token and
-    // skips it, so a "&" query produces no highlight — this is correct
-    // (highlighting only part of the entity would corrupt the text).
     const { container } = render(
       <MarkdownPreview source="Bed & Breakfast" searchQuery="&" />,
     );
@@ -680,7 +670,6 @@ describe("MarkdownPreview: onActiveHeadingChange", () => {
       />,
     );
     const preview = container.querySelector(".markdown-preview")!;
-    // threshold = top(0) + height(400) * 0.25 = 100
     setRect(preview, 0, 400);
     const [h1, h2, h3] = Array.from(preview.querySelectorAll("h1, h2, h3"));
     setRect(h1, -50);
@@ -1331,9 +1320,6 @@ describe("MarkdownPreview: F04 Phase 3a block references", () => {
     );
     const anchor = container.querySelector('a[href^="#leotheca-wikilink="]');
     expect(anchor?.getAttribute("href")).toContain("resolved=1");
-    // The link's own default label legitimately shows the raw "#^id" form
-    // (see defaultWikilinkLabel); what must NOT happen is the *block's
-    // own* marker surviving as visible text on the list item itself.
     const li = container.querySelector("li");
     expect(li?.textContent).toBe("The user owns the files.");
   });
@@ -1365,10 +1351,6 @@ describe("MarkdownPreview: F04 Phase 3a block references", () => {
     const anchor = container.querySelector('a[href^="#leotheca-wikilink="]');
     expect(anchor?.getAttribute("href")).toContain("resolved=1");
     const pre = container.querySelector("pre");
-    // The marker line is stripped from the block's own rendered content;
-    // the link's own default label legitimately still shows the raw
-    // "#^id" text (see defaultWikilinkLabel), asserted separately above
-    // via resolved=1 rather than by absence of that substring.
     expect(pre?.textContent).toBe("const x = 1;\n");
   });
 });
@@ -1386,7 +1368,6 @@ describe("MarkdownPreview: F04 Phase 5d block anchor rendering hook", () => {
     );
     expect(host?.tagName).toBe("P");
     expect(host?.id).toBe("lt-block-release-decision");
-    // The anchor marker itself never survives into the final DOM.
     expect(container.querySelector("[data-lt-block-anchor]")).toBeNull();
   });
 
@@ -1440,8 +1421,6 @@ describe("MarkdownPreview: F04 Phase 5d block anchor rendering hook", () => {
     );
     expect(container.querySelector("[data-lt-block-id]")).toBeNull();
     expect(container.querySelector("[data-lt-block-anchor]")).toBeNull();
-    // Unchanged pre-existing behavior for a duplicate marker: still
-    // invisible as text, just without a DOM anchor either.
     expect(container.textContent).not.toContain("^dup");
   });
 
@@ -1694,9 +1673,6 @@ describe("MarkdownPreview: F04 Phase 4a embeds", () => {
   it("shows 'Could not read embedded note' when the cross-note read times out (F04 Phase 4b follow-up 2)", async () => {
     vi.useFakeTimers();
     setNote("project plan", "/vault/project-plan.md");
-    // A read that never settles on its own, standing in for a hung
-    // native call: the timeout, not the read itself, must be what
-    // eventually produces the placeholder.
     vi.mocked(readTextFile).mockImplementation(
       () => new Promise<string>(() => {}),
     );
@@ -1734,9 +1710,6 @@ describe("MarkdownPreview: F04 Phase 4a embeds", () => {
       "Could not read embedded note",
     );
 
-    // The real read finally settles, well after the timeout already
-    // rendered its own placeholder. It must lose the race silently, not
-    // overwrite content the reader has already seen.
     resolveRead("# Intro\n\nReal content.");
     await vi.advanceTimersByTimeAsync(0);
 
@@ -1794,22 +1767,12 @@ describe("MarkdownPreview: F04 Phase 4a embeds", () => {
         frames[0].querySelector(".embed-frame-body")?.textContent,
       ).toContain("The innermost content.");
     });
-    // The nested embed expanded into a real frame (its own header and
-    // "Open source note" link included), not a bare degraded link
-    // replacing the whole frame.
     expect(frames[1].querySelector(".embed-frame-label")?.textContent).toBe(
       "other.md",
     );
   });
 
   it("caps recursion at the maximum depth (3), degrading the next level to a plain link", async () => {
-    // Four distinct notes, each only ever containing the *next* level's
-    // own embed marker in its own separately-read content (never
-    // duplicated into the host's own top-level source): Host (depth 0,
-    // not itself an embed) -> Note1 (depth 1) -> Note2 (depth 2) ->
-    // Note3 (depth 3) -> Note4 would be depth 4, over MAX_EMBED_DEPTH, so
-    // the marker inside Note3's own content degrades to a plain link
-    // instead of a fourth frame, and Note4 is never even read.
     linkIndex.value = {
       backlinksByPath: new Map(),
       pathsByNoteName: new Map([
@@ -1841,15 +1804,6 @@ describe("MarkdownPreview: F04 Phase 4a embeds", () => {
         frames[2].querySelector(".embed-frame-body")?.textContent,
       ).toContain("Level three.");
     });
-    // Two-step, not a chained `.embed-frame-body a[...]` selector off
-    // frames[2] directly: frames[2] (Note3's own frame) is itself nested
-    // inside Note2's .embed-frame-body, so a descendant-combinator
-    // selector scoped to frames[2] would still match Note3's own "Open
-    // source note" anchor too (its ancestor chain reaches Note2's body,
-    // outside frames[2]'s own subtree boundary but still a real
-    // ancestor) — Element.querySelector does not clip ancestor-matching
-    // to the calling element. Narrowing to frames[2]'s own direct-child
-    // body first avoids that.
     const note3Body = frames[2].querySelector(".embed-frame-body")!;
     const link = note3Body.querySelector('a[href^="#leotheca-wikilink="]');
     expect(link).toBeTruthy();
@@ -1858,10 +1812,6 @@ describe("MarkdownPreview: F04 Phase 4a embeds", () => {
   });
 
   it("stops a same-note cycle where an embedded section re-embeds the section already being expanded", () => {
-    // "## Loop"'s own extracted section (heading through end of document,
-    // its only heading) literally contains the same "![[#Loop]]" marker
-    // again: expanding it a second time would recurse forever without
-    // cycle detection.
     const source = "![[#Loop]]\n\n## Loop\n\nSelf-referential. ![[#Loop]]";
     const { container } = render(
       <MarkdownPreview source={source} notePath="/vault/loop.md" />,
@@ -1897,9 +1847,6 @@ describe("MarkdownPreview: F04 Phase 4a embeds", () => {
     });
     const { container } = render(<MarkdownPreview source="![[Note A]]" />);
 
-    // Three frames total: A's own frame, B's nested inside it, and the
-    // re-attempted embed of A nested inside B's own frame, whose body is
-    // the cycle placeholder rather than a third real expansion of A.
     await waitFor(() => {
       expect(container.querySelectorAll(".embed-frame")).toHaveLength(3);
     });
@@ -1916,7 +1863,6 @@ describe("MarkdownPreview: F04 Phase 4a embeds", () => {
     expect(cycleFrame.querySelector(".embed-frame-body")?.textContent).toBe(
       "Embed cycle stopped",
     );
-    // No further expansion after the cycle is stopped.
     await waitFor(() => {
       expect(container.querySelectorAll(".embed-frame")).toHaveLength(3);
     });
@@ -1976,11 +1922,6 @@ describe("MarkdownPreview: F04 Phase 4a embeds", () => {
   });
 
   it("treats the byte budget landing at exactly 0 remaining as exhausted (F04 Phase 4b edge-case coverage)", () => {
-    // "x".repeat(1_048_576) is exactly 1 MiB of single-byte ASCII
-    // characters, so bytesRemaining lands at precisely 0 after this one
-    // embed, not a large negative overshoot (the pre-existing test
-    // above). The boundary condition itself, `<= 0`, is what's under
-    // test here.
     const exactlyOneMiB = "x".repeat(1_048_576);
     const source = [
       "![[#Exact]]",
@@ -2009,12 +1950,6 @@ describe("MarkdownPreview: F04 Phase 4a embeds", () => {
   });
 
   it("resolves two independent sibling cross-note embeds concurrently without cross-contaminating their ancestry", async () => {
-    // Both siblings are queued for the bounded worker pool at once (2
-    // pending embeds, workerCount = min(concurrency, 2) = 2 concurrent
-    // workers): each branch's own ancestry array is built via spread,
-    // never mutated in place, so resolving NoteX must not make NoteX's
-    // own path appear to block NoteY's independent recursion, or vice
-    // versa.
     linkIndex.value = {
       backlinksByPath: new Map(),
       pathsByNoteName: new Map([
@@ -2074,26 +2009,12 @@ describe("MarkdownPreview: F04 Phase 4a embeds", () => {
         "Intro text.",
       );
     });
-    // The nested same-note fragment ("#Details") resolved against
-    // reference.md's own headings, not the (pathless) host note's.
     expect(inner.querySelector(".embed-frame-body")?.textContent).toContain(
       "The embedded note's own section.",
     );
   });
 
   it("expands a chain mixing cross-note and same-note embeds more than one level of each (F04 Phase 4b edge-case coverage)", async () => {
-    // Host (depth 0) -> NoteA, cross-note (depth 1) -> NoteB, cross-note
-    // (depth 2) -> NoteB's own "#Section" heading, same-note (depth 3,
-    // the cap). The same-note hop is the chain's own leaf, deliberately:
-    // a same-note fragment's "content" is a literal substring of the
-    // exact same text already being scanned for markers, so anything
-    // *after* it inside that same text would be found twice — once via
-    // this recursive expansion, once as its own independent top-level
-    // occurrence in that note's own render pass. That's correct,
-    // expected behavior for a note's real content, not a bug, but it
-    // does mean a clean, non-duplicating mixed-chain test needs the
-    // same-note hop to be the last one, not sandwiched with further
-    // markers inside its own extracted section.
     linkIndex.value = {
       backlinksByPath: new Map(),
       pathsByNoteName: new Map([
@@ -2186,9 +2107,6 @@ describe("MarkdownPreview: F04 Phase 4a embeds", () => {
       <MarkdownPreview source="![[NoteA]]" />,
     );
 
-    // Wait until NoteA has resolved and NoteB's own placeholder (a
-    // *nested* cross-note request, discovered only while resolving
-    // NoteA) exists, its own read still in flight.
     await waitFor(() => {
       expect(container.querySelectorAll(".embed-frame")).toHaveLength(2);
     });
@@ -2197,16 +2115,11 @@ describe("MarkdownPreview: F04 Phase 4a embeds", () => {
       "Loading…",
     );
 
-    // Re-rendering with a source that no longer requests any embed runs
-    // the effect's own cleanup, setting the closure's `cancelled` flag
-    // before NoteB's own read has resolved.
     rerender(<MarkdownPreview source="No embeds here." />);
     resolveNoteB("Level B content.");
     await Promise.resolve();
     await Promise.resolve();
 
-    // The cancelled resolution must not have mutated the (now-detached)
-    // NoteB frame's body: it never received the real content.
     expect(noteBFrame.querySelector(".embed-frame-body")?.textContent).toBe(
       "Loading…",
     );
@@ -2405,8 +2318,6 @@ describe("MarkdownPreview: F07 Phase 5 -- Ctrl/Cmd-click opens a link in the oth
   });
 });
 
-// ROADMAP.md rm-c2a2c2d840b60a2e: `==highlight==` -> <mark>, plus the
-// Emoji-color prefix convention.
 describe("MarkdownPreview highlight (== syntax)", () => {
   it("renders ==text== as a <mark> with the base highlight class", () => {
     const { container } = render(
@@ -2447,11 +2358,11 @@ describe("MarkdownPreview highlight (== syntax)", () => {
   });
 
   it.each([
-    ["\u{1F534}", "red"], // 🔴
-    ["\u{1F7E0}", "orange"], // 🟠
-    ["\u{1F7E2}", "green"], // 🟢
-    ["\u{1F535}", "blue"], // 🔵
-    ["\u{1F7E3}", "purple"], // 🟣
+    ["\u{1F534}", "red"],
+    ["\u{1F7E0}", "orange"],
+    ["\u{1F7E2}", "green"],
+    ["\u{1F535}", "blue"],
+    ["\u{1F7E3}", "purple"],
   ])(
     "maps the %s emoji prefix to the %s color class and strips it from the text",
     (emoji, color) => {
@@ -2553,11 +2464,6 @@ import {
 } from "../markdown/mermaid";
 
 describe("MarkdownPreview: mermaid SVG injection-site sanitization (W-2026-11-01-2)", () => {
-  // The vi.mock above keeps the REAL sanitizeMermaidSvgForInjection (via
-  // vi.importActual) and replaces only renderMermaidToSvg with a vi.fn.
-  // So the component under test routes hostile SVG through the REAL guard.
-  // The import above resolves to the MOCKED renderMermaidToSvg (a vi.fn).
-
   it("routes the mermaid result through the injection-site guard", async () => {
     (
       renderMermaidToSvg as unknown as ReturnType<typeof vi.fn>
@@ -2574,7 +2480,6 @@ describe("MarkdownPreview: mermaid SVG injection-site sanitization (W-2026-11-01
     expect(container.innerHTML).not.toMatch(/on\w+\s*=\s*["']?/i);
     expect(container.querySelector("svg")).not.toBeNull();
     expect(container.innerHTML).toContain("<rect");
-    // The real guard is what the component calls: pin its contract here too.
     const guarded = sanitizeMermaidSvgForInjection(
       `<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script><rect onmouseover="alert(2)" width="1" height="1"/></svg>`,
     );
@@ -2584,9 +2489,6 @@ describe("MarkdownPreview: mermaid SVG injection-site sanitization (W-2026-11-01
 });
 
 describe("MarkdownPreview hostile nesting depth", () => {
-  // marked's recursive lexer/walker throws RangeError past a few thousand
-  // nested blockquotes. Nothing above MarkdownPreview catches a render-time
-  // throw, so a pasted or synced note like this used to blank the whole app.
   const deepQuote = ">".repeat(20000) + " deep-marker";
 
   it("does not throw for a pathologically nested blockquote and still shows the text", () => {
@@ -2612,8 +2514,6 @@ describe("MarkdownPreview hostile nesting depth", () => {
 
 describe("MarkdownPreview: rejected clipboard write for the block copy control", () => {
   it("does not leak an unhandled rejection when the clipboard write is denied", async () => {
-    // A plain function, not vi.fn(): the spy wrapper attaches its own handler to
-    // the returned promise, which would mark the rejection as handled.
     let writes = 0;
     const writeText = () => {
       writes += 1;

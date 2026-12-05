@@ -1,23 +1,4 @@
 #!/usr/bin/env python3
-"""Enforce skills/roadmap-entry-format.md on ROADMAP.md entries that are new.
-
-An entry is "new" relative to --base when its ledger `id` (or, if it has no
-metadata yet, its exact title) does not already exist in --base's copy of the
-roadmap file. Pre-existing entries are never flagged, however long or however
-shaped, so this never demands a retroactive rewrite of roadmap history.
-
-Two rules are checked:
-  1. Every new entry's visible content (everything outside a <details> block,
-     and outside the tool-authored agent-state/Agent lines) fits SUMMARY_BUDGET
-     characters; past that, the rest belongs inside a <details> block.
-  2. Every <details> opened inside an item is closed, and carries a <summary>.
-
-A third, whole-file rule always runs regardless of --base: '## Open' precedes
-'## Implemented', so open work is what a reader sees first.
-
-Run: python3 scripts/check_roadmap_format.py --root <checkout> [--base <git-ref>]
-"""
-
 import argparse
 from pathlib import Path
 import re
@@ -34,7 +15,7 @@ AGENT_LABEL = re.compile(r"^ {2}Agent: .*$")
 
 
 class FormatError(Exception):
-    """A roadmap entry, or the file structure, violates the format guide."""
+    pass
 
 
 def load_current(root):
@@ -60,10 +41,6 @@ def new_items(current_items, base_items):
     result = []
     for item in current_items:
         if item["metadata"]:
-            # An item is genuinely new when neither its id nor its title
-            # exists in the base.  A legacy 🚧 entry that gains its first
-            # metadata line via observe/claim has a title that already
-            # existed in the base, so it must not be treated as new.
             if item["metadata"]["id"] not in base_ids and item["title"] not in base_titles:
                 result.append(item)
         elif item["title"] not in base_titles:
@@ -72,7 +49,6 @@ def new_items(current_items, base_items):
 
 
 def check_entry_format(item, lines):
-    """Return a list of FormatError messages for one item's body lines."""
     errors = []
     visible_chars = 0
     depth = 0

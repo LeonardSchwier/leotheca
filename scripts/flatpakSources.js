@@ -1,11 +1,3 @@
-// Checks that flatpak/node-sources.json can serve every tarball in
-// package-lock.json from the offline npm cache.
-//
-// `npm ci --offline` looks each tarball up by integrity hash under
-// `_cacache/content-v2/sha512/<aa>/<bb>/<rest>`. A missing entry, or one written
-// to any other path, surfaces only much later as ENOTCACHED inside the Flatpak
-// build, which is how the Release workflow stayed red for weeks unnoticed.
-
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 
@@ -49,11 +41,6 @@ export function findFlatpakSourceProblems(lockfile, sources) {
 
 const INDEX_KEY_PREFIX = "make-fetch-happen:request-cache:";
 
-// npm reads the cache index first: `_cacache/index-v5/<aa>/<bb>/<rest>` where
-// the path is the sha256 of the entry key and each line is `<sha1 of json>\t<json>`.
-// A wrong path or hash is as invisible as a missing content file until the
-// offline build runs, so every index entry written by the generator is checked
-// against the file entry it points at.
 export function findIndexProblems(sources) {
   const files = new Map();
   for (const entry of sources) {

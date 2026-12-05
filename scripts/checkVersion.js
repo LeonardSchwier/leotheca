@@ -1,9 +1,4 @@
 #!/usr/bin/env node
-// CLI entry point for the release-version consistency check (F-015). Reads
-// the real repository files and delegates all comparison logic to
-// versionConsistency.js's pure functions, which is what actually gets unit
-// tested; this file is intentionally too thin to need its own tests.
-
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";

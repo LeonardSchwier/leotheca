@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Reads one pinned value (source commit, version name, or version code) out of
-# the F-Droid build recipe's Builds[] entry. Used by
-# .github/workflows/fdroid-submission-verify.yml so its release-source
-# checkout ref and APK version assertions are derived from the recipe itself
-# instead of a separately hardcoded copy that can silently drift out of sync
-# with it (see ROADMAP.md's "F-Droid submission-verify workflow: stale
-# pre-F015 version/commit pins" entry).
 set -euo pipefail
 
 usage() {

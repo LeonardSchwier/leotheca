@@ -432,10 +432,6 @@ describe("scanBlocks (F04 Phase 5d: markerless boundaries too)", () => {
   });
 
   it("reports a fenced code block as markerless when it closes at the very end of the document", () => {
-    // A genuine pre-existing edge case this phase also closes: previously
-    // a fenced code block with no line after it was never recorded at
-    // all (scanBlockIds), even markerless, since nothing ever consumed
-    // the deferred marker check.
     const source = "```\ncode here\n```";
     const blocks = scanBlocks(source);
     expect(blocks).toHaveLength(1);

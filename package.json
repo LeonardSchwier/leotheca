@@ -72,6 +72,7 @@
     "@types/dompurify": "^3.2.0",
     "@types/node": "^22.20.7",
     "@types/nspell": "^2.1.6",
+    "agentic-pdlc": "github:LeonardSchwier/agentic-pdlc#v1.1.0",
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-security": "^4.2.1",

@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Behavior tests for check_master_spec.py against real temporary git repositories."""
-
 from pathlib import Path
 import subprocess
 import sys
@@ -8,7 +6,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import check_master_spec as checker  # noqa: E402
+import check_master_spec as checker
 
 SPEC = """# Spec
 

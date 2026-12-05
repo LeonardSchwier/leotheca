@@ -146,7 +146,6 @@ describe("relativePathBetween", () => {
   });
 });
 
-// Audit follow-up F-008.
 describe("isPathWithinWorkspace", () => {
   it("accepts the workspace root itself", () => {
     expect(isPathWithinWorkspace("/vault", "/vault")).toBe(true);

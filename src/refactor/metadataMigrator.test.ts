@@ -1,7 +1,3 @@
-/**
- * Tests for F03 Phase 2b: Application metadata migration adapters
- */
-
 import { describe, expect, it } from "vitest";
 import {
   editorLayoutMigrator,
@@ -16,7 +12,6 @@ import type { Bookmark } from "../bookmarks/types";
 import type { WorkspaceSettings } from "../settings/workspaceSettings";
 import { DEFAULT_WORKSPACE_SETTINGS } from "../settings/workspaceSettings";
 
-// Helper to create a basic editor layout state
 function createEditorLayout(
   tabPaths: string[],
   activePath: string | null,
@@ -119,11 +114,6 @@ describe("editorLayoutMigrator", () => {
     expect(migrated.groups.primary.activePath).toBe(null);
   });
 
-  // F03 spec section 6.4 lists "pinned tabs and editor-group placement from
-  // F07" as in-scope metadata for this migrator; pinnedPaths and the
-  // secondary split-view group were both never rewritten, leaving a stale
-  // path behind after a rename even though the primary group's own
-  // unpinned tabPaths/activePath migrated correctly.
   it("should migrate the primary group's pinnedPaths, not just tabPaths", () => {
     const layout = createSplitEditorLayout(["note1.md", "other.md"], {
       tabPaths: [],
@@ -425,7 +415,6 @@ describe("createMetadataMigrationPlan", () => {
       "renamed.md",
     );
 
-    // Check that the plan contains migrated metadata
     expect(plan.editorLayout.groups.primary.tabPaths[0]).toBe("renamed.md");
     const migratedBookmark = plan.bookmarks[0] as Extract<
       Bookmark,

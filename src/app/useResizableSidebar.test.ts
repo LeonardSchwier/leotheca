@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderHook } from "@testing-library/preact";
 import { sidebarWidth, useResizableSidebar } from "./useResizableSidebar";
@@ -80,11 +79,11 @@ describe("useResizableSidebar", () => {
   it("a fresh drag starts again from the current width, not the original default", () => {
     const { result } = renderHook(() => useResizableSidebar());
     result.current.onDragStart(pointerEvent("pointerdown", 100));
-    window.dispatchEvent(pointerEvent("pointermove", 140)); // now DEFAULT + 40
+    window.dispatchEvent(pointerEvent("pointermove", 140));
     window.dispatchEvent(pointerEvent("pointerup", 140));
 
     result.current.onDragStart(pointerEvent("pointerdown", 200));
-    window.dispatchEvent(pointerEvent("pointermove", 210)); // +10 from this drag's start
+    window.dispatchEvent(pointerEvent("pointermove", 210));
     expect(sidebarWidth.value).toBe(DEFAULT_WIDTH + 40 + 10);
   });
 });

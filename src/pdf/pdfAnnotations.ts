@@ -8,11 +8,6 @@ import {
   PDFString,
 } from "pdf-lib";
 
-/**
- * Standard PDF text-markup annotation subtypes (ISO 32000-1 section
- * 12.5.6.10). All three share the same QuadPoints-based geometry; only the
- * rendered mark differs.
- */
 export type MarkupSubtype = "Highlight" | "Underline" | "StrikeOut";
 
 export interface RgbColor {
@@ -33,12 +28,6 @@ const DEFAULT_OPACITY: Record<MarkupSubtype, number> = {
   StrikeOut: 1,
 };
 
-/**
- * One markup annotation to add to a specific page. `quadPoints` is a flat
- * array of `x, y` pairs in PDF user-space, one quad (4 points, 8 numbers)
- * per selected line -- the same shape a viewer's own text selection
- * naturally produces when a selection spans more than one line.
- */
 export interface PendingAnnotation {
   pageIndex: number;
   subtype: MarkupSubtype;
@@ -48,22 +37,11 @@ export interface PendingAnnotation {
   contents?: string;
 }
 
-/** A minimal, DOM-free stand-in for pdf.js's own `PageViewport`, so this
- * module's coordinate math is unit-testable without a real PDF.js viewport
- * instance. Both methods mirror `PageViewport`'s real signatures exactly. */
 export interface PdfPointConverter {
-  // pdf.js's real `PageViewport` methods are typed as returning `any[]`
-  // (its own .d.ts is JSDoc-derived and doesn't narrow the tuple shape),
-  // so this stays `number[]` rather than a `[number, number]` tuple to
-  // accept the real class without a cast at every call site.
   convertToPdfPoint(x: number, y: number): number[];
   convertToViewportPoint(x: number, y: number): number[];
 }
 
-/** A plain rectangle in the same coordinate space `PdfPointConverter`
- * expects -- pdf.js's own viewport-relative CSS pixels, i.e. what
- * `Range.getClientRects()` produces once translated into the text layer's
- * own local coordinate space (see `PdfViewer.tsx`). */
 export interface ViewportRect {
   left: number;
   top: number;
@@ -71,15 +49,6 @@ export interface ViewportRect {
   bottom: number;
 }
 
-/**
- * Converts one selection-line rectangle into an 8-number PDF QuadPoints
- * quad. PDF's QuadPoints order per the spec is top-left, top-right,
- * bottom-left, bottom-right -- NOT reading-order-around-the-rectangle --
- * and PDF user-space Y grows upward while DOM/viewport Y grows downward,
- * which `convertToPdfPoint` (pdf.js's own inverse-of-render-transform
- * helper) already accounts for, so this function only has to pick the
- * right four corners and call it.
- */
 export function rectToQuadPoints(
   rect: ViewportRect,
   viewport: PdfPointConverter,
@@ -91,11 +60,6 @@ export function rectToQuadPoints(
   return [x1, y1, x2, y2, x3, y3, x4, y4];
 }
 
-/** The inverse of `rectToQuadPoints`: reconstructs the DOM/viewport-space
- * rectangles a stored `quadPoints` array (multiples of 8 numbers, one quad
- * per selection line) describes, so a not-yet-saved annotation from this
- * session can be redrawn as an overlay when the user navigates back to its
- * page, without re-reading the file. */
 export function quadPointsToViewportRects(
   quadPoints: number[],
   viewport: PdfPointConverter,
@@ -111,8 +75,6 @@ function quadToViewportRect(
   quad: number[],
   viewport: PdfPointConverter,
 ): ViewportRect {
-  // rectToQuadPoints wrote these as [topLeft, topRight, bottomLeft,
-  // bottomRight] PDF points; convertToViewportPoint maps them back.
   const [x1, y1] = viewport.convertToViewportPoint(quad[0], quad[1]);
   const [x2] = viewport.convertToViewportPoint(quad[2], quad[3]);
   const [, y3] = viewport.convertToViewportPoint(quad[4], quad[5]);
@@ -124,8 +86,6 @@ function quadToViewportRect(
   };
 }
 
-/** The `/Rect` PDF requires alongside `/QuadPoints`: the annotation's own
- * axis-aligned bounding box, in the same PDF user-space coordinates. */
 function boundingRect(quadPoints: number[]): [number, number, number, number] {
   let minX = Infinity;
   let minY = Infinity;
@@ -142,7 +102,6 @@ function boundingRect(quadPoints: number[]): [number, number, number, number] {
   return [minX, minY, maxX, maxY];
 }
 
-/** PDF's own date-string format (ISO 32000-1 section 7.9.4): D:YYYYMMDDHHmmSSOHH'mm'. */
 function toPdfDate(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return (
@@ -151,18 +110,6 @@ function toPdfDate(date: Date): string {
   );
 }
 
-/**
- * Loads a PDF's bytes, adds each pending annotation as a real, standard
- * `/Type /Annot` object on its target page's `/Annots` array (not a
- * sidecar file, not pdf.js's own AnnotationStorage overlay), and returns
- * the re-saved bytes. Building the annotation dictionary by hand rather
- * than through a subtype-specific pdf-lib helper is deliberate: pdf-lib
- * has no first-class Highlight/Underline/StrikeOut API, but its low-level
- * `context.obj`/`context.register` plus `PDFPageLeaf.addAnnot` are exactly
- * the primitives the PDF spec itself describes for a text-markup
- * annotation, so this stays a thin, literal translation of the spec
- * rather than a workaround.
- */
 export async function applyAnnotationsToPdf(
   bytes: Uint8Array,
   annotations: PendingAnnotation[],
@@ -190,9 +137,6 @@ export async function applyAnnotationsToPdf(
       Contents: PDFString.of(annotation.contents ?? ""),
       T: PDFString.of("Leotheca"),
       M: PDFString.of(toPdfDate(now)),
-      // Print flag (bit 3, value 4): the annotation is part of the page's
-      // normal appearance rather than a screen-only marker, matching how
-      // every mainstream reader treats a highlight/underline/strikeout.
       F: 4,
     });
     const ref = pdfDoc.context.register(dict);
@@ -202,10 +146,6 @@ export async function applyAnnotationsToPdf(
   return pdfDoc.save();
 }
 
-/** An already-saved markup annotation, as read back off disk. Same shape
- * as `PendingAnnotation` minus `contents` (round-tripped but not currently
- * surfaced in the viewer's own overlay) plus a resolved (never-undefined)
- * color/opacity, since a saved annotation's dictionary always has one. */
 export interface SavedAnnotation {
   pageIndex: number;
   subtype: MarkupSubtype;
@@ -215,7 +155,6 @@ export interface SavedAnnotation {
 }
 
 function subtypeOf(dict: PDFDict): MarkupSubtype | null {
-  // PDFName#asString() includes the leading slash (e.g. "/Highlight").
   switch (dict.lookupMaybe(PDFName.of("Subtype"), PDFName)?.asString()) {
     case "/Highlight":
       return "Highlight";
@@ -243,9 +182,6 @@ function shapeSubtypeOf(dict: PDFDict): ShapeSubtype | null {
   }
 }
 
-/** A dictionary's string-valued field can round-trip through pdf-lib's
- * own save as either literal `(...)` or hex `<...>` syntax; readers must
- * accept either. */
 function stringOf(dict: PDFDict, key: string): string | undefined {
   return (
     dict.lookupMaybe(PDFName.of(key), PDFString)?.decodeText() ??
@@ -264,15 +200,6 @@ function numbersOf(dict: PDFDict, key: string): number[] {
   return numbers;
 }
 
-/**
- * Reads every standard text-markup annotation (Highlight/Underline/
- * StrikeOut) already present in a PDF's bytes, in the same structured
- * shape `applyAnnotationsToPdf` writes them in. Used by the viewer to
- * render already-saved annotations as overlays on open, and to prove
- * (both here and in this module's own tests) that a save genuinely
- * round-trips as a standard object rather than something only this app's
- * own writer can read back.
- */
 export async function readMarkupAnnotations(
   bytes: Uint8Array,
 ): Promise<SavedAnnotation[]> {
@@ -307,41 +234,19 @@ export async function readMarkupAnnotations(
   return results;
 }
 
-/** Whether a page has at least one standard text-markup annotation, used
- * by round-trip tests. */
 export async function countMarkupAnnotations(
   bytes: Uint8Array,
 ): Promise<number> {
   return (await readMarkupAnnotations(bytes)).length;
 }
 
-// ---------------------------------------------------------------------
-// PDF Phase 2: freehand ink, sticky notes, and simple shapes for scanned/
-// image-only PDFs (ROADMAP.md's "PDF Phase 2" entry). Unlike the markup
-// annotations above, these attach to a page position rather than a text
-// span -- a scanned PDF has no text layer to anchor QuadPoints to -- so
-// each has its own geometry (ISO 32000-1 section 12.5.6.13 "Ink
-// Annotations", 12.5.6.4 "Text Annotations", 12.5.6.9 "Line, Square,
-// Circle, Polygon, and PolyLine Annotations"), still built by hand via
-// the same low-level pdf-lib primitives for the same reason: pdf-lib has
-// no first-class helper for any of these subtypes either.
-// ---------------------------------------------------------------------
-
 export const DEFAULT_INK_COLOR: RgbColor = { r: 0.1, g: 0.1, b: 0.6 };
 export const DEFAULT_INK_WIDTH = 2;
 export const DEFAULT_SHAPE_COLOR: RgbColor = { r: 0.85, g: 0.15, b: 0.15 };
 export const DEFAULT_SHAPE_WIDTH = 2;
 export const DEFAULT_STICKY_NOTE_COLOR: RgbColor = { r: 1, g: 0.86, b: 0.4 };
-/** PDF points (1/72 inch); most readers draw a sticky-note icon around
- * this size regardless of the page's own scale. */
 const STICKY_NOTE_ICON_SIZE = 18;
 
-/** One freehand ink annotation. `inkList` is one sub-array per stroke
- * (a page can carry more than one stroke as a single annotation, same as
- * a real PDF reader's own "Ink" tool groups a single pen-down-to-pen-up
- * gesture as one stroke, but this app writes one annotation per
- * `InkSurface` `onCommitStroke` call, so in practice each has exactly
- * one), each a flat `[x1, y1, x2, y2, ...]` list in PDF user-space. */
 export interface PendingInkAnnotation {
   pageIndex: number;
   inkList: number[][];
@@ -356,9 +261,6 @@ export interface SavedInkAnnotation {
   width: number;
 }
 
-/** One sticky note, anchored at a single PDF user-space point (its
- * icon's top-left corner; PDF Y grows upward, so the icon occupies
- * `[x, y - size, x + size, y]`). */
 export interface PendingStickyNote {
   pageIndex: number;
   x: number;
@@ -377,11 +279,6 @@ export interface SavedStickyNote {
 
 export type ShapeSubtype = "Square" | "Circle" | "Line" | "Polygon";
 
-/** One simple shape. `points` is a flat `[x, y, ...]` list in PDF
- * user-space: exactly two points (the rectangle's opposite corners) for
- * Square/Circle -- both are drawn inscribed in `/Rect` per the spec, no
- * separate geometry field -- exactly two points (the endpoints) for
- * Line, and three or more vertices for Polygon. */
 export interface PendingShapeAnnotation {
   pageIndex: number;
   subtype: ShapeSubtype;
@@ -415,7 +312,6 @@ function annotBase(
   };
 }
 
-/** Adds each pending ink stroke as a real `/Subtype /Ink` annotation. */
 export async function applyInkAnnotationsToPdf(
   bytes: Uint8Array,
   annotations: PendingInkAnnotation[],
@@ -444,7 +340,6 @@ export async function applyInkAnnotationsToPdf(
   return pdfDoc.save();
 }
 
-/** Adds each pending sticky note as a real `/Subtype /Text` annotation. */
 export async function applyStickyNotesToPdf(
   bytes: Uint8Array,
   notes: PendingStickyNote[],
@@ -479,8 +374,6 @@ export async function applyStickyNotesToPdf(
   return pdfDoc.save();
 }
 
-/** Adds each pending shape as a real `/Subtype /Square|/Circle|/Line|
- * /Polygon` annotation. */
 export async function applyShapeAnnotationsToPdf(
   bytes: Uint8Array,
   shapes: PendingShapeAnnotation[],
@@ -510,8 +403,6 @@ export async function applyShapeAnnotationsToPdf(
   return pdfDoc.save();
 }
 
-/** Reads every `/Subtype /Ink` annotation back, inverse of
- * `applyInkAnnotationsToPdf`. */
 export async function readInkAnnotations(
   bytes: Uint8Array,
 ): Promise<SavedInkAnnotation[]> {
@@ -559,8 +450,6 @@ export async function readInkAnnotations(
   return results;
 }
 
-/** Reads every `/Subtype /Text` sticky-note annotation back, inverse of
- * `applyStickyNotesToPdf`. */
 export async function readStickyNotes(
   bytes: Uint8Array,
 ): Promise<SavedStickyNote[]> {
@@ -589,15 +478,12 @@ export async function readStickyNotes(
         c.length === 3
           ? { r: c[0], g: c[1], b: c[2] }
           : DEFAULT_STICKY_NOTE_COLOR;
-      // Inverse of applyStickyNotesToPdf's Rect construction: [x, y-size, x+size, y].
       results.push({ pageIndex, x: rect[0], y: rect[3], contents, color });
     }
   }
   return results;
 }
 
-/** Reads every Square/Circle/Line/Polygon shape annotation back, inverse
- * of `applyShapeAnnotationsToPdf`. */
 export async function readShapeAnnotations(
   bytes: Uint8Array,
 ): Promise<SavedShapeAnnotation[]> {

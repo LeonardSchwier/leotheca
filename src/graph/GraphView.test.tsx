@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { signal } from "@preact/signals";
 import { cleanup, fireEvent, render } from "@testing-library/preact";
@@ -8,9 +7,6 @@ import type {
   WorkspaceSettings,
 } from "../settings/workspaceSettings";
 
-// vi.mock factories run lazily, after this file's own top-level imports and
-// consts are initialized (see workspace/Sidebar.test.tsx's identical note),
-// so plain module-scope consts closed over below are safe.
 const mockWorkspaceSettings = signal<Partial<WorkspaceSettings>>({
   graphColorGroups: [],
 });
@@ -25,13 +21,6 @@ vi.mock("../settings/store", () => ({
   updateWorkspaceSettings: mockUpdateWorkspaceSettings,
 }));
 
-// GraphView's layout effect needs two things jsdom doesn't provide: a
-// ResizeObserver constructor at all, and non-zero clientWidth/clientHeight
-// on the container div (jsdom always reports 0, which layoutAndDraw treats
-// as "not laid out yet" and bails on). HTMLCanvasElement.getContext("2d")
-// returning null (confirmed separately: jsdom logs a warning but doesn't
-// throw) is already handled gracefully by draw()'s own `if (!ctx) return`,
-// so no canvas mocking library is needed at all.
 class StubResizeObserver {
   observe() {}
   unobserve() {}
@@ -57,7 +46,6 @@ beforeEach(() => {
     configurable: true,
     value: 400,
   });
-  // jsdom doesn't implement the Pointer Capture APIs either.
   HTMLCanvasElement.prototype.setPointerCapture = vi.fn();
   HTMLCanvasElement.prototype.releasePointerCapture = vi.fn();
   HTMLCanvasElement.prototype.hasPointerCapture = vi.fn(() => false);
@@ -91,10 +79,6 @@ afterEach(() => {
   mockUpdateWorkspaceSettings.mockClear();
 });
 
-// A deterministic layout, one node at a known screen position, regardless
-// of the real force-directed layout's output — this test is about
-// GraphView's own interaction logic (node opening, drag start), not the
-// layout math itself (see layout.test.ts for that).
 vi.mock("./layout", () => ({
   computeLayout: () => new Map([["/vault/a.md", { x: 100, y: 100 }]]),
 }));
@@ -108,11 +92,6 @@ const {
   computeVisibleGraph,
 } = await import("./GraphView");
 
-// /vault/a.md has an incoming link from /vault/b.md, so both count as
-// "connected" and remain visible under the new hide-isolated-notes default
-// — this helper backs the interaction tests below, which are about click/
-// tap handling, not the filtering feature itself (see the dedicated
-// "hides unconnected notes by default" tests further down for that).
 function withOneNode() {
   linkIndex.value = {
     backlinksByPath: new Map([
@@ -162,9 +141,6 @@ describe("GraphView", () => {
     );
     const canvas = container.querySelector("canvas")!;
 
-    // The mocked layout puts the node at world (100, 100); with the
-    // default identity transform (offset 0, scale 1) and jsdom's default
-    // zero-origin getBoundingClientRect, screen (100, 100) lands on it.
     fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 100, clientY: 100 });
 
     expect(onOpenFile).toHaveBeenCalledWith("/vault/a.md", "a.md");
@@ -178,7 +154,6 @@ describe("GraphView", () => {
     );
     const canvas = container.querySelector("canvas")!;
 
-    // Far from the mocked node at (100, 100).
     fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 350, clientY: 350 });
     fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 350, clientY: 350 });
 
@@ -509,8 +484,6 @@ describe("filterGraphByQuery", () => {
   });
 
   it("keeps an edge when both endpoints match", () => {
-    // Both display names ("apple", "application") contain "app", unlike
-    // the "keeps only edges..." case above where only one endpoint matches.
     const wideNodes = ["/vault/apple.md", "/vault/application.md"];
     const wideEdges: [string, string][] = [
       ["/vault/apple.md", "/vault/application.md"],
@@ -654,8 +627,6 @@ describe("GraphView: filtering", () => {
       target: { value: "project" },
     });
 
-    // Still showing the unfiltered graph (3 connected notes), not yet
-    // narrowed down, since the 200ms debounce hasn't elapsed.
     expect(container.querySelector("canvas")).toBeTruthy();
     expect(container.querySelector(".empty-hint")).toBeNull();
   });
@@ -669,10 +640,6 @@ describe("GraphView: filtering", () => {
       target: { value: "nonexistent-note" },
     });
 
-    // advanceTimersByTimeAsync (not the sync advanceTimersByTime) also
-    // flushes the microtask Preact schedules its re-render on, so the
-    // resulting setFilterQuery state update is actually reflected in the
-    // DOM by the time this resolves.
     await vi.advanceTimersByTimeAsync(200);
 
     expect(container.querySelector("canvas")).toBeNull();

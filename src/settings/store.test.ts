@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -24,8 +23,6 @@ const {
   readTextFile: vi.fn<(path: string) => Promise<string>>(async () => {
     throw new Error("No such file or directory (os error 2)");
   }),
-  // Still real and still needed here: globalConfig.ts (not workspace-scoped)
-  // writes through this one, unchanged by audit follow-up F-004.
   writeTextFile: vi.fn<(path: string, contents: string) => Promise<void>>(
     async () => {},
   ),
@@ -223,8 +220,6 @@ describe("editor-layout persistence", () => {
   });
 
   it("restoreLastOpenTabs restores a persisted pin once its tab reopens, dropping a pin whose file no longer reads", async () => {
-    // Null the workspace path before clearing tabs: see the matching
-    // comment in "settings hydration" below for why this order matters.
     workspacePath.value = null;
     settingsLoaded.value = false;
     closeAllTabs();
@@ -313,7 +308,6 @@ describe("editor-layout persistence", () => {
     expect(editorLayout.value.groups.primary.pinnedPaths).toEqual([
       "/workspaceA/pinned.md",
     ]);
-    // Restoring settled state must not itself trigger a redundant write.
     expect(writesTo("/workspaceA/.leotheca/settings.json")).toEqual([]);
   });
 
@@ -369,11 +363,6 @@ describe("editor-layout persistence", () => {
 describe("settings hydration", () => {
   it("does not persist default tabs before restored workspace settings are loaded", async () => {
     vi.clearAllMocks();
-    // Null the workspace path/settingsLoaded before clearing tabs: the
-    // persistence effect only ever writes while both are set, so this order
-    // guarantees a leftover live effect from an earlier test cannot react to
-    // closeAllTabs() and clobber workspaceSettings before this test's own
-    // scenario is set up.
     workspacePath.value = null;
     settingsLoaded.value = false;
     closeAllTabs();
@@ -493,8 +482,6 @@ describe("an app-level config.json this build cannot read or understand", () => 
     pickWorkspaceFolder.mockResolvedValueOnce({ path: "/Users/erika/other" });
     await addWorkspaceFromPicker();
     await flushSettingsWrites();
-    // The changes did happen in memory, so "nothing was written" below is
-    // about the file and not about edits that silently did nothing.
     expect(theme.value).toBe("dark");
     expect(languagePreference.value).toBe("de");
     expect(externalFileOpenEnabled.value).toBe(false);
@@ -1058,11 +1045,6 @@ describe("F20 Phase 1: workspace profile catalog", () => {
         ];
         activeWorkspaceId.value = "p1";
         workspacePath.value = "/a";
-        // discardUnsaved short-circuits the hasUnsavedWork check entirely
-        // (see forgetWorkspaceProfile itself), so this test doesn't need to
-        // stub a return value for it at all; queuing an unconsumed
-        // mockReturnValueOnce here previously leaked into whichever later
-        // test called hasUnsavedWork next.
 
         await forgetWorkspaceProfile("p1", { discardUnsaved: true });
 
@@ -1289,7 +1271,6 @@ describe("F20 Phase 2b-i: relinkWorkspaceProfile", () => {
         path: "/newPath",
         lastOpenedAt: 2,
       });
-      // Relinking an inactive profile must not open it or touch the live workspace.
       expect(workspacePath.value).toBeNull();
       expect(activeWorkspaceId.value).toBe("p1");
       expect(restoreWorkspaceAccess).not.toHaveBeenCalled();
@@ -1473,12 +1454,6 @@ describe("restoreLastOpenTabs", () => {
 describe("tab operations that change both openTabs and activeTabPath", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // vi.clearAllMocks() clears call history but not a mockImplementation
-    // set by an earlier describe block (e.g. "restoreLastOpenTabs"'s own
-    // readTextFile stub), so restore the module-level default explicitly
-    // rather than depend on load order: these tests need workspace settings
-    // to load as an ordinary, non-corrupt default, not whatever the
-    // previous block's readTextFile mock happened to return.
     readTextFile.mockImplementation(async () => {
       throw new Error("No such file or directory (os error 2)");
     });
@@ -1531,10 +1506,6 @@ describe("tab operations that change both openTabs and activeTabPath", () => {
   });
 });
 
-// Audit follow-up F-008: a corrupt settings.json must never be silently
-// replaced by the defaulted values loading it produced, only by an
-// explicit user action (SettingsPanel's "Rewrite settings file", wired to
-// repairWorkspaceSettingsFile below).
 describe("workspace settings corruption recovery", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -1619,11 +1590,6 @@ describe("workspace settings corruption recovery", () => {
     expect(workspaceSettingsCorrupted.value).toBe(true);
     vi.clearAllMocks();
 
-    // Simulates what the tab-persistence effect (or any other Settings
-    // Panel control) does on an ordinary, non-recovery action: neither
-    // switching notes nor changing an unrelated setting is the explicit
-    // recovery action, so it must not be the thing that finally writes the
-    // defaulted values over the still-corrupt file on disk.
     await updateWorkspaceSettings({
       lastActivePath: "/workspaceA/note.md",
       fontSize: 18,
@@ -1631,8 +1597,6 @@ describe("workspace settings corruption recovery", () => {
     await flushSettingsWrites();
 
     expect(writesTo("/workspaceA/.leotheca/settings.json")).toEqual([]);
-    // The in-memory session still reflects the change, so the app stays
-    // usable while the corrupted file awaits an explicit repair.
     expect(workspaceSettings.value.lastActivePath).toBe("/workspaceA/note.md");
     expect(workspaceSettings.value.fontSize).toBe(18);
     expect(workspaceSettingsCorrupted.value).toBe(true);
@@ -1664,8 +1628,6 @@ describe("workspace settings corruption recovery", () => {
   });
 });
 
-// A settings.json that exists but cannot be read (permission, I/O, encoding)
-// is not "no file yet": the defaults shown for it must not be written over it.
 describe("a workspace settings.json that cannot be read", () => {
   const SETTINGS = "/workspaceA/.leotheca/settings.json";
 
@@ -1695,7 +1657,6 @@ describe("a workspace settings.json that cannot be read", () => {
     await flushSettingsWrites();
 
     expect(writesTo(SETTINGS)).toEqual([]);
-    // The session stays usable in memory.
     expect(workspaceSettings.value.fontSize).toBe(18);
   });
 
@@ -1778,12 +1739,6 @@ describe("a workspace settings.json that cannot be read", () => {
 describe("workspaceSettingsSaving (2026-09-04)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // A prior describe block's own readTextFile.mockImplementation override
-    // survives vi.clearAllMocks() (that only clears call history, not a
-    // custom implementation), so without resetting it here, setWorkspacePath
-    // below can pick up leftover invalid-JSON settings content from whatever
-    // test last customized it and mark this workspace corrupted before this
-    // block's own tests ever run, exactly the leak this restores against.
     readTextFile.mockImplementation(async () => {
       throw new Error("No such file or directory (os error 2)");
     });
@@ -1802,8 +1757,6 @@ describe("workspaceSettingsSaving (2026-09-04)", () => {
     );
 
     const updatePromise = updateWorkspaceSettings({ fontSize: 20 });
-    // No await yet: the native write is still pending, so the indicator
-    // must already be showing, not just eventually.
     expect(workspaceSettingsSaving.value).toBe(true);
 
     resolveWrite();
@@ -1824,14 +1777,11 @@ describe("workspaceSettingsSaving (2026-09-04)", () => {
     const first = updateWorkspaceSettings({ fontSize: 20 });
     expect(workspaceSettingsSaving.value).toBe(true);
 
-    // Arrives before the first write settles: queued as a follow-up write,
-    // not dropped, per updateWorkspaceSettings's own merge-into-pending path.
     const second = updateWorkspaceSettings({ fontSize: 22 });
     expect(workspaceSettingsSaving.value).toBe(true);
 
     resolveFirstWrite();
     await first;
-    // The follow-up write for fontSize: 22 is now in flight; still saving.
     expect(workspaceSettingsSaving.value).toBe(true);
 
     await second;

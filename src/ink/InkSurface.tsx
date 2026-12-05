@@ -17,7 +17,6 @@ export interface InkSurfaceProps {
   width?: number;
   opacity?: number;
   onCommitStroke: (stroke: InkStroke) => void;
-  /** The host owns document edits; it can apply each point with eraseInkAtPoint. */
   onEraseAt?: (point: InkPoint) => void;
 }
 
@@ -27,8 +26,6 @@ interface DraftStroke {
 }
 
 function supportedPointer(event: PointerEvent): boolean {
-  // Only accept pen events or primary mouse button (left button)
-  // This prevents right-click and middle-click from accidentally starting strokes
   if (event.pointerType === "pen") return true;
   if (event.pointerType === "mouse" && event.button === 0) return true;
   return false;
@@ -83,12 +80,6 @@ function renderStroke(stroke: InkStroke, key: string) {
   );
 }
 
-/**
- * Low-latency Pointer Events drawing surface. It owns only a temporary
- * in-progress stroke, leaving document edits and persistence with its host.
- * Touch input stays disabled until the standalone drawing workflow defines
- * pan, pinch, and palm-rejection behavior against real devices.
- */
 export function InkSurface({
   strokes,
   tool = "pen",
@@ -142,7 +133,6 @@ export function InkSurface({
     const pointerEvent = event as PointerEvent;
     if (!draft.current || draft.current.pointerId !== pointerEvent.pointerId)
       return;
-    // Check if we actually have pointer capture for this pointer
     const element = event.currentTarget as SVGSVGElement;
     if (element.hasPointerCapture?.(pointerEvent.pointerId) !== true) return;
     if (tool === "eraser") eraseSamples(pointerEvent, element);
@@ -158,11 +148,9 @@ export function InkSurface({
     if (!draft.current || draft.current.pointerId !== pointerEvent.pointerId)
       return;
 
-    // Only process the stroke if we have pointer capture or if this is a forced end
     const hasCapture =
       element.hasPointerCapture?.(pointerEvent.pointerId) === true;
     if (!hasCapture && commit) {
-      // Pointer capture was lost, discard the stroke
       draft.current = null;
       setPreview(null);
       return;

@@ -97,7 +97,6 @@ describe("saveGlobalConfig", () => {
   });
 });
 
-// Audit follow-up F-008; extended by F20 Phase 1's v2 catalog/migration.
 describe("decodeGlobalConfig", () => {
   it("treats a JSON syntax error as corrupt and falls back to defaults", () => {
     const { config, corrupt } = decodeGlobalConfig("{ not valid json");
@@ -345,10 +344,6 @@ describe("decodeGlobalConfig", () => {
     });
 
     it("uses the real basename for a Desktop folder that merely happens to be named 'workspace'", () => {
-      // Only the exact Android synthetic root path is special-cased; a
-      // real Desktop folder whose basename is coincidentally "workspace"
-      // (e.g. a common dev-folder name like ~/workspace) must keep its
-      // own name rather than being swallowed by that check.
       const { config } = decodeGlobalConfig(
         JSON.stringify({ lastWorkspacePath: "/Users/me/workspace" }),
       );

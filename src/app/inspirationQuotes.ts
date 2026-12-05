@@ -1,15 +1,3 @@
-/**
- * A small curated set of stoic and classical philosophy quotes shown in
- * the editor area when no note is open (see EmptyEditorState in App.tsx),
- * instead of a bare "No file open." message.
- *
- * Every line here is an original paraphrase of a source old enough to be
- * unambiguously in the public domain (the philosophers themselves wrote
- * roughly two thousand years ago), not a verbatim quote copied from any
- * specific modern copyrighted translation, so this file carries no
- * copyright risk on its own.
- */
-
 export interface InspirationQuote {
   text: string;
   author: string;

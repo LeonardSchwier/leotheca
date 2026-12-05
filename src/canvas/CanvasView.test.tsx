@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/preact";
 
@@ -49,8 +48,6 @@ describe("CanvasView", () => {
       />,
     );
 
-    // Only one editable card ("a") renders; the malformed record ("b") isn't
-    // shown, but must still round-trip through the next save untouched.
     fireEvent.input(getByLabelText("Card text"), {
       target: { value: "Renamed" },
     });
@@ -178,7 +175,6 @@ describe("CanvasView", () => {
     const viewport = container.querySelector(".canvas-viewport") as HTMLElement;
     viewport.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600);
 
-    // Double-click on an empty part of the viewport (not over a card).
     fireEvent(
       viewport,
       new MouseEvent("dblclick", {
@@ -204,7 +200,6 @@ describe("CanvasView", () => {
     const created = saved.nodes.find((node) => node.id !== "a")!;
     expect(created.text).toBe("Untitled card");
     expect(created.filePath).toBeUndefined();
-    // The new card is at the double-click position, not the cascade position.
     expect(created.x).toBe(300);
     expect(created.y).toBe(200);
   });
@@ -260,7 +255,6 @@ describe("CanvasView", () => {
     );
     const card = container.querySelector(".canvas-card") as HTMLElement;
 
-    // Double-clicking the card body (selecting its text) must not add a card.
     fireEvent.doubleClick(card, { clientX: 60, clientY: 60, detail: 2 });
 
     expect(onChange).not.toHaveBeenCalled();
@@ -292,23 +286,20 @@ describe("CanvasView", () => {
 
   it("renders safely without crashing when edges reference non-existent nodes", () => {
     workspacePath.value = "/workspace";
-    // Edge references a node (unknown-future-node) that doesn't exist in nodes
-    // This simulates a future-version canvas with retained unknown nodes
     const source = JSON.stringify({
       nodes: [
         { id: "a", text: "A", x: 1, y: 2 },
         { id: "b", text: "B", x: 100, y: 100 },
       ],
       edges: [
-        { from: "a", to: "b" }, // Valid edge
-        { from: "unknown-future-node", to: "a" }, // Edge with non-existent from
-        { from: "a", to: "unknown-future-node" }, // Edge with non-existent to
-        { from: "ghost", to: "phantom" }, // Edge with both non-existent
+        { from: "a", to: "b" },
+        { from: "unknown-future-node", to: "a" },
+        { from: "a", to: "unknown-future-node" },
+        { from: "ghost", to: "phantom" },
       ],
     });
     const onChange = vi.fn();
 
-    // Should not throw during render
     expect(() => {
       render(
         <CanvasView
@@ -320,10 +311,7 @@ describe("CanvasView", () => {
       );
     }).not.toThrow();
 
-    // Verify that all edges in the document are preserved when the document is saved
-    // The CanvasView filters out edges to non-existent nodes for rendering, but preserves them in the document
-    // Test that we can successfully render the canvas and that the original edges are preserved in the source
-    expect(onChange).not.toHaveBeenCalled(); // No changes when just rendering
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   describe("card dragging", () => {
@@ -374,7 +362,6 @@ describe("CanvasView", () => {
       const saved = JSON.parse(onChange.mock.calls[0][0] as string) as {
         nodes: Array<{ x: number; y: number }>;
       };
-      // offsetX/Y = (110,110) - cardRect(100,100) = (10,10); new pos = (210,260) - viewportRect(0,0) - (10,10).
       expect(saved.nodes[0]).toMatchObject({ x: 200, y: 250 });
     });
 
@@ -400,12 +387,6 @@ describe("CanvasView", () => {
     });
 
     it("stops moving the card after a pointercancel, ignoring a later unrelated pointermove", () => {
-      // Maintenance review: rm-ce61dd6d4e3ccd61. A drag interrupted by a
-      // pointercancel (a lost pointer capture: an OS/browser context
-      // switch, a multi-touch conflict, the tab losing focus mid-drag)
-      // must not leave drag state stuck, or the very next unrelated mouse
-      // movement over the canvas would silently relocate and persist this
-      // card's position.
       const onChange = vi.fn();
       const { actions, viewport } = renderOneCard(onChange);
 

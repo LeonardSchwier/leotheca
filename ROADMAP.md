@@ -28,8 +28,8 @@ Items with an owner. An expired lease means the item can be recovered.
 ### Available
 
 - 🚧 **Adopt the agentic-pdlc factory checks**: Owner decision of 2026-12-04: every repository consumes LeonardSchwier/agentic-pdlc v1. Remove all code comments and move tool directives into config, fix or baseline escape hatches, add the shared ESLint bans with recorded suppressions, a required `factory` CI job and the weekly failure-pattern job.
-  <!-- agent-state: {"schema":1,"id":"rm-ae32041f3f316cb5","state":"claimed","touch":["."],"resources":["dependency-versions","factory-checks"],"owner":"claude-code-20261205T023141Z-635784dd","token":"71fc4556dde767b00889e488570b9638","branch":"agent/rm-ae32041f3f316cb5/71fc4556dde7","claimed_at":"2026-12-05T02:31:41Z","heartbeat_at":"2026-12-05T02:40:52Z","lease_until":"2026-12-05T04:10:52Z"} -->
-  Agent: claude-code-20261205T023141Z-635784dd | item: rm-ae32041f3f316cb5 | lease until: 2026-12-05T04:10:52Z
+  <!-- agent-state: {"schema":1,"id":"rm-ae32041f3f316cb5","state":"claimed","touch":["."],"resources":["dependency-versions","factory-checks"],"owner":"claude-code-20261205T023141Z-635784dd","token":"71fc4556dde767b00889e488570b9638","branch":"agent/rm-ae32041f3f316cb5/71fc4556dde7","claimed_at":"2026-12-05T02:31:41Z","heartbeat_at":"2026-12-05T02:49:18Z","lease_until":"2026-12-05T04:19:18Z"} -->
+  Agent: claude-code-20261205T023141Z-635784dd | item: rm-ae32041f3f316cb5 | lease until: 2026-12-05T04:19:18Z
 
   <details>
   <summary>Details</summary>

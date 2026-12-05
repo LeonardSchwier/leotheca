@@ -191,9 +191,23 @@ Items that wait for access or a decision outside the repository.
 
 - ⬜ **Merge N notes**: When two or more notes are selected, merge their contents into the first note in selection order, with a confirmation step and an "into new note" option that keeps all originals. Pure plain-file editing of the user's own markdown: no proprietary store, no network, no account; a standard consolidation action for the user's notes. (Competitor scan, Market Solution #2 changelog 1.16.0, 2026-12-02)
 
-- ⬜ **Drawing and scanning attachments (pen, marker, eraser; pages as PDF or image; multi-photo attach)**: A local drawing canvas from the attachment menu — draw with pen, marker, and eraser tools and embed the result as an image; scan pages as PDF or individual images; and pick multiple photos from the device library or take one directly, all attached as plain files in the user's workspace. Leotheca already has local STT voice capture as a precedent for a local-only capture pipeline; a camera/drawing attachment path is an offline extension of it, with nothing uploaded, no account, and no proprietary format. (Competitor scan, Market Solution #2 changelog 1.16.0 Mobile, 2026-12-02)
+- ⬜ **Drawing and scanning attachments (pen, marker, eraser; pages as PDF or image; multi-photo attach)**: A local drawing canvas from the attachment menu over a page scan or multi-photo attach; pages export as PDF or image. Plain files in the user's own vault, no proprietary canvas format, no network.
 
-- ⬜ **Formatting keyboard and Markdown block gamepad (mobile editor)**: In the mobile editor, an in-keyboard formatting row (headings, inline formatting, links, footnotes, lists) plus a directional block controller that moves the cursor, selects text, moves and indents lines, and inserts callouts, code blocks, math blocks, embeds and tables, with row/column controls inside tables. Pure in-app editing over the existing CommonMark syntax — no new format, no network, no account; it removes the need to leave the keyboard to shape blocks. (Competitor scan, Market Solution #2 changelog 1.16.0 Mobile, 2026-12-02)
+  <details>
+  <summary>Why it fits</summary>
+
+  Leotheca already has local STT voice capture as a precedent for a local-only capture pipeline; a camera/drawing attachment path is an offline extension of it, with nothing uploaded, no account, and no proprietary format. (Competitor scan, Market Solution #2 changelog 1.16.0 Mobile, 2026-12-02)
+
+  </details>
+
+- ⬜ **Formatting keyboard and Markdown block gamepad (mobile editor)**: An in-keyboard formatting row (headings, inline formatting, links, footnotes, lists) plus a directional block controller that moves the cursor, selects text, indents lines, and inserts callouts, code blocks, math blocks, embeds and tables, with row/column controls inside tables. Pure in-app editing over the existing CommonMark syntax; no new format, no network.
+
+  <details>
+  <summary>Why it fits</summary>
+
+  It removes the need to leave the keyboard to shape blocks, and everything stays plain markdown on disk. (Competitor scan, Market Solution #2 changelog 1.16.0 Mobile, 2026-12-02)
+
+  </details>
 
 - ⬜ **Copy as Markdown (full note incl. properties)**: One menu action copies the whole note, including its properties block, to the clipboard as plain Markdown. Plain text leaves the app by the user's choice, which keeps the notes portable and owned; no export format invented. (Competitor scan, Market Solution #2 changelog 1.16.0, 2026-12-02)
 

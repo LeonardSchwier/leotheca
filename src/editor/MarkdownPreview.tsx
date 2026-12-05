@@ -45,6 +45,8 @@ function escapeRegExp(string: string): string {
   return string.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+const PREVIEW_SANITIZE_OPTIONS = { ADD_ATTR: ["data-mermaid-source"] };
+
 function highlightSearchMatches(html: string, query: string): string {
   if (!query) return html;
 
@@ -918,7 +920,7 @@ export function MarkdownPreview({
   const currentHeadings = useMemo(() => scanHeadings(source), [source]);
   const currentBlocks = useMemo(() => scanBlockIds(source), [source]);
 
-  const { html: rawHtml, crossNoteEmbeds } = useMemo(() => {
+  const { html: unsanitizedHtml, crossNoteEmbeds } = useMemo(() => {
     mathRenderingActive = mathRenderingEnabled;
     setMermaidRenderingEnabled(mermaidRenderingEnabled);
     const withoutBlockMarkers = headingLinksEnabled
@@ -954,13 +956,10 @@ export function MarkdownPreview({
     resetFootnoteState(footnoteDefinitions);
     const rendered = parseMarkdownSafely(withoutFootnoteDefinitions);
     const renderedWithFootnotes = rendered + renderFootnotesSection();
-    const sanitized = DOMPurify.sanitize(
-      addAutoTextDirection(renderedWithFootnotes),
-      {
-        ADD_ATTR: ["data-mermaid-source"],
-      },
-    );
-    return { html: sanitized, crossNoteEmbeds: crossNoteEmbedsOut };
+    return {
+      html: addAutoTextDirection(renderedWithFootnotes),
+      crossNoteEmbeds: crossNoteEmbedsOut,
+    };
   }, [
     source,
     mathRenderingEnabled,
@@ -974,8 +973,10 @@ export function MarkdownPreview({
   ]);
 
   const html = useMemo(() => {
-    return searchQuery ? highlightSearchMatches(rawHtml, searchQuery) : rawHtml;
-  }, [rawHtml, searchQuery]);
+    return searchQuery
+      ? highlightSearchMatches(unsanitizedHtml, searchQuery)
+      : unsanitizedHtml;
+  }, [unsanitizedHtml, searchQuery]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -1277,7 +1278,9 @@ export function MarkdownPreview({
       class="markdown-preview"
       dir="auto"
       ref={containerRef}
-      dangerouslySetInnerHTML={{ __html: html }}
+      dangerouslySetInnerHTML={{
+        __html: DOMPurify.sanitize(html, PREVIEW_SANITIZE_OPTIONS),
+      }}
       onClick={(event) => {
         onDirectInteractionRef.current?.();
 

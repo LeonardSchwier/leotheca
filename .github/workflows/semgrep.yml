@@ -3,8 +3,8 @@ name: Semgrep
 # Pattern-based security rules for the TypeScript and Rust sources (semgrep OSS,
 # registry rule packs p/typescript and p/rust). Warnings and errors fail the job;
 # INFO findings are ignored, because on the first run 69 of 74 were the
-# temp-dir rule firing inside Rust unit tests. A reviewed false positive carries
-# a `nosemgrep: <rule> -- reviewed: <reason>` comment. Not a required merge
+# temp-dir rule firing inside Rust unit tests. Code carries no comments, so a
+# finding is fixed in the code, never silenced inline. Not a required merge
 # check: the registry rule packs change without a commit here, so a new rule
 # must not block unrelated pull requests; the weekly run turns red instead.
 

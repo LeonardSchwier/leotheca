@@ -33,6 +33,7 @@ Refactoring the suppressed timers, effects, regexes and the `require` in `defaul
 - Empty `catch` blocks that only held a comment -> `no-empty` with `allowEmptyCatch` | the old config allowed an empty block once it had a comment, and comments are banned | Cost if wrong: a swallowed error looks deliberate; review sees every new empty catch.
 - `react-hooks/exhaustive-deps` -> error with suppressions | a warning cannot be recorded or ratcheted, and the inline disables are gone | Cost if wrong: a new missing dependency now fails lint, which is the point.
 - Reviewed security regexes -> suppressions, not file overrides | an override would also hide new regexes in those files | Cost if wrong: none beyond the cleanup item.
+- The removed `nosemgrep` on the preview's `dangerouslySetInnerHTML` -> sanitize with DOMPurify at the sink and drop the earlier sanitize | the rule accepts only a sanitize call at the sink, and sanitizing after search highlighting is the safer order | Cost if wrong: one extra sanitize per preview render.
 - Seeded failure items -> end of `### Available` on the ledger branch | the ledger helper has no seed command and the constitution allows coordination-only seeds with a fresh-base push | Cost if wrong: an item lands in the wrong subsection and is moved by hand.
 
 ## Glossary

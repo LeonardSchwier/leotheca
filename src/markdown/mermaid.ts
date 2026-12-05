@@ -127,9 +127,20 @@ const mermaidExtension = {
   },
 };
 
+const EVENT_HANDLER_ATTRIBUTE = /\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi;
+
+export function stripEventHandlerAttributes(markup: string): string {
+  let previous: string;
+  let current = markup;
+  do {
+    previous = current;
+    current = current.replace(EVENT_HANDLER_ATTRIBUTE, "");
+  } while (current !== previous);
+  return current;
+}
+
 export function sanitizeMermaidSvg(svg: string): string {
-  const regexSanitized = svg
-    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+  const regexSanitized = stripEventHandlerAttributes(svg)
     .replace(
       /(href|src|xlink:href)\s*=\s*"(?:javascript:|data:text\/html)[^"]*"/gi,
       '$1="#"',
@@ -151,8 +162,7 @@ export function sanitizeMermaidSvg(svg: string): string {
 }
 
 export function sanitizeMermaidSvgForInjection(svg: string): string {
-  const regexSanitized = svg
-    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+  const regexSanitized = stripEventHandlerAttributes(svg)
     .replace(
       /(href|src|xlink:href)\s*=\s*"(?:javascript:|data:text\/html)[^"]*"/gi,
       '$1="#"',

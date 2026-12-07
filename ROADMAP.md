@@ -166,6 +166,24 @@ Items with an owner. An expired lease means the item can be recovered.
 
   </details>
 
+- ⬜ **Turn the recurring failure in "Rules / pr-body / Pull request body has Summary, Evidence and Merge danger" into a check**: `Rules / pr-body / Pull request body has Summary, Evidence and Merge danger` failed in 5 different pull requests or branches in the last 14 days.
+
+  <details>
+  <summary>Details</summary>
+
+  A check that keeps failing means agents keep making the same mistake. Read the failed runs below, name the mistake, and remove it at the root, in this order of preference: change the design so the mistake cannot be written, add a lint rule or check with a message that names the fix, add a test. Then clean up every existing instance of the pattern, not only new ones.
+
+  Failed runs:
+  - https://github.com/LeonardSchwier/leotheca/actions/runs/47505987974/job/145630253844
+  - https://github.com/LeonardSchwier/leotheca/actions/runs/47505738783/job/145629482909
+  - https://github.com/LeonardSchwier/leotheca/actions/runs/47074159584/job/144140920139
+  - https://github.com/LeonardSchwier/leotheca/actions/runs/47073495720/job/144138613298
+  - https://github.com/LeonardSchwier/leotheca/actions/runs/46848542980/job/143346961114
+
+  factory-key: 24cebfee44
+
+  </details>
+
 ### Blocked
 
 Items that wait for access or a decision outside the repository.

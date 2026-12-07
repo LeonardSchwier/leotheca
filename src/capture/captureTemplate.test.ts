@@ -80,8 +80,6 @@ describe("renderCaptureTemplate", () => {
 });
 
 describe("renderCaptureTemplate line breaks in shared values", () => {
-  // A share sender controls the subject and URL, so a line break in either
-  // must not start a new line (a new YAML key) in the template's frontmatter.
   it("keeps a multi-line title on one line", () => {
     const out = renderCaptureTemplate(
       "---\ntitle: {{title}}\n---\n{{content}}",

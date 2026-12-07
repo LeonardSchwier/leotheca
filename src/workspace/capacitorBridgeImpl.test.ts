@@ -16,7 +16,6 @@ const { folderAccess, printExport } = vi.hoisted(() => ({
     renamePath: vi.fn(),
     writeBinaryFile: vi.fn(),
     writeTextFile: vi.fn(),
-    // F05: Android share intent bridge
     getPendingShareData: vi.fn(),
     hasPendingShareData: vi.fn(),
   },
@@ -258,7 +257,7 @@ describe("getWorkspaceStats (Android)", () => {
     );
 
     const stats = await getWorkspaceStats("/vault", { walk, readTextFile });
-    expect(stats.averageLinesPerNote).toBe(3); // (2 + 4) / 2
+    expect(stats.averageLinesPerNote).toBe(3);
 
     const emptyStats = await getWorkspaceStats("/empty", {
       walk: vi.fn(async () => walkResult()),
@@ -287,17 +286,11 @@ describe("getWorkspaceStats (Android)", () => {
 
     await getWorkspaceStats("/vault", { walk, readTextFile });
 
-    // Loosely bounded (not coupled to the exact concurrency constant): just
-    // confirming this doesn't dispatch all 20 reads at once.
     expect(maxInFlight).toBeLessThanOrEqual(8);
     expect(maxInFlight).toBeGreaterThan(1);
   });
 });
 
-/** Decodes base64 back to bytes via the platform's own atob, an
- * independent implementation from bytesToBase64 under test, so a
- * round-trip genuinely exercises correctness rather than checking the
- * function against itself. */
 function base64ToBytes(base64: string): Uint8Array {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
@@ -334,11 +327,6 @@ describe("bytesToBase64", () => {
 
 describe("base64ToBytes (the real export, decoding side of readBinaryFile)", () => {
   it("decodes a known base64 string back to its exact bytes", () => {
-    // Compared as plain arrays, not typed-array-to-typed-array: jsdom's
-    // TextEncoder returns a Uint8Array from a different realm than this
-    // file's own `new Uint8Array(...)`, which toEqual treats as unequal
-    // despite identical contents (confirmed directly against this exact
-    // environment) -- not a real difference in the bytes.
     const expected = Array.from(
       new TextEncoder().encode("Hello, world! This is a paste-image test."),
     );
@@ -352,8 +340,6 @@ describe("base64ToBytes (the real export, decoding side of readBinaryFile)", () 
   });
 
   it("round-trips arbitrary non-UTF-8 bytes through the real bytesToBase64", () => {
-    // Includes byte values (0x80-0xff) that are not valid standalone UTF-8,
-    // the exact class of content a text-decode round trip would corrupt.
     const bytes = new Uint8Array([
       0x89, 0x50, 0x4e, 0x47, 0xff, 0xfe, 0x00, 0x7f, 0x80,
     ]);
@@ -533,11 +519,6 @@ describe("Android URI cache mutations", () => {
     });
   });
 
-  // Audit follow-up F-004: on Android these functions have no Rust resolver
-  // to delegate to (see documentation/ARCHITECTURE.md), so all they do is
-  // rejoin workspaceRoot with the caller's relative path and hand off to the
-  // existing, already-isWorkspacePath-gated function above. These tests only
-  // prove that rejoining is correct, not a new containment guarantee here.
   it("writeWorkspaceTextFile rejoins the root and relative path before writing", async () => {
     folderAccess.writeTextFile.mockResolvedValue({ uri: "content://new-note" });
 

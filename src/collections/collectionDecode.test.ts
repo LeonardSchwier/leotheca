@@ -149,7 +149,6 @@ describe("decodeCollectionsFile: valid input", () => {
       } as unknown as CollectionViewV1,
     }) as unknown as Record<string, unknown>;
     const { file, corrupt } = decodeCollectionsFile(fileWith([raw]));
-    // A bad groupOrder must not corrupt the collection: groupBy and mode survive.
     expect(corrupt).toBe(false);
     expect(file.collections[0].view).toEqual({
       mode: "kanban",
@@ -241,9 +240,6 @@ describe("decodeCollectionsFile: malformed input", () => {
   });
 
   it("drops a negation clause missing the comparison value it needs, instead of decoding it as a match-everything filter", () => {
-    // Maintenance review: before the fix, this decoded successfully (no
-    // `value` required) and evaluateQueryNode's own is-not/does-not-contain
-    // handling then matched every note, the opposite of a narrowing filter.
     const raw = validCollection({
       query: {
         type: "group",
@@ -327,8 +323,6 @@ describe("decodeCollectionsFile: malformed input", () => {
   });
 
   it("rejects a group nested deeper than MAX_QUERY_DEPTH", () => {
-    // Build a group nested one level past the allowed depth: root (0) ->
-    // 1 -> 2 -> 3 -> 4 (rejected, since MAX_QUERY_DEPTH is 3 below root).
     let deepest: QueryGroupV1 = {
       type: "group",
       operator: "and",
@@ -340,7 +334,6 @@ describe("decodeCollectionsFile: malformed input", () => {
     const raw = validCollection({ query: deepest });
     const { file, corrupt } = decodeCollectionsFile(fileWith([raw]));
     expect(corrupt).toBe(true);
-    // The root itself still decodes; only the too-deep branch is pruned.
     expect(file.collections).toHaveLength(1);
   });
 
@@ -454,7 +447,6 @@ describe("groupResults — folder-based grouping", () => {
       [noteWithFolder("  Projects  ", "a"), noteWithFolder("Projects", "b")],
       FOLDER_GROUP_BY,
     );
-    // Both should land in the same "Projects" column.
     expect(columns).toHaveLength(1);
     expect(columns[0].label).toBe("Projects");
     expect(columns[0].notes).toHaveLength(2);
@@ -462,7 +454,6 @@ describe("groupResults — folder-based grouping", () => {
 
   it("keeps folder grouping separate from property grouping", () => {
     const withProp = noteWithFolder("Projects", "p1");
-    // Set a scalar property so property-based grouping can find it.
     withProp.properties.set("status", {
       kind: "scalar",
       key: "status",
@@ -475,7 +466,6 @@ describe("groupResults — folder-based grouping", () => {
     });
     const columns = groupResults([withProp], FOLDER_GROUP_BY);
     expect(columns.map((c) => c.label)).toEqual(["Projects"]);
-    // Property-based grouping would give a different result.
     const byProp = groupResults([withProp], "status");
     expect(byProp.map((c) => c.label)).toEqual(["done", "Unassigned"]);
   });

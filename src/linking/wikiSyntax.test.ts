@@ -263,12 +263,6 @@ describe("parseWikiLinks", () => {
   });
 });
 
-// escapeWikiLinkText's own behavior (every escapable character, the
-// inverse relationship with unescapeWikiLinkText) is already covered by
-// the "escapeWikiLinkText" describe block nested above (F04 Phase 2's
-// heading-completion tests): serializeWikiLink below is F06 Phase 3's own
-// genuinely new surface, so its tests don't re-cover the same escaping
-// ground a second time.
 describe("serializeWikiLink", () => {
   it("serializes a plain note target with no fragment", () => {
     expect(serializeWikiLink({ noteTarget: "Existing Note" })).toBe(

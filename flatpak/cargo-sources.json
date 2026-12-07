@@ -730,14 +730,14 @@
   {
     "type": "archive",
     "archive-type": "tar-gzip",
-    "url": "https://static.crates.io/crates/cookie/cookie-0.18.2.crate",
-    "sha256": "1a373e3602691c3cdea496d2f0ee5935151e6168fe87739483c463db1b2f2f87",
-    "dest": "cargo/vendor/cookie-0.18.2"
+    "url": "https://static.crates.io/crates/cookie/cookie-0.18.3.crate",
+    "sha256": "d55f2d6c30eeec7d5c6f98bd4395d4abb1895629eab97ee6522d340623615f8a",
+    "dest": "cargo/vendor/cookie-0.18.3"
   },
   {
     "type": "inline",
-    "contents": "{\"package\": \"1a373e3602691c3cdea496d2f0ee5935151e6168fe87739483c463db1b2f2f87\", \"files\": {}}",
-    "dest": "cargo/vendor/cookie-0.18.2",
+    "contents": "{\"package\": \"d55f2d6c30eeec7d5c6f98bd4395d4abb1895629eab97ee6522d340623615f8a\", \"files\": {}}",
+    "dest": "cargo/vendor/cookie-0.18.3",
     "dest-filename": ".cargo-checksum.json"
   },
   {
@@ -1601,14 +1601,14 @@
   {
     "type": "archive",
     "archive-type": "tar-gzip",
-    "url": "https://static.crates.io/crates/form_urlencoded/form_urlencoded-1.2.2.crate",
-    "sha256": "cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf",
-    "dest": "cargo/vendor/form_urlencoded-1.2.2"
+    "url": "https://static.crates.io/crates/form_urlencoded/form_urlencoded-1.2.3.crate",
+    "sha256": "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e",
+    "dest": "cargo/vendor/form_urlencoded-1.2.3"
   },
   {
     "type": "inline",
-    "contents": "{\"package\": \"cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf\", \"files\": {}}",
-    "dest": "cargo/vendor/form_urlencoded-1.2.2",
+    "contents": "{\"package\": \"afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e\", \"files\": {}}",
+    "dest": "cargo/vendor/form_urlencoded-1.2.3",
     "dest-filename": ".cargo-checksum.json"
   },
   {
@@ -4240,14 +4240,14 @@
   {
     "type": "archive",
     "archive-type": "tar-gzip",
-    "url": "https://static.crates.io/crates/serde_json/serde_json-1.0.151.crate",
-    "sha256": "c841b55ecdae098c80dcae9cf767f6f8a0c2cdb3416bbef72181df4d0fe73f14",
-    "dest": "cargo/vendor/serde_json-1.0.151"
+    "url": "https://static.crates.io/crates/serde_json/serde_json-1.0.154.crate",
+    "sha256": "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6",
+    "dest": "cargo/vendor/serde_json-1.0.154"
   },
   {
     "type": "inline",
-    "contents": "{\"package\": \"c841b55ecdae098c80dcae9cf767f6f8a0c2cdb3416bbef72181df4d0fe73f14\", \"files\": {}}",
-    "dest": "cargo/vendor/serde_json-1.0.151",
+    "contents": "{\"package\": \"e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6\", \"files\": {}}",
+    "dest": "cargo/vendor/serde_json-1.0.154",
     "dest-filename": ".cargo-checksum.json"
   },
   {
@@ -4682,14 +4682,14 @@
   {
     "type": "archive",
     "archive-type": "tar-gzip",
-    "url": "https://static.crates.io/crates/tauri/tauri-2.11.5.crate",
-    "sha256": "667b20e2726d572dea2de7370da16e188eb06008faf9a92fab7cdc46791190b5",
-    "dest": "cargo/vendor/tauri-2.11.5"
+    "url": "https://static.crates.io/crates/tauri/tauri-2.11.6.crate",
+    "sha256": "6fa5bacdb9bbad5954af3d1bd6cf6ae9192cab1b2e270f4a07f904610b9e85f4",
+    "dest": "cargo/vendor/tauri-2.11.6"
   },
   {
     "type": "inline",
-    "contents": "{\"package\": \"667b20e2726d572dea2de7370da16e188eb06008faf9a92fab7cdc46791190b5\", \"files\": {}}",
-    "dest": "cargo/vendor/tauri-2.11.5",
+    "contents": "{\"package\": \"6fa5bacdb9bbad5954af3d1bd6cf6ae9192cab1b2e270f4a07f904610b9e85f4\", \"files\": {}}",
+    "dest": "cargo/vendor/tauri-2.11.6",
     "dest-filename": ".cargo-checksum.json"
   },
   {
@@ -5488,14 +5488,14 @@
   {
     "type": "archive",
     "archive-type": "tar-gzip",
-    "url": "https://static.crates.io/crates/url/url-2.5.8.crate",
-    "sha256": "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed",
-    "dest": "cargo/vendor/url-2.5.8"
+    "url": "https://static.crates.io/crates/url/url-2.5.9.crate",
+    "sha256": "f00cd2407bb42c0ef17be88d4cf020f5cceffd121665bac9b8b9493a369b3b1a",
+    "dest": "cargo/vendor/url-2.5.9"
   },
   {
     "type": "inline",
-    "contents": "{\"package\": \"ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed\", \"files\": {}}",
-    "dest": "cargo/vendor/url-2.5.8",
+    "contents": "{\"package\": \"f00cd2407bb42c0ef17be88d4cf020f5cceffd121665bac9b8b9493a369b3b1a\", \"files\": {}}",
+    "dest": "cargo/vendor/url-2.5.9",
     "dest-filename": ".cargo-checksum.json"
   },
   {

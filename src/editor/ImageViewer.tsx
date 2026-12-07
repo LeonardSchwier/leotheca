@@ -3,11 +3,6 @@ import { fileSrc } from "../workspace/tauriBridge";
 
 interface ImageViewerProps {
   path: string;
-  /** Optional: only passable when the viewer is a transient surface (e.g. a
-   * tab the user can close). Standalone-tab callers in `App.tsx` and
-   * `SecondaryEditorPane.tsx` pass the tab's close handler; a viewer rendered
-   * without this prop gets no close button and no Escape handling, since it
-   * has no surface to dismiss into. */
   onClose?: () => void;
 }
 
@@ -32,9 +27,6 @@ export function ImageViewer({ path, onClose }: ImageViewerProps) {
         if (!cancelled) setSrc(resolved);
       })
       .catch(() => {
-        // fileSrc rejects when the file is gone or the path is unreadable.
-        // Handle it here (never leave an unhandled rejection) and surface a
-        // recoverable error state instead of hanging on "Loading...".
         if (!cancelled) setError("This image could not be loaded.");
       });
     return () => {
@@ -92,9 +84,6 @@ export function ImageViewer({ path, onClose }: ImageViewerProps) {
     (e: KeyboardEvent) => {
       switch (e.key) {
         case "Escape":
-          // Only dismiss when this viewer is a transient surface with a caller
-          // to hand back to; a bare ImageViewer (no onClose) has nothing to
-          // close and must not swallow Escape from any surrounding context.
           if (onClose) onClose();
           break;
         case "+":

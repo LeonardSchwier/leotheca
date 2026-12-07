@@ -1,8 +1,3 @@
-/** @vitest-environment jsdom */
-// Leoforma owns Sheet and Dialog. What the app owns is the wiring of the
-// Android back button into Leoforma's shared overlay stack, so these tests
-// check that a Sheet takes part in it: Escape and the back press reach only
-// the topmost overlay across both types, and the body scroll lock is shared.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/preact";
 

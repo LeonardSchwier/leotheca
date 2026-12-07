@@ -1,14 +1,9 @@
-/** @vitest-environment jsdom */
 import { beforeEach, describe, expect, it } from "vitest";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { linkIndex } from "../linking/store";
 import { scanHeadings } from "../markdown/headings";
 import { scanBlockIds } from "../markdown/blocks";
 
-/** CodeMirror only tracks one selection range unless this facet is
- * explicitly enabled — without it, EditorState silently collapses any
- * extra ranges passed to EditorSelection.create down to just the main
- * one, which would make these tests pass or fail for the wrong reason. */
 const allowMultipleSelections = EditorState.allowMultipleSelections.of(true);
 import { markdown } from "@codemirror/lang-markdown";
 import { ensureSyntaxTree } from "@codemirror/language";
@@ -24,27 +19,16 @@ function stateFor(
 ): EditorState {
   const state = EditorState.create({
     doc,
-    // highlightMarkdownExtension registered the same way MarkdownEditor.tsx
-    // registers it for real (`markdown({ extensions: [...] })`), so these
-    // tests parse `==text==` exactly as the live app does.
     extensions: [markdown({ extensions: [highlightMarkdownExtension] })],
     selection: selection && {
       anchor: selection.anchor,
       head: selection.head ?? selection.anchor,
     },
   });
-  // Force full synchronous parsing so the syntax tree actually has the
-  // heading/emphasis/code nodes this test asserts against, rather than
-  // whatever partial tree happens to be ready yet.
   ensureSyntaxTree(state, doc.length, 5000);
   return state;
 }
 
-/** Collects the decoration ranges built for a state into a simpler,
- * assertion-friendly shape: which text is hidden (replaced with nothing),
- * which text is marked with a class, and which text is replaced with a
- * widget (rendered to its DOM text so a test can assert on it), all keyed
- * by the original substring they replace or style. */
 function summarize(
   state: EditorState,
   visibleRange?: { from: number; to: number },
@@ -160,8 +144,6 @@ describe("buildLiveDecorations: emphasis", () => {
   });
 });
 
-// ROADMAP.md rm-c2a2c2d840b60a2e: `==text==` live decoration, the editor
-// half of the same feature MarkdownPreview.tsx renders.
 describe("buildLiveDecorations: highlight (== syntax)", () => {
   it("hides == markers and styles the highlighted text when not on that line", () => {
     const state = stateFor("Some ==marked== text.\n\nOther line.", {
@@ -256,7 +238,6 @@ describe("buildLiveDecorations: bullet lists", () => {
   it("keeps the raw marker visible while actively editing that line", () => {
     const state = stateFor("- one\n- two", { anchor: 2 });
     const { widgets } = summarize(state);
-    // Only "- two"'s marker (the line the cursor isn't on) becomes a widget.
     expect(widgets).toHaveLength(1);
   });
 
@@ -341,7 +322,6 @@ describe("buildLiveDecorations: wikilinks", () => {
     expect(marked.some((m) => m.class.startsWith("cm-live-wikilink"))).toBe(
       false,
     );
-    // The rest of the document should still parse normally.
     expect(marked).toContainEqual({
       text: "**bold**",
       class: "cm-live-strong",
@@ -668,11 +648,6 @@ describe("buildLiveDecorations: embeds (F04 Phase 3f)", () => {
   });
 
   it("hides only the '[[' and ']]' markers, never the leading '!', and leaves no stray bracket behind", () => {
-    // Regression for a real bug this phase fixes: before it, a heading- or
-    // block-fragment embed fell through to the heading/block link passes,
-    // which hid `from, from + 2` assuming that's always "[[" — for an
-    // embed, whose source range includes the leading "!", that instead hid
-    // "![" and left a stray "[" visible in front of the fragment text.
     const doc = "# Intro\n\nSee ![[#Intro]] here.\n\nOther line.";
     const state = stateFor(doc, { anchor: doc.length });
     const { hidden, marked } = summarize(state);
@@ -913,14 +888,12 @@ describe("buildLiveDecorations: multiple cursors", () => {
       doc,
       extensions: [markdown(), allowMultipleSelections],
       selection: EditorSelection.create([
-        EditorSelection.cursor(0), // on "# One"'s line
-        EditorSelection.cursor(line3Start), // on "# Two"'s line
+        EditorSelection.cursor(0),
+        EditorSelection.cursor(line3Start),
       ]),
     });
     ensureSyntaxTree(state, doc.length, 5000);
     const { hidden, marked } = summarize(state);
-    // Both headings' lines are touched by some range in the selection, so
-    // neither marker should be hidden.
     expect(hidden).not.toContain("# ");
     expect(marked.filter((m) => m.class === "cm-live-heading-1")).toHaveLength(
       2,
@@ -933,9 +906,8 @@ describe("buildLiveDecorations: multiple cursors", () => {
       doc,
       extensions: [markdown(), allowMultipleSelections],
       selection: EditorSelection.create([
-        EditorSelection.cursor(0), // "# One"
+        EditorSelection.cursor(0),
         EditorSelection.cursor(doc.indexOf("# Two")),
-        // "# Three" is not touched by either cursor.
       ]),
     });
     ensureSyntaxTree(state, doc.length, 5000);

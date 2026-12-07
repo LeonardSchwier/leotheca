@@ -1,14 +1,9 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, within } from "@testing-library/preact";
 import { signal } from "@preact/signals";
 import { DEFAULT_WORKSPACE_SETTINGS } from "./workspaceSettings";
 import type { ThemePreference } from "./globalConfig";
 
-// store.ts calls window.matchMedia at module load (system-theme detection),
-// which jsdom doesn't implement. Mocked out with real signals so the
-// component's reactive reads/writes work exactly like the real module,
-// without pulling in that side effect.
 vi.mock("./store", () => ({
   addWorkspaceFromPicker: vi.fn(),
   appVersion: signal(""),
@@ -36,19 +31,12 @@ vi.mock("../workspace/tauriBridgeImpl", () => ({
 vi.mock("../workspace/tauriBridge", () => ({
   getWorkspaceStats: vi.fn(),
 }));
-// Out of scope for this file (its own loadStats/effect behavior); a plain
-// stand-in keeps these tests focused on SettingsPanel's own logic.
 vi.mock("./VaultStatsPanel", () => ({
   VaultStatsPanel: () => null,
 }));
 vi.mock("../linking/store", () => ({
   rebuildLinkIndex: vi.fn(),
 }));
-// UX-01 spec section 16.1: Settings now shows one category at a time
-// (General by default), rather than every section simultaneously. Tests
-// below that exercise a setting living in a different category select it
-// first via its own left-nav button, matching how a real user would
-// actually reach that setting now.
 function openCategory(
   getByRole: (role: string, options: { name: string }) => HTMLElement,
   label: string,
@@ -56,12 +44,6 @@ function openCategory(
   fireEvent.click(getByRole("button", { name: label }));
 }
 
-// The Health section's own DiagnosticsPanel content (which findings show,
-// how they're computed from linkIndex) is already covered by
-// diagnostics.test.ts and DiagnosticsPanel.test.tsx; a plain stand-in here
-// keeps this file focused on SettingsPanel's own logic (does the Health
-// section appear, does selecting a row close the settings panel), the
-// same reasoning as the VaultStatsPanel stand-in above.
 vi.mock("../diagnostics/DiagnosticsPanel", () => ({
   DiagnosticsPanel: ({
     onOpenFile,
@@ -212,7 +194,6 @@ describe("SettingsPanel", () => {
   it("Change Folder routes through the workspace-profile picker flow", async () => {
     vi.mocked(addWorkspaceFromPicker).mockResolvedValue(undefined);
     const { container } = render(<SettingsPanel onOpenFile={vi.fn()} />);
-    // Find the "Change Folder" button by text content
     const buttons = container.querySelectorAll("button");
     const folderBtn = Array.from(buttons).find(
       (b) => b.textContent?.trim() === "Change Folder",
@@ -264,8 +245,6 @@ describe("SettingsPanel", () => {
       <SettingsPanel onOpenFile={vi.fn()} />,
     );
     openCategory(getByRole, "Appearance");
-    // The Language row also has a "Follow System" option, so look inside the
-    // Theme row.
     const row = getByText("Theme").closest(".settings-row") as HTMLElement;
     expect(within(row).getByText("Follow System").className).toContain(
       "active",
@@ -295,12 +274,10 @@ describe("SettingsPanel", () => {
     const { getByText, getByRole } = render(
       <SettingsPanel onOpenFile={vi.fn()} />,
     );
-    // The category navigation is German too now.
     openCategory(getByRole, "Darstellung");
     const row = getByText("Sprache").closest(".settings-row") as HTMLElement;
     expect(within(row).getByText("Deutsch").className).toContain("active");
     expect(within(row).getByText("English").className).not.toContain("active");
-    // The system option is translated; the language names are not.
     expect(within(row).getByText("System folgen")).toBeTruthy();
   });
 
@@ -504,10 +481,6 @@ describe("SettingsPanel", () => {
       ]) {
         expect(within(featureSection).getByText(label)).toBeTruthy();
       }
-      // Switching to General (Features' own section, and everything in it,
-      // stops rendering entirely now that only one category shows at a
-      // time) is a more direct proof these labels belong to Features alone
-      // than searching within a specific General DOM subtree ever was.
       openCategory(getByRole, "General");
       expect(queryByText("Feature selection")).toBeNull();
       expect(queryByText("Collections")).toBeNull();
@@ -659,10 +632,6 @@ describe("SettingsPanel", () => {
         <SettingsPanel onOpenFile={vi.fn()} />,
       );
       expect(getByText("Root folder")).toBeTruthy();
-      // UX-01 spec 16.1: categorized Settings shows one category at a
-      // time by default now; Theme/Version live in Appearance/About, not
-      // General, so an empty search no longer means "every setting" the
-      // way it did before category navigation existed.
       expect(queryByText("Theme")).toBeNull();
       expect(queryByText("Version")).toBeNull();
     });
@@ -693,8 +662,6 @@ describe("SettingsPanel", () => {
         <SettingsPanel onOpenFile={vi.fn()} />,
       );
       const search = getByLabelText("Search settings") as HTMLInputElement;
-      // "Heading links"'s own hint text mentions "click navigation", which
-      // doesn't appear in its label at all.
       fireEvent.input(search, { target: { value: "click navigation" } });
       expect(getByText("Heading links")).toBeTruthy();
     });
@@ -715,7 +682,6 @@ describe("SettingsPanel", () => {
       );
       const search = getByLabelText("Search settings") as HTMLInputElement;
       fireEvent.input(search, { target: { value: "theme" } });
-      // Only "Appearance" (Theme) should remain; "About" has no match.
       expect(queryByText("About")).toBeNull();
     });
 
@@ -792,9 +758,6 @@ describe("SettingsPanel", () => {
     });
 
     it("only lists a category's nav button when that category actually has something to show", () => {
-      // No workspace open: Health, Workspace Profiles, and General's own
-      // workspace-scoped rows all have nothing to show, but Appearance's
-      // Theme and Shortcuts/About are workspace-independent.
       const { queryByRole } = render(<SettingsPanel onOpenFile={vi.fn()} />);
       expect(queryByRole("button", { name: "Health" })).toBeNull();
       expect(queryByRole("button", { name: "Appearance" })).toBeTruthy();
@@ -839,12 +802,6 @@ describe("SettingsPanel", () => {
     });
   });
 
-  // App.css's own `max-width: 720px` media query is what actually makes
-  // any of this visible (jsdom doesn't evaluate real CSS media queries,
-  // so these tests exercise the underlying state/class toggling that
-  // query reads, not literal pixel visibility -- see App.css's and
-  // SettingsPanel.tsx's own compactDetailOpen doc comments for why no
-  // JS-side viewport-width check is involved at all).
   describe("UX-01 spec section 16.2: compact category-list-then-detail Settings", () => {
     it("starts on the landing page (no compact-detail class) when Settings opens", () => {
       workspacePath.value = "/vault";
@@ -943,7 +900,6 @@ describe("SettingsPanel", () => {
     it("renders an Export as JSON button in the About section", () => {
       workspacePath.value = "/vault";
       const { getByRole } = render(<SettingsPanel onOpenFile={vi.fn()} />);
-      // Open the About category via the category nav
       const aboutBtn = getByRole("button", { name: /about/i });
       fireEvent.click(aboutBtn);
       const btn = getByRole("button", { name: /export as json/i });

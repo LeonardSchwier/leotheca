@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, waitFor } from "@testing-library/preact";
 import { VaultStatsPanel, type WorkspaceStats } from "./VaultStatsPanel";
@@ -39,7 +38,7 @@ describe("VaultStatsPanel", () => {
     await waitFor(() => expect(getByText("42")).toBeTruthy());
     expect(getByText("3")).toBeTruthy();
     expect(getByText("5")).toBeTruthy();
-    expect(getByText("12.3")).toBeTruthy(); // toFixed(1), not the raw 12.345
+    expect(getByText("12.3")).toBeTruthy();
   });
 
   it("shows a placeholder for oldest/newest note dates when there are no notes yet", async () => {

@@ -1,7 +1,3 @@
-/**
- * Tests for F05 pending captures functionality
- */
-
 import { describe, expect, it, beforeEach } from "vitest";
 import {
   clearPendingCaptures,
@@ -22,7 +18,6 @@ import {
 } from "./pendingCaptures";
 
 describe("pendingCaptures", () => {
-  // Reset state before each test
   beforeEach(() => {
     clearPendingCaptures();
   });
@@ -58,7 +53,6 @@ describe("pendingCaptures", () => {
     expect(capture.targetProfileId).toBe(profileId);
     expect(capture.mode).toBe("append");
 
-    // Verify it's stored correctly in the store
     const captures = getPendingCaptures();
     expect(captures[0].targetProfileId).toBe(profileId);
   });
@@ -152,7 +146,6 @@ describe("pendingCaptures", () => {
   });
 
   it("should enforce maximum capture count", () => {
-    // Add more captures than the limit
     for (let i = 0; i < MAX_PENDING_CAPTURES + 5; i++) {
       addPendingCapture({
         source: "in-app",
@@ -161,15 +154,12 @@ describe("pendingCaptures", () => {
       });
     }
 
-    // Should not exceed the maximum
     const captures = getPendingCaptures();
     expect(captures.length).toBeLessThanOrEqual(MAX_PENDING_CAPTURES);
   });
 
   it("should enforce maximum text size", () => {
-    // Add captures until we hit the text size limit
-    // Use text size that's under individual limit but will exceed total limit when multiplied
-    const largeText = "x".repeat(MAX_INDIVIDUAL_CAPTURE_SIZE / 2); // 16KB each
+    const largeText = "x".repeat(MAX_INDIVIDUAL_CAPTURE_SIZE / 2);
     for (let i = 0; i < 20; i++) {
       try {
         addPendingCapture({
@@ -178,7 +168,6 @@ describe("pendingCaptures", () => {
           mode: "new",
         });
       } catch (error) {
-        // If we hit the total text size limit, break early
         if (
           error instanceof Error &&
           error.message.includes("Capture text exceeds maximum size")
@@ -231,7 +220,6 @@ describe("pendingCaptures", () => {
     expect(captures.some((c) => c.id === capture2.id)).toBe(true);
   });
 
-  // F05-FR-15: Attachment filename sanitization tests
   describe("attachment filename sanitization", () => {
     it("should sanitize filenames with path separators", () => {
       expect(sanitizeAttachmentFilename("path/to/file.jpg")).toBe(
@@ -266,20 +254,16 @@ describe("pendingCaptures", () => {
       const longName = "a".repeat(200) + ".jpg";
       const result = sanitizeAttachmentFilename(longName);
       expect(result.length).toBeLessThanOrEqual(128);
-      // Note: Simple truncation may not preserve the extension if the filename is very long
-      // A more sophisticated approach would be needed to always preserve extensions
     });
 
     it("should remove leading/trailing dots and spaces", () => {
       expect(sanitizeAttachmentFilename("...file... ")).toBe("file");
       expect(sanitizeAttachmentFilename("file   ")).toBe("file");
       expect(sanitizeAttachmentFilename("   file")).toBe("file");
-      // Also test that it handles empty/whitespace-only filenames
       expect(sanitizeAttachmentFilename("   ")).toBe("capture");
     });
   });
 
-  // F05-FR-14: Attachment limits tests
   describe("attachment limits", () => {
     it("should accept capture with attachments within limits", () => {
       const attachments: PendingAttachment[] = [
@@ -287,7 +271,7 @@ describe("pendingCaptures", () => {
           id: "att1",
           filePath: "/staging/photo1.jpg",
           fileName: "photo1.jpg",
-          fileSize: 1024, // 1KB
+          fileSize: 1024,
           fingerprint: "1024-abc123",
           mimeType: "image/jpeg",
         },
@@ -305,12 +289,6 @@ describe("pendingCaptures", () => {
     });
 
     it("F05-FR-15: sanitizes an attachment's fileName so a share-intent-supplied path traversal never reaches a filesystem write", () => {
-      // fileName comes from another app's content-provider display name on
-      // an Android share intent (androidShareBridge.ts's mapAndroidAttachment)
-      // -- an untrusted string this queue's own PendingAttachment.fileName
-      // doc comment already claims is "(sanitized)". Before this fix it
-      // wasn't: captureCommit.ts's generateAttachmentFilename would have
-      // built a destination path containing these literal ".." segments.
       const attachments: PendingAttachment[] = [
         {
           id: "att-traversal",
@@ -402,7 +380,6 @@ describe("pendingCaptures", () => {
     });
 
     it("should store captures with attachments as optional", () => {
-      // Ensure existing captures without attachments still work
       const capture = addPendingCapture({
         source: "in-app",
         text: "No attachments",

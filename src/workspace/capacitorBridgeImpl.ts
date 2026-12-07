@@ -8,26 +8,6 @@ import { mapWithConcurrency } from "./concurrency";
 import { buildPrintDocument } from "../export/printNote";
 import { buildExportDocument } from "../export/exportNoteHtml";
 
-/**
- * Real Android workspace storage, via a small custom Capacitor plugin
- * (android/app/src/main/java/.../FolderAccessPlugin.java) wrapping the
- * Storage Access Framework: the user picks any folder with the system
- * folder picker, we get a persistable content:// URI for it, and every
- * file operation below goes through that. No mature Capacitor plugin for
- * persistable SAF folder access exists as of this writing (Capacitor's
- * own Filesystem plugin explicitly does not support it since Android 11),
- * hence the small bespoke plugin rather than a dependency.
- *
- * SAF URIs are opaque: you cannot construct a child's URI from its
- * parent's, you have to ask the OS to list a directory and read them off
- * its response. The rest of this app still identifies files by plain path
- * strings (dirname(), tab identity, the search index, etc. all assume
- * that), so this module maintains a path -> URI cache, populated as
- * directories get listed and self-healing (falls back to walking down
- * from the nearest cached ancestor, re-listing as needed) for paths that
- * were never listed in this process, e.g. right after an app restart.
- */
-
 interface NativeEntry {
   name: string;
   uri: string;
@@ -62,7 +42,6 @@ interface NativeAllEntry {
   mtime?: number;
 }
 
-// F05: Android share intent bridge - interface definitions needed by FolderAccessPlugin
 export interface AndroidStagedAttachment {
   filePath: string;
   fileName: string;
@@ -96,15 +75,7 @@ export interface FavoritesWidgetEntry {
 export interface RecentNotesWidgetEntry {
   label: string;
   path: string;
-  /** Milliseconds since the Unix epoch, matching FsEntry.mtime. Optional:
-   * a note whose listing didn't cheaply expose an mtime still carries
-   * label+path only, and the native side stores exactly that. */
   mtime?: number;
-  /** File size in bytes, matching FsEntry.size. Optional for the same
-   * reason as mtime above. Persisted by
-   * FolderAccessPlugin.updateRecentNotesWidget alongside label/path so the
-   * widget factory can render a relative-time suffix or other metadata
-   * without a second sync pass over the workspace. */
   size?: number;
 }
 
@@ -166,25 +137,17 @@ interface FolderAccessPlugin {
   }): Promise<{ uri: string }>;
   deletePath(options: { uri: string }): Promise<void>;
   readFileAsDataUrl(options: { uri: string }): Promise<{ dataUrl: string }>;
-  // F05: Android share intent bridge
   getPendingShareData(): Promise<{
     data: PendingShareData | null;
     timestamp: number;
   }>;
   hasPendingShareData(): Promise<{ hasData: boolean }>;
-  // Android home-screen favorites-list widget: pushes the resolved list of
-  // favorited notes for the RemoteViewsService to render, so the native
-  // widget never needs to parse bookmarks.json or resolve SAF paths itself.
   updateFavoritesWidget(options: {
     entries: FavoritesWidgetEntry[];
   }): Promise<void>;
-  // Android home-screen recent-notes widget: pushes the resolved list of
-  // most-recently-edited notes for the RemoteViewsService to render.
   updateRecentNotesWidget(options: {
     entries: RecentNotesWidgetEntry[];
   }): Promise<void>;
-  // Android home-screen "View note" widget: pushes the single user-chosen
-  // note's title + resolved SAF path so the provider can render its content.
   setViewNote(options: { path: string; title: string }): Promise<void>;
 }
 
@@ -340,14 +303,6 @@ export async function restoreWorkspaceAccess(
   }
 }
 
-/** `workspaceRoot` exists only to keep this function's signature matching
- * `tauriBridge.ts`'s single shared `typeof impl.listDir` type across both
- * platforms; it is unused here. Unlike a POSIX symlink, a SAF `content://`
- * URI cannot be redirected to alias a location outside the tree the user
- * actually granted, and `isWorkspacePath` below already refuses any path
- * this module did not itself derive from that grant, so Android has no
- * equivalent of the Desktop symlink-escape this parameter guards against
- * there (see `tauriBridgeImpl.ts`'s own `listDir` doc comment). */
 export async function listDir(
   workspaceRoot: string,
   path: string,
@@ -391,14 +346,6 @@ export async function readTextFile(path: string): Promise<string> {
     : await result.data.text();
 }
 
-/** Reads `path`'s raw bytes, for content that must round-trip byte-for-byte
- * (e.g. copying an image attachment in `capture/captureCommit.ts`), unlike
- * `readTextFile` above, which decodes as UTF-8 and lossily replaces any
- * invalid byte sequence with U+FFFD. Reuses `readFileAsDataUrl` (already
- * used by `fileSrc` below) for a workspace path rather than adding a new
- * native plugin method, and `Filesystem.readFile`'s own base64 default
- * encoding (omitting `encoding` gets base64, not text) for a staged
- * attachment path outside the workspace. */
 export async function readBinaryFile(path: string): Promise<Uint8Array> {
   if (isWorkspacePath(path)) {
     const uri = await resolveUri(path);
@@ -461,7 +408,6 @@ export function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-/** Inverse of `bytesToBase64` above, used by `readBinaryFile` below. */
 export function base64ToBytes(base64: string): Uint8Array {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
@@ -849,7 +795,6 @@ export async function getPendingShareData(): Promise<ShareDataResult> {
       timestamp: result.timestamp ?? 0,
     };
   } catch {
-    // If the method doesn't exist (desktop), return no data
     return { data: null, timestamp: 0 };
   }
 }
@@ -859,73 +804,35 @@ export async function hasPendingShareData(): Promise<HasShareDataResult> {
     const result = await FolderAccess.hasPendingShareData();
     return { hasData: result.hasData ?? false };
   } catch {
-    // If the method doesn't exist (desktop), return false
     return { hasData: false };
   }
 }
 
-/**
- * Mirrors the current favorited notes to the native side so the
- * favorites-list home-screen widget (LeothecaFavoritesListWidgetProvider)
- * can render real note names without ever needing this process's WebView
- * to be running: the widget's RemoteViewsService reads the same JSON blob
- * this call stores natively, independent of app lifecycle. Best-effort:
- * called from a reactive signal effect (bookmarks/store.ts), so a failure
- * here must never surface to a bookmark add/remove/load caller.
- */
 export async function updateFavoritesWidget(
   entries: FavoritesWidgetEntry[],
 ): Promise<void> {
   try {
     await FolderAccess.updateFavoritesWidget({ entries });
-  } catch {
-    // Best-effort widget sync; the in-app bookmark list is unaffected.
-  }
+  } catch {}
 }
 
-/**
- * Pushes the resolved list of most-recently-edited notes to the
- * recent-notes home-screen widget (LeothecaRecentNotesWidgetProvider).
- * Same best-effort, fire-and-forget pattern as updateFavoritesWidget:
- * called from a reactive signal effect (fileTreeStore.ts), so a failure
- * here must never surface to a file-tree caller.
- */
 export async function updateRecentNotesWidget(
   entries: RecentNotesWidgetEntry[],
 ): Promise<void> {
   try {
     await FolderAccess.updateRecentNotesWidget({ entries });
-  } catch {
-    // Best-effort widget sync; the in-app file tree is unaffected.
-  }
+  } catch {}
 }
 
-/**
- * Pushes the single user-chosen note (title + resolved SAF path) to the
- * "View note" home-screen widget (LeothecaViewNoteWidgetProvider), which
- * renders its content. Same best-effort pattern as updateFavoritesWidget and
- * updateRecentNotesWidget above: a failure must never surface to the caller
- * (e.g. a note-open handler), because the in-app view is always authoritative.
- */
 export async function setViewNoteWidget(
   path: string,
   title: string,
 ): Promise<void> {
   try {
     await FolderAccess.setViewNote({ path, title });
-  } catch {
-    // Best-effort widget sync; the in-app note view is unaffected.
-  }
+  } catch {}
 }
 
-/**
- * Prints a note via Android's real `PrintManager` (see
- * `PrintExportPlugin.java`'s own doc comment), reusing the same
- * `buildPrintDocument` standalone-document builder Desktop's
- * `printNote.ts` already uses so both platforms print byte-identical
- * markup. `title` becomes both the print job's name (shown in Android's
- * print queue/notification) and the printed document's `<title>`.
- */
 export async function printNote(
   title: string,
   bodyHtml: string,
@@ -936,16 +843,6 @@ export async function printNote(
   });
 }
 
-/**
- * Exports a note to a standalone `.html` file via Android's
- * `ACTION_CREATE_DOCUMENT` "Save As" picker (see `PrintExportPlugin.java`).
- * Unlike Desktop's `exportNoteHtml.ts` counterpart, no `inlineLocalImages`
- * pass is needed: `fileSrc` below already resolves every image the
- * Preview pane renders to a `data:` URI, so `bodyHtml` is already fully
- * self-contained. Resolves to whether the user actually picked a location
- * and the file was written; `false` means they cancelled the picker, not
- * an error.
- */
 export async function exportNoteHtml(
   title: string,
   bodyHtml: string,
@@ -958,14 +855,6 @@ export async function exportNoteHtml(
   return saved;
 }
 
-/** No-op on Android: OS file-association opens (ROADMAP.md's "Open a
- * Markdown file from outside the workspace via OS file association") are
- * Desktop (Tauri) only, per that feature's own acceptance sketch. Return
- * type matches `tauriBridgeImpl.ts`'s real implementation
- * (`ExternalMarkdownFile | null`, path and content together) purely for
- * contract parity -- `tauriBridge.ts` re-exports the Desktop function
- * directly rather than dispatching to this one, so this stub is never
- * actually called. */
 export async function takePendingExternalFile(): Promise<{
   path: string;
   content: string;
@@ -973,22 +862,14 @@ export async function takePendingExternalFile(): Promise<{
   return null;
 }
 
-/** No-op on Android; see takePendingExternalFile above. Declares no
- * parameter (still callable with one, matching updateFavoritesWidget's
- * own asymmetry above) since this file's lint config has no
- * unused-parameter exemption. */
 export function onExternalFileOpen(): () => void {
   return () => {};
 }
 
-/** No-op on Android: the `--capture` flag is a desktop launch path. The
- * Android widget and launcher shortcut use the `leotheca://capture` deep
- * link instead. */
 export async function takePendingQuickCapture(): Promise<boolean> {
   return false;
 }
 
-/** No-op on Android; see takePendingQuickCapture above. */
 export function onQuickCaptureLaunch(): () => void {
   return () => {};
 }

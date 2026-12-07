@@ -1,21 +1,6 @@
-"""Test suite for the Leotheca Markdown Quick Look converter logic.
-
-The Obj-C generator (packaging/macos/quicklook/LeothecaMarkdownQLPreviewGenerator.m)
-contains a hand-rolled markdown-to-HTML converter. These tests validate the same
-conversion rules as a reference implementation, so that any port (Obj-C, JS, Python)
-can be checked against a known-correct spec.
-
-Run:  python3 -m unittest scripts.test_ql_converter -v
-"""
-
 import re
 import unittest
 
-
-# ---------------------------------------------------------------------------
-# Reference implementation: markdown_to_html
-# Mirrors the conversion rules in LeothecaMarkdownQLPreviewGenerator.m
-# ---------------------------------------------------------------------------
 
 def _escape_html(text: str) -> str:
     return (text.replace("&", "&amp;")
@@ -30,28 +15,20 @@ def _replace_regex(pattern: str, replacement: str, text: str,
 
 
 def markdown_to_html(markdown: str) -> str:
-    """Convert markdown to a full styled HTML document.
-
-    Handles: HTML escaping, fenced code blocks, inline code, headings h1-h3,
-    bold, italic, links, unordered lists, horizontal rules, paragraphs.
-    """
     escaped = _escape_html(markdown)
 
-    # Fenced code blocks: ```...``` (multiline)
     escaped = _replace_regex(
         r"```([^`]*)```",
         r"<pre><code>\1</code></pre>",
         escaped,
     )
 
-    # Inline code: `...`
     escaped = _replace_regex(
         r"`([^`]+)`",
         r"<code>\1</code>",
         escaped,
     )
 
-    # Headings (order matters: h3 before h2 before h1 to avoid partial matches)
     escaped = _replace_regex(
         r"^(###) (.*)$",
         r"<h3>\2</h3>",
@@ -71,28 +48,24 @@ def markdown_to_html(markdown: str) -> str:
         re.MULTILINE,
     )
 
-    # Bold: **...**
     escaped = _replace_regex(
         r"\*\*(.+?)\*\*",
         r"<strong>\1</strong>",
         escaped,
     )
 
-    # Italic: *...* (not preceded/followed by *)
     escaped = _replace_regex(
         r"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)",
         r"<em>\1</em>",
         escaped,
     )
 
-    # Links: [text](url)
     escaped = _replace_regex(
         r"\[(.+?)\]\((.+?)\)",
         r'<a href="\2">\1</a>',
         escaped,
     )
 
-    # Unordered list items: - ... or * ...
     escaped = _replace_regex(
         r"^[-*] (.*)$",
         r"<li>\1</li>",
@@ -100,7 +73,6 @@ def markdown_to_html(markdown: str) -> str:
         re.MULTILINE,
     )
 
-    # Horizontal rules: ---, ***, ___
     escaped = _replace_regex(
         r"^(-{3,}|\*{3,}|_{3,})$",
         r"<hr>",
@@ -108,7 +80,6 @@ def markdown_to_html(markdown: str) -> str:
         re.MULTILINE,
     )
 
-    # Paragraphs
     paragraphs = escaped.split("\n\n")
     body_parts = []
     for para in paragraphs:
@@ -144,10 +115,6 @@ def markdown_to_html(markdown: str) -> str:
         "</style></head><body>" + body + "</body></html>"
     )
 
-
-# ---------------------------------------------------------------------------
-# Tests
-# ---------------------------------------------------------------------------
 
 class TestHtmlEscaping(unittest.TestCase):
     def test_ampersand(self):
@@ -209,7 +176,6 @@ class TestBoldItalic(unittest.TestCase):
     def test_bold_not_matched_as_italic(self):
         result = markdown_to_html("**bold**")
         self.assertIn("<strong>bold</strong>", result)
-        # Should not have stray em tags wrapping the **
         self.assertNotIn("<em>**bold**</em>", result)
 
 
@@ -280,7 +246,6 @@ class TestParagraphs(unittest.TestCase):
 
     def test_empty_input(self):
         result = markdown_to_html("")
-        # Should produce a valid HTML document even with empty body
         self.assertIn("<html>", result)
         self.assertIn("</html>", result)
 
@@ -313,8 +278,6 @@ class TestEdgeCases(unittest.TestCase):
         self.assertIn("<h1>B</h1>", result)
 
     def test_non_utf8_survives_as_replacement(self):
-        # Python handles this differently than Obj-C, but the HTML output
-        # should still be well-formed
         result = markdown_to_html("valid text")
         self.assertIn("valid text", result)
 
@@ -335,38 +298,24 @@ class TestOutputStructure(unittest.TestCase):
 
     def test_body_content_isolated(self):
         result = markdown_to_html("content here")
-        # The body should contain the paragraph
         body_match = re.search(r"<body>(.*?)</body>", result, re.DOTALL)
         self.assertIsNotNone(body_match)
         self.assertIn("content here", body_match.group(1))
 
 
 class TestDollarSignInContent(unittest.TestCase):
-    """W-2026-10-18-3: note content containing $1, $&, etc. must render
-    as literal text, not as regex backreferences.
-
-    The Obj-C implementation uses NSRegularExpression's template syntax
-    ($1, $2 = capture group backreferences) in the *replacement strings*,
-    which are fixed literals like <h1>$2</h1>. The *content* itself
-    (capture group value) may contain $1/$& as literal text — that is
-    safe because it is inserted via the backreference, not interpreted
-    as a template. This test locks that invariant.
-    """
 
     def test_heading_with_dollar_and_ampersand(self):
-        # A heading whose text contains $& should render the literal text
         result = markdown_to_html("# a $& b")
-        self.assertIn("a $&amp; b", result)  # & is HTML-escaped
+        self.assertIn("a $&amp; b", result)
         self.assertIn("<h1>", result)
 
     def test_heading_with_dollar_one(self):
-        # A heading whose text contains $1 should render the literal text
         result = markdown_to_html("# price is $1")
         self.assertIn("$1", result)
         self.assertIn("<h1>", result)
 
     def test_code_block_with_dollar_signs(self):
-        # A code block containing $1 and $& should render them literally
         md = "```\n$1 + $& = 2\n```"
         result = markdown_to_html(md)
         self.assertIn("$1", result)
@@ -374,7 +323,6 @@ class TestDollarSignInContent(unittest.TestCase):
         self.assertIn("<pre><code>", result)
 
     def test_paragraph_with_dollar_template(self):
-        # A paragraph with shell-like $VAR and ${VAR} patterns
         result = markdown_to_html("echo $HOME and ${USER}")
         self.assertIn("$HOME", result)
         self.assertIn("${USER}", result)

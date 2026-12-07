@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { readTextFile, writeWorkspaceTextFile, updateFavoritesWidget } =
@@ -25,9 +24,6 @@ vi.mock("../workspace/tauriBridge", () => ({
   getAppConfigFilePath: vi.fn(async (name: string) => `/config/${name}`),
 }));
 
-// bookmarks/store.ts imports workspacePath from settings/store.ts, which
-// reads window.matchMedia/document at module load time; same jsdom +
-// dynamic-import setup as settings/store.test.ts, see its own comment.
 window.matchMedia = vi.fn().mockImplementation((query: string) => ({
   matches: false,
   media: query,
@@ -55,9 +51,6 @@ function lastWrite():
   return { root: call[0], relativePath: call[1], content: JSON.parse(call[2]) };
 }
 
-// Opens a workspace the way the app does: the previous one is reset, and the
-// bookmarks file is read (here: it does not exist yet). Changes are only
-// written once the list holds the file's content.
 async function openWorkspace(root = "/workspace"): Promise<void> {
   vi.clearAllMocks();
   workspacePath.value = root;
@@ -101,10 +94,6 @@ describe("bookmarks store", () => {
     );
 
     const promise = loadBookmarks("/new-workspace");
-    // The previous workspace's bookmark must already be gone, even though
-    // the read for the new workspace hasn't resolved yet — otherwise the
-    // UI would show the old workspace's bookmarks for a moment, which is
-    // exactly the stale-flash bug this guards against.
     expect(bookmarks.value).toEqual([]);
 
     resolveRead(JSON.stringify([]));
@@ -118,7 +107,7 @@ describe("bookmarks store", () => {
       .mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve)))
       .mockReturnValueOnce(new Promise((resolve) => (resolveSecond = resolve)));
 
-    const firstLoad = loadBookmarks("/workspace-a"); // superseded before it resolves
+    const firstLoad = loadBookmarks("/workspace-a");
     const secondLoad = loadBookmarks("/workspace-b");
 
     const secondBookmarks = [
@@ -128,9 +117,6 @@ describe("bookmarks store", () => {
     await secondLoad;
     expect(bookmarks.value).toEqual(secondBookmarks);
 
-    // The first (stale) load finally resolves after the second — its
-    // result must be discarded, not overwrite workspace B's bookmarks
-    // with workspace A's.
     const staleBookmarks = [
       { id: "1", kind: "file", label: "A", path: "/workspace-a/note.md" },
     ];
@@ -184,13 +170,6 @@ describe("bookmarks store", () => {
   });
 
   it("serializes overlapping saves so a later mutation's write never starts until the earlier one finishes", async () => {
-    // Regression for: each save independently kicked off its native write
-    // immediately, with no serialization at all. Two overlapping mutations
-    // (e.g. a quick add right after another) could have their native calls
-    // run concurrently and resolve in either order; if the earlier call's
-    // now-stale snapshot of bookmarks.value happened to land on disk after
-    // the later one's, the later bookmark silently vanished from what was
-    // actually persisted, even though the in-memory list still showed it.
     let resolveFirstWrite!: () => void;
     let firstWriteStarted = false;
     let secondWriteStarted = false;
@@ -204,9 +183,6 @@ describe("bookmarks store", () => {
     writeWorkspaceTextFile.mockImplementationOnce(
       (_root, _path, content: string) => {
         secondWriteStarted = true;
-        // By the time the second (queued) write actually runs, it must
-        // reflect the fully up-to-date state (both bookmarks), not a stale
-        // snapshot captured back when it was originally queued.
         expect(JSON.parse(content)).toHaveLength(2);
         return Promise.resolve();
       },
@@ -221,10 +197,6 @@ describe("bookmarks store", () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    // The second mutation's write must not start while the first is still
-    // in flight -- otherwise their native calls are two independent,
-    // unserialized writes whose actual on-disk completion order is not
-    // guaranteed to match invocation order.
     expect(secondWriteStarted).toBe(false);
 
     resolveFirstWrite();
@@ -238,17 +210,10 @@ describe("bookmarks store", () => {
   it("does not write to disk when no workspace is open", async () => {
     workspacePath.value = null;
     await addFileBookmark("/workspace/note.md", "Note");
-    // The bookmark still gets added to the in-memory signal (matches the
-    // existing behavior: only the persistence step is guarded), but
-    // nothing should be written with no workspace to write it into.
     expect(writeWorkspaceTextFile).not.toHaveBeenCalled();
   });
 });
 
-// A bookmarks.json that exists but cannot be read is not "no file yet": the
-// empty list shown for it must not be written over it by the next add or
-// remove. The list stays empty, the signal says why, and only the explicit
-// rewrite (repairBookmarksFile) replaces the file.
 describe("bookmarks store: a file that is missing versus a file that cannot be read", () => {
   const saved = [
     { id: "1", kind: "file" as const, label: "Note", path: "/workspace/n.md" },
@@ -300,7 +265,6 @@ describe("bookmarks store: a file that is missing versus a file that cannot be r
       await addSearchBookmark("todo", "Todos");
       await removeBookmark(bookmarks.value[0].id);
       expect(writeWorkspaceTextFile).not.toHaveBeenCalled();
-      // The session still works in memory; the panel says it is not saved.
       expect(bookmarks.value).toHaveLength(1);
     },
   );
@@ -350,7 +314,6 @@ describe("bookmarks store: a file that is missing versus a file that cannot be r
       await loadBookmarks("/workspace");
       expect(bookmarksCorrupted.value).toBe(false);
     }
-    // The valid entries of the last file are still shown (audit follow-up F-008).
     expect(bookmarks.value).toEqual(saved);
     await addFileBookmark("/workspace/a.md", "A");
     expect(writeWorkspaceTextFile).toHaveBeenCalledTimes(1);
@@ -467,7 +430,6 @@ describe("bookmarks store: a file that is missing versus a file that cannot be r
       await Promise.resolve();
       await Promise.resolve();
 
-      // The user opens another workspace whose file cannot be read either.
       workspacePath.value = "/workspace-b";
       readTextFile.mockRejectedValueOnce(
         new Error("Permission denied (os error 13)"),
@@ -481,8 +443,6 @@ describe("bookmarks store: a file that is missing versus a file that cannot be r
     });
   });
 
-  // A write runs only while the list holds this workspace's file. Otherwise
-  // it would put an empty or another workspace's list over the file.
   describe("a write whose turn comes while the list is not the file's content", () => {
     async function queuedBehindABlockedWrite() {
       let finishFirst!: () => void;
@@ -499,8 +459,6 @@ describe("bookmarks store: a file that is missing versus a file that cannot be r
     it("is skipped after a workspace reset, which runs before the next workspace is published", async () => {
       const { finishFirst, first, second } = await queuedBehindABlockedWrite();
 
-      // The transition resets the bookmarks first; `workspacePath` still names
-      // the old workspace until the new one is published.
       resetBookmarks();
       finishFirst();
       await first;
@@ -538,9 +496,6 @@ describe("bookmarks store: a file that is missing versus a file that cannot be r
     });
   });
 
-  // The panel loads the file when it opens; the toolbar button and the palette
-  // add a bookmark without it. Applied to the empty list of an unloaded
-  // workspace, an add used to write one bookmark over all the others.
   describe("a change made before the bookmarks of the workspace were loaded", () => {
     const saved = [
       { id: "1", kind: "file" as const, label: "One", path: "/workspace/1.md" },
@@ -548,7 +503,6 @@ describe("bookmarks store: a file that is missing versus a file that cannot be r
     ];
 
     beforeEach(() => {
-      // Opened, but the panel was never shown: nothing has read the file.
       resetBookmarks();
     });
 
@@ -661,9 +615,6 @@ describe("bookmarks store: Android favorites-list widget sync", () => {
     await addFileBookmark("/workspace/note.md", "Note");
     expect(lastWidgetSync()).toHaveLength(1);
 
-    // loadBookmarks synchronously clears the signal before its read
-    // resolves; a real workspace switch behaves the same way (see the
-    // "clears bookmarks synchronously" test above).
     readTextFile.mockReturnValueOnce(new Promise(() => {}));
     void loadBookmarks("/other-workspace");
     expect(lastWidgetSync()).toEqual([]);
@@ -687,7 +638,6 @@ describe("bookmarks store: Android favorites-list widget sync", () => {
   });
 });
 
-// Audit follow-up F-008.
 describe("decodeBookmarks", () => {
   it("treats a JSON syntax error as corrupt and falls back to an empty list", () => {
     const { bookmarks: decoded, corrupt } = decodeBookmarks("{ not valid json");

@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   act,
@@ -23,23 +22,6 @@ vi.mock("../workspace/tauriBridge", () => ({
   writeActiveWorkspaceBinaryFile,
 }));
 
-/**
- * A minimal fake standing in for the real pdf.js module. This jsdom
- * environment's `HTMLCanvasElement.getContext("2d")` does return a (very
- * minimal, largely no-op) stub context rather than null, so
- * `PdfViewer.tsx`'s render effect runs past its null-context guard here
- * -- but `page.render`/`TextLayer` themselves are still this file's own
- * mocks below, not real pdf.js, so no real glyph is ever actually drawn
- * or laid out; only this component's own state/DOM wiring (overlay
- * elements, pointer/click handlers, PDF-space coordinate conversion
- * calls) is under test. Real page rendering, the real text layer,
- * coordinate conversion against a genuine `PageViewport`, and the full
- * select-text -> compute QuadPoints -> write/read back a real annotation
- * pipeline were instead verified against the actual installed
- * pdfjs-dist/pdf-lib in a real headless Chromium browser (see this
- * feature's own commit messages for that verification's details), not
- * just asserted here.
- */
 function makeFakePage(text: string) {
   return {
     getViewport: ({ scale }: { scale: number }) => ({
@@ -170,16 +152,6 @@ describe("PdfViewer", () => {
     await findByText("/ 3");
 
     const input = getByLabelText("Page number") as HTMLInputElement;
-    // The input and change events are dispatched in separate `act()`
-    // blocks so each gets its own committed render: firing both in one
-    // block sets the DOM's raw `.value` directly (as a real keystroke
-    // never does) ahead of Preact's own controlled-value diff, which
-    // then compares the final state against the *pre-block* render and
-    // sees no change to write, leaving the stale DOM value in place --
-    // a testing-library/Preact batching artifact, not a real bug (the
-    // component's own onChange handler runs and computes the correct
-    // clamped value either way, confirmed via a temporary console.log
-    // while diagnosing this).
     await act(async () => {
       fireEvent.input(input, { target: { value: "3" } });
     });
@@ -194,7 +166,7 @@ describe("PdfViewer", () => {
     await act(async () => {
       fireEvent.change(input, { target: { value: "99" } });
     });
-    expect(input.value).toBe("3"); // clamped to numPages
+    expect(input.value).toBe("3");
   });
 
   it("zoom in/out/reset change the displayed percentage", async () => {
@@ -243,7 +215,6 @@ describe("PdfViewer", () => {
     await waitFor(() => {
       expect(getByText(/Page 1 of 2 with a match/)).toBeTruthy();
     });
-    // Jumped to the first matching page (2), not page 1, since page 1 has no match.
     expect((getByLabelText("Page number") as HTMLInputElement).value).toBe("2");
   });
 
@@ -321,9 +292,6 @@ describe("PdfViewer -- PDF Phase 2 (ink, sticky notes, shapes)", () => {
       hasPointerCapture: (id: number) => boolean;
     };
     expect(surface).toBeTruthy();
-    // jsdom doesn't implement pointer capture; InkSurface itself guards
-    // every pointermove/up on it, so tests must stub it, the same
-    // pattern InkSurface.test.tsx already establishes.
     surface.setPointerCapture = vi.fn();
     surface.hasPointerCapture = vi.fn(() => true);
 
@@ -436,9 +404,6 @@ describe("PdfViewer -- PDF Phase 2 (ink, sticky notes, shapes)", () => {
 
     const addStickyNote = async (text: string) => {
       const noteButton = getByRole("button", { name: "Note" });
-      // The Note tool toggles off if clicked while already active (it
-      // stays active across a committed note, since committing a draft
-      // doesn't reset the active tool), so only click it into place once.
       if (!noteButton.className.includes("active")) {
         await act(async () => {
           fireEvent.click(noteButton);
@@ -466,8 +431,6 @@ describe("PdfViewer -- PDF Phase 2 (ink, sticky notes, shapes)", () => {
       (getByText(/Save annotations/) as HTMLButtonElement).textContent,
     ).toContain("(1)");
 
-    // Hold the save open so a second annotation can be added while it is
-    // still in flight, the exact window handleSave's fix must survive.
     let resolveApply: ((bytes: Uint8Array) => void) | null = null;
     const applyPromise = new Promise<Uint8Array>((resolve) => {
       resolveApply = resolve;
@@ -562,10 +525,6 @@ describe("PdfViewer -- PDF Phase 2 (ink, sticky notes, shapes)", () => {
       expect(container.querySelector(".pdf-drawing-overlay rect")).toBeTruthy(),
     );
 
-    // A drag interrupted by an OS/browser context switch, a multi-touch
-    // conflict, or the tab losing focus delivers pointercancel instead
-    // of pointerup; without handling it the draft rectangle would stay
-    // stuck on screen and no pending shape would ever be recorded.
     await act(async () => {
       fireEvent.pointerCancel(pageContainer, { pointerId: 1 });
     });

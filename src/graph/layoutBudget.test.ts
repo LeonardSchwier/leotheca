@@ -42,9 +42,6 @@ describe("graph layout work budget", () => {
     const elapsedMs = performance.now() - started;
 
     expect(positions.size).toBe(2_000);
-    // The deterministic interaction cap is the primary regression guard. This
-    // wall-clock ceiling catches accidental removal of that cap while leaving
-    // ample room for slower shared CI runners.
     expect(elapsedMs).toBeLessThan(2_000);
   });
 });

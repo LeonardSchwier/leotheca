@@ -1,0 +1,322 @@
+{
+  "src/app/App.test.tsx": {
+    "no-restricted-globals": {
+      "count": 5
+    }
+  },
+  "src/app/App.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "src/app/CaptureSheet.test.tsx": {
+    "no-restricted-globals": {
+      "count": 1
+    }
+  },
+  "src/app/CaptureSheet.tsx": {
+    "no-restricted-globals": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 3
+    }
+  },
+  "src/app/CommandPalette.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/app/ExternalFileView.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/app/HighlightColorPicker.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/app/layout/DocumentHeader.tsx": {
+    "no-restricted-globals": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/app/quickCreate.test.ts": {
+    "no-restricted-globals": {
+      "count": 1
+    }
+  },
+  "src/app/rename_autosave.test.tsx": {
+    "no-restricted-globals": {
+      "count": 1
+    }
+  },
+  "src/bookmarks/BookmarksPanel.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/capture/PendingCapturesPanel.tsx": {
+    "no-restricted-globals": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/capture/captureCommit.ts": {
+    "no-restricted-globals": {
+      "count": 1
+    }
+  },
+  "src/collections/collectionTypesInference.ts": {
+    "security/detect-unsafe-regex": {
+      "count": 2
+    }
+  },
+  "src/editor/ImageViewer.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/editor/ImageViewerOverlay.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/editor/MarkdownEditor.test.tsx": {
+    "no-restricted-globals": {
+      "count": 1
+    }
+  },
+  "src/editor/MarkdownEditor.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 2
+    }
+  },
+  "src/editor/MarkdownPreview.test.tsx": {
+    "no-restricted-globals": {
+      "count": 1
+    }
+  },
+  "src/editor/MarkdownPreview.tsx": {
+    "no-restricted-globals": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "security/detect-non-literal-regexp": {
+      "count": 1
+    },
+    "security/detect-unsafe-regex": {
+      "count": 1
+    }
+  },
+  "src/editor/attachments.ts": {
+    "security/detect-unsafe-regex": {
+      "count": 1
+    }
+  },
+  "src/editor/frontmatterEdits.ts": {
+    "security/detect-unsafe-regex": {
+      "count": 1
+    }
+  },
+  "src/editorGroups/SplitSeparator.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/export/exportNoteHtml.ts": {
+    "security/detect-unsafe-regex": {
+      "count": 1
+    }
+  },
+  "src/export/pdfExport.ts": {
+    "no-restricted-globals": {
+      "count": 1
+    }
+  },
+  "src/export/printNote.ts": {
+    "no-restricted-globals": {
+      "count": 1
+    }
+  },
+  "src/graph/GraphView.tsx": {
+    "no-restricted-globals": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 3
+    }
+  },
+  "src/ink/InkView.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/linking/store.test.ts": {
+    "no-restricted-globals": {
+      "count": 3
+    }
+  },
+  "src/markdown/mermaid.test.ts": {
+    "no-restricted-globals": {
+      "count": 2
+    }
+  },
+  "src/markdown/tables.ts": {
+    "security/detect-non-literal-regexp": {
+      "count": 2
+    }
+  },
+  "src/outline/HeadingLinkActions.tsx": {
+    "no-restricted-globals": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/outline/OutlinePanel.tsx": {
+    "no-restricted-globals": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/outline/VirtualizedOutlineList.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/outline/useNoteHeadings.ts": {
+    "no-restricted-globals": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/pdf/PdfViewer.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/refactor/renamePlan.ts": {
+    "security/detect-unsafe-regex": {
+      "count": 1
+    }
+  },
+  "src/settings/SettingsPanel.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/settings/VaultStatsPanel.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/settings/WorkspaceSwitcher.test.tsx": {
+    "no-restricted-globals": {
+      "count": 1
+    }
+  },
+  "src/settings/WorkspaceSwitcher.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/settings/defaultHandler.ts": {
+    "@typescript-eslint/no-require-imports": {
+      "count": 1
+    }
+  },
+  "src/tags/TagsPanel.test.tsx": {
+    "no-restricted-globals": {
+      "count": 3
+    }
+  },
+  "src/tags/tags.ts": {
+    "security/detect-unsafe-regex": {
+      "count": 1
+    }
+  },
+  "src/workspace/FileContextMenu.test.tsx": {
+    "no-restricted-globals": {
+      "count": 1
+    }
+  },
+  "src/workspace/FileContextMenu.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/workspace/FileTree.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/workspace/NamePrompt.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/workspace/Sidebar.test.tsx": {
+    "no-restricted-globals": {
+      "count": 3
+    }
+  },
+  "src/workspace/Sidebar.tsx": {
+    "no-restricted-globals": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/workspace/TabBar.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/workspace/capacitorBridgeImpl.test.ts": {
+    "no-restricted-globals": {
+      "count": 1
+    }
+  },
+  "src/workspace/fileTreeStore.ts": {
+    "no-restricted-globals": {
+      "count": 1
+    }
+  },
+  "src/workspace/saveCoordinator.ts": {
+    "no-restricted-globals": {
+      "count": 1
+    }
+  },
+  "tests/e2e/support/bridgeMock.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  }
+}

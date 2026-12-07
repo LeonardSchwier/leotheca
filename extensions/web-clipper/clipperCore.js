@@ -1,5 +1,3 @@
-/* global Node, URL */
-
 (() => {
   const BLOCK_TAGS = new Set([
     "ARTICLE",
@@ -36,10 +34,7 @@
       const url = new URL(href);
       if (url.protocol === "http:" || url.protocol === "https:")
         return `[${text}](${url.href})`;
-    } catch {
-      // A selection can contain a relative or malformed link. Keep its text
-      // rather than creating Markdown that may resolve unexpectedly later.
-    }
+    } catch {}
     return text;
   }
 

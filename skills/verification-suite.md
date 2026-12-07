@@ -31,7 +31,7 @@ ANDROID_CHECKS = ./gradlew testDebugUnitTest; ./gradlew assembleDebug
 POLICY_TEST = python3 -m unittest discover -s scripts -p 'test_agent_ledger.py' -v
 CI_WORKFLOW = .github/workflows/ci.yml
 POLICY_WORKFLOW = .github/workflows/agent-policy.yml
-CI_EXPECTED_JOBS = frontend, e2e, backend, android, appimage-smoke, validation
+CI_EXPECTED_JOBS = frontend, factory, e2e, backend, android, appimage-smoke, validation
 RUNTIMES = use versions in CI_WORKFLOW (currently Node 22, stable Rust, JDK 21)
 -->
 

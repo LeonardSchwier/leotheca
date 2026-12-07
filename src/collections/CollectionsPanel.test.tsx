@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/preact";
 
@@ -21,10 +20,6 @@ vi.mock("../workspace/tauriBridge", () => ({
   getAppConfigFilePath: vi.fn(async (name: string) => `/config/${name}`),
 }));
 
-// collectionStore.ts imports workspacePath from settings/store.ts, which
-// reads window.matchMedia/document at module load time; same jsdom +
-// dynamic-import setup as bookmarks/store.test.ts and
-// bookmarks/BookmarksPanel.test.tsx.
 window.matchMedia = vi.fn().mockImplementation((query: string) => ({
   matches: false,
   media: query,
@@ -61,10 +56,6 @@ function setNotes(paths: string[]) {
   linkIndex.value = index;
 }
 
-/** A collection whose query is an empty AND group, matching every indexed
- * note (spec section 6.1) — the simplest way to exercise the panel/results
- * wiring without also exercising the query builder's own clause logic,
- * already covered by collectionQuery.test.ts. */
 function matchAllCollection(id: string, name: string) {
   return {
     id,

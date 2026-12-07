@@ -34,6 +34,24 @@ jobs:
       - name: Build frontend
         run: npm run build
 
+  factory:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: LeonardSchwier/agentic-pdlc@v1
+        with:
+          checks: comments,escape-hatches,fix-proof
+          fix-proof-test-command: npx vitest run {files}
+
   e2e:
     runs-on: ubuntu-latest
     steps:
@@ -183,10 +201,8 @@ jobs:
           test -x squashfs-root/usr/bin/leotheca
       - name: Launch extracted AppImage
         run: |
-          set +e
-          timeout 15s xvfb-run -a dbus-run-session -- ./squashfs-root/AppRun > /tmp/leotheca-appimage.log 2>&1
-          status=$?
-          set -e
+          status=0
+          timeout 15s xvfb-run -a dbus-run-session -- ./squashfs-root/AppRun > /tmp/leotheca-appimage.log 2>&1 || status=$?
           cat /tmp/leotheca-appimage.log
           if [ "$status" -ne 124 ]; then
             exit "$status"
@@ -194,18 +210,20 @@ jobs:
 
   validation:
     if: always()
-    needs: [frontend, e2e, backend, android, appimage-smoke]
+    needs: [frontend, factory, e2e, backend, android, appimage-smoke]
     runs-on: ubuntu-latest
     steps:
       - name: Require every validation job to succeed
         env:
           FRONTEND_RESULT: ${{ needs.frontend.result }}
+          FACTORY_RESULT: ${{ needs.factory.result }}
           E2E_RESULT: ${{ needs.e2e.result }}
           BACKEND_RESULT: ${{ needs.backend.result }}
           ANDROID_RESULT: ${{ needs.android.result }}
           APPIMAGE_RESULT: ${{ needs.appimage-smoke.result }}
         run: |
           test "$FRONTEND_RESULT" = success
+          test "$FACTORY_RESULT" = success
           test "$E2E_RESULT" = success
           test "$BACKEND_RESULT" = success
           test "$ANDROID_RESULT" = success

@@ -9,15 +9,6 @@ interface BacklinksPanelProps {
 
 export function BacklinksPanel({ path, onOpenFile }: BacklinksPanelProps) {
   const backlinks = linkIndex.value.backlinksByPath.get(path) ?? [];
-  // linkIndex.value is a point-in-time snapshot, rebuilt only on
-  // workspace-load/save, not on every external filesystem change, so a
-  // backlink's source note can be deleted, renamed, or moved outside the
-  // app while this panel is still showing it. Tracks which single
-  // backlink's open attempt most recently failed, so its own row can show
-  // an inline error instead of leaving a rejected onOpenFile unhandled and
-  // the click silently doing nothing (matching bookmarks/BookmarksPanel.tsx
-  // and diagnostics/DiagnosticsPanel.tsx's own fix for the identical
-  // unawaited-onOpenFile shape).
   const [openErrorPath, setOpenErrorPath] = useState<string | null>(null);
 
   async function handleOpen(backlinkPath: string) {

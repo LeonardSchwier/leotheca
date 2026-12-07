@@ -14,10 +14,6 @@ interface TabBarProps {
   onUnpin?: (path: string) => void;
   onUnpinAndClose?: (path: string) => void;
   onRename: (path: string, currentName: string) => void;
-  /** F07 Phase 3 follow-up, spec section 7.2. `beforePath: null` means
-   * "move to the end of its own pinned/unpinned region." Both optional so
-   * every existing caller keeps working unchanged (reordering simply isn't
-   * offered where omitted, the same pattern `onPin`/`onUnpin` already use). */
   onReorder?: (path: string, beforePath: string | null) => void;
   onMoveLeft?: (path: string) => void;
   onMoveRight?: (path: string) => void;
@@ -70,7 +66,7 @@ export function TabBar({
           ? (e) => {
               e.preventDefault();
               const dragged = e.dataTransfer?.getData("text/plain");
-              if (dragged) onReorder(dragged, null); // dropped on empty space past the last tab
+              if (dragged) onReorder(dragged, null);
               setDraggingPath(null);
             }
           : undefined

@@ -1,23 +1,4 @@
-/**
- * F09 Phase 1 (spec/f09-smart-collections-property-views.md): the Smart
- * Collections query AST, storage schema, and view/sort shapes. Pure types
- * and the small constant tables the decoder and evaluator both need, no
- * logic here. See collectionDecode.ts for turning persisted JSON into
- * these types safely, and collectionQuery.ts for evaluating them.
- *
- * Deliberately implements the full nested-group query model the spec
- * describes (section 6), not a narrowed subset: the query engine and
- * schema support arbitrary depth and every listed field/operator
- * combination. What Phase 1 narrows instead is the *builder UI* (see
- * CollectionBuilder.tsx's own doc comment) and the result view (list
- * only, per this phase's roadmap claim); the underlying data model is not
- * narrowed, so Phase 2 (query builder polish, sort configuration) and
- * Phase 3 (table/card views) can build on this schema unchanged.
- */
-
-/** Maximum group nesting below the root group (spec section 6.1). */
 export const MAX_QUERY_DEPTH = 3;
-/** Maximum total clauses across the whole query tree (spec section 6.1). */
 export const MAX_QUERY_CLAUSES = 100;
 
 export type SystemFieldName =
@@ -36,13 +17,6 @@ export type QueryFieldV1 =
   | { kind: "system"; field: SystemFieldName }
   | { kind: "property"; key: string };
 
-/** Every operator across every field type (spec section 6.3), flattened
- * into one runtime-checkable array (so collectionDecode.ts can validate a
- * persisted operator string without a second, hand-maintained list) with
- * `QueryOperatorV1` derived from it. A given field only exposes the subset
- * that makes sense for it; see FIELD_OPERATOR_GROUPS below for that
- * mapping, used by both the evaluator (to reject a mismatched combination
- * rather than guessing) and the builder UI (to only offer valid choices). */
 export const QUERY_OPERATORS = [
   "is",
   "is-not",
@@ -77,17 +51,6 @@ export const QUERY_OPERATORS = [
 
 export type QueryOperatorV1 = (typeof QUERY_OPERATORS)[number];
 
-/** Operators a clause can express with no comparison value at all (spec
- * section 6.3): every other operator in QUERY_OPERATORS needs one to be
- * meaningful. The single source of truth for that split, shared by
- * CollectionBuilder.tsx's own `isClauseValid` (which UI-validates a clause
- * before it can be saved) and collectionDecode.ts's `decodeQueryClause`
- * (which must reject a persisted clause missing a value it needs the same
- * way): keeping the two independently maintained lets them drift apart,
- * which is exactly how a value-less `is-not`/`does-not-contain`/
- * `is-not-under-folder` clause could pass the builder's own guard yet
- * still decode successfully from a hand-edited or partially-migrated
- * `collections.json`. */
 export const NO_VALUE_QUERY_OPERATORS: ReadonlySet<QueryOperatorV1> = new Set([
   "exists",
   "does-not-exist",
@@ -121,14 +84,6 @@ export interface QueryGroupV1 {
 
 export type QueryNodeV1 = QueryGroupV1 | QueryClauseV1;
 
-/** Operator groups, keyed by the same "family" name collectionQuery.ts's
- * evaluator dispatches on. Used by CollectionBuilder.tsx to only offer
- * operators that make sense for whatever field a clause currently targets
- * (spec section 8.3: "The builder exposes only operators compatible with
- * its current inferred or explicitly selected type"). A property clause
- * offers every family's operators, since a property's actual type is only
- * known from its indexed values, not declared up front (spec section
- * 7.3's per-clause typed comparison). */
 export const OPERATOR_GROUPS: Record<string, readonly QueryOperatorV1[]> = {
   string: [
     "is",
@@ -180,10 +135,6 @@ export const OPERATOR_GROUPS: Record<string, readonly QueryOperatorV1[]> = {
   ],
 } as const;
 
-/** Which operator families a given system field offers in the builder;
- * a "property" field (spec section 6.2's typeahead-selected custom key)
- * offers every family, since its actual type is only known from indexed
- * note values. */
 export const SYSTEM_FIELD_OPERATOR_FAMILIES: Record<
   SystemFieldName,
   keyof typeof OPERATOR_GROUPS
@@ -217,10 +168,6 @@ export type CollectionViewV1 =
       groupOrder?: string[];
       filters?: QueryClauseV1[];
     }
-  /** A read-only board grouped by one top-level indexed frontmatter key.
-   * `groupOrder` is an optional per-view manual ordering of column labels
-   * (set via the Group by menu); columns not listed fall back to the
-   * derived (alphabetical) order. */
   | {
       mode: "kanban";
       groupBy: string;
@@ -261,9 +208,6 @@ export function emptyCollectionsFile(): CollectionsFileV1 {
   return { version: 1, collections: [], order: [] };
 }
 
-/** A brand-new, unsaved query: an empty AND group matches every note
- * (spec section 6.1), the least surprising starting point for a new
- * collection's builder draft. */
 export function emptyQueryGroup(): QueryGroupV1 {
   return { type: "group", operator: "and", children: [] };
 }

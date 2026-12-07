@@ -1,7 +1,5 @@
 import type { MessageKey } from "./en";
 
-/** German catalog. Written for this app, informal "du" form. Every key of the
- * English catalog must be present; the compiler enforces it. */
 export const de: Record<MessageKey, string> = {
   "welcome.title": "Willkommen bei Leotheca",
   "welcome.chooseFolderHint":

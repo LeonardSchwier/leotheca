@@ -1,17 +1,3 @@
-/**
- * F09 Phase 2: filter rows menu.
- *
- * A compact panel that shows the current filter rows (split by scope:
- * "All views" and "This view") with add / remove / reorder controls.
- *
- * Design:
- * - Each row shows the clause summary (field + operator + value).
- * - A scope toggle lets the user move a row between "All views" and
- *   "This view".
- * - Reorder via up/down arrow buttons (simple, keyboard-accessible,
- *   no drag-and-drop dependency).
- * - "Add filter" button at the bottom of each scope section.
- */
 import {
   addFilterRow,
   getFilterRowsState,
@@ -27,7 +13,6 @@ export interface FilterRowsMenuProps {
   onChange: (collection: SmartCollectionV1) => void;
 }
 
-/** Summarize a clause for display: "Name contains hello" */
 function clauseLabel(clause: QueryClauseV1): string {
   const field =
     clause.field.kind === "system"
@@ -83,7 +68,6 @@ function ScopeSection({
   };
 
   const handleAdd = () => {
-    // Default new clause: name contains ""
     const newClause: QueryClauseV1 = {
       type: "clause",
       field: { kind: "system", field: "name" },

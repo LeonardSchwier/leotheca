@@ -1,20 +1,3 @@
-/**
- * Frontend half of the ROADMAP.md "Set the app as the default handler for
- * `.md` files (OS 'Open with')" item.
- *
- * Mirrors the Rust contract in `src-tauri/src/default_handler.rs`. The Rust
- * side is the source of truth for *how* to set a default per platform; this
- * file is the frontend mirror so that:
- *
- *   - The Settings panel can render the guidance for the *current* platform
- *     without a round-trip to Rust (fast, no IPC needed just to read text).
- *   - The two sides can't drift apart: `defaultHandler.test.ts` below asserts
- *     this TS contract matches the Rust one for every platform, using the
- *     same expected values.
- *
- * Both sides are pure and fully unit-testable on any platform.
- */
-
 export type Platform =
   "windows" | "macos" | "linux" | "ios" | "android" | "other";
 
@@ -26,28 +9,18 @@ export interface MarkdownAssociation {
 }
 
 export interface OpenWithStep {
-  /** The window/screen/panel the user must reach, e.g. "Settings > Apps". */
   target: string;
-  /** What the user does in that window. */
   summary: string;
 }
 
 export interface DefaultHandlerContract {
   platform: Platform;
   association: MarkdownAssociation;
-  /** The single most important step for this platform, repeated for quick copy. */
   openWithTarget: string;
   steps: OpenWithStep[];
-  /**
-   * Whether the platform offers a first-party "set as default app" path that
-   * Leotheca can surface in the UI. On Windows/macOS/Linux this is true —
-   * the OS has a native settings page that can be opened. On iOS/Android and
-   * unknown "Other" this is false — the app can only show instructions.
-   */
   isSettable: boolean;
 }
 
-/** The one association Leotheca ships, matching `tauri.conf.json`. */
 export const MARKDOWN_ASSOCIATION: MarkdownAssociation = {
   ext: "md",
   description: "Markdown Document",
@@ -55,12 +28,6 @@ export const MARKDOWN_ASSOCIATION: MarkdownAssociation = {
   role: "Editor",
 };
 
-/**
- * Detect the running platform from a string the app can see: Capacitor's
- * `Capacitor.getPlatform()` value (`"ios"` / `"android"`) or `navigator.
- * userAgent`. Returns "other" for anything unrecognized so the UI never
- * crashes on an unknown platform — it just shows the generic guidance.
- */
 export function detectPlatform(platformOrUa: string): Platform {
   const lower = platformOrUa.toLowerCase();
   if (lower.includes("win")) return "windows";
@@ -87,11 +54,6 @@ export function detectPlatform(platformOrUa: string): Platform {
   return "other";
 }
 
-/**
- * Pure, platform-parameterized "how to make Leotheca the default `.md` app"
- * contract. Tests and the Settings panel both call this; the Rust
- * `default_handler_for_platform` command returns the same shape.
- */
 export function defaultHandlerForPlatform(
   platform: Platform,
 ): DefaultHandlerContract {
@@ -209,18 +171,9 @@ export function defaultHandlerForPlatform(
   }
 }
 
-/**
- * Convenience: resolve the contract for the *current* environment, reading
- * Capacitor's platform value first (fast, synchronous in app context) and
- * falling back to `navigator.userAgent`. Kept here (not in the Settings
- * panel) so tests can call it with a stubbed `navigator`.
- */
 export function currentDefaultHandlerContract(): DefaultHandlerContract {
   let raw: string;
   try {
-    // Capacitor is only importable in the app bundle context; this is the
-    // same pattern used elsewhere in the codebase (`isNativePlatform()`).
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { Capacitor } = require("@capacitor/core") as {
       Capacitor: { getPlatform(): string };
     };

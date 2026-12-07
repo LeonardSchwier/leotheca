@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, waitFor } from "@testing-library/preact";
 
@@ -28,7 +27,6 @@ describe("ImageViewerOverlay", () => {
     expect(
       (container.querySelector("img") as HTMLImageElement).getAttribute("src"),
     ).toBe("asset://localhost/vault/a.png");
-    // The leotheca: scheme is stripped, leaving the (absolute) path portion.
     expect(fileSrc).toHaveBeenCalledWith("//vault/a.png");
   });
 
@@ -53,7 +51,6 @@ describe("ImageViewerOverlay", () => {
     window.removeEventListener("unhandledrejection", unhandled);
     expect(unhandled).not.toHaveBeenCalled();
 
-    // The overlay must not hang on "Loading..." — surface an error state.
     expect(container.textContent).not.toContain("Loading...");
     expect(
       container.querySelector('button[aria-label="Close"]'),

@@ -93,7 +93,6 @@ test("a mermaid diagram renders as a zoomable figure that follows the theme", as
   await page.keyboard.press("Escape");
   await expect(figure).not.toHaveClass(/mermaid-fullscreen/);
 
-  // Flipping the app theme redraws the diagram in the matching mermaid theme.
   const before = await figure.locator(".mermaid-canvas svg").innerHTML();
   await page.evaluate(() =>
     document.documentElement.setAttribute("data-theme", "dark"),

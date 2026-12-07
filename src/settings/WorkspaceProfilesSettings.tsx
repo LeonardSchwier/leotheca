@@ -15,16 +15,10 @@ import {
   workspaceIconGlyph,
 } from "./WorkspaceSwitcher";
 
-/** One whole sentence per failed action, so a translation never has to
- * build a sentence around an English verb. */
 function reportFailure(message: MessageKey): void {
   window.alert(t(message));
 }
 
-/** F20 Phase 2a/2b-i/2b-ii settings management surface. The typed
- * transition-state/error UI and the startup recovery launcher deliberately
- * stay out of this component because they belong to the remaining F20
- * Phase 2b-iii work (see ROADMAP.md). */
 export function WorkspaceProfilesSettings() {
   const rename = async (id: string, currentName: string) => {
     const next = window.prompt(t("profiles.namePrompt"), currentName);

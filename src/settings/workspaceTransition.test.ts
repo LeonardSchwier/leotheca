@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 function deferred<T = void>() {
@@ -195,9 +194,6 @@ describe("workspace transition integration", () => {
     const saves = createSaveCoordinator();
     await setWorkspacePath("/old", "old-token");
     const oldSession = workspaceSession.value;
-    // Only the specific note write fails; other writes this transition makes
-    // along the way (global config, workspace settings) must not be swept up
-    // by an overly broad permanent rejection.
     writeTextFile.mockImplementation(async (path) => {
       if (path === "/old/note.md") throw new Error("disk full");
     });

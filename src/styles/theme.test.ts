@@ -1,10 +1,8 @@
-/** @vitest-environment node */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const css = readFileSync(new URL("./theme.css", import.meta.url), "utf8");
 
-/** Declarations of every rule whose selector mentions `data-accent="<name>"`. */
 function accentDeclarations(name: string): string {
   const rules = css.matchAll(
     /([^{}]*data-accent="([a-z]+)"[^{}]*)\{([^}]*)\}/g,
@@ -25,7 +23,6 @@ describe("theme.css accent choices", () => {
         "--ds-color-accent-soft",
         "--ds-color-on-accent",
       ]) {
-        // light, media dark and data-theme dark: three declarations each.
         const count = declarations.split(`${token}:`).length - 1;
         expect(count, `${accent} ${token}`).toBe(3);
       }

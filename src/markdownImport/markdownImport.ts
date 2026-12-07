@@ -2,7 +2,6 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Capacitor } from "@capacitor/core";
 
-/** Mirrors `src-tauri/src/markdown_import.rs` (serde camelCase). */
 export interface ImportIssue {
   path: string;
   detail: string;
@@ -45,10 +44,7 @@ export interface MarkdownImportProgress {
 }
 
 export type MarkdownImportOutcome =
-  /** No source folder can be supplied on this platform (Android grants one
-   * folder through the system picker, the workspace itself). Nothing ran. */
   | { status: "unsupported" }
-  /** The user closed the folder picker. Nothing ran. */
   | { status: "dismissed" }
   | { status: "finished"; report: MarkdownImportReport };
 
@@ -56,8 +52,6 @@ export function isMarkdownImportSupported(): boolean {
   return !Capacitor.isNativePlatform();
 }
 
-/** Whether the palette offers the import: needs an open workspace, the
- * setting on, and a platform that can ask for a second folder. */
 export function isMarkdownImportOffered(
   hasWorkspace: boolean,
   settingEnabled: boolean,
@@ -65,11 +59,6 @@ export function isMarkdownImportOffered(
   return hasWorkspace && settingEnabled && isMarkdownImportSupported();
 }
 
-/**
- * Runs the native import. The native side shows the folder picker itself so
- * the webview never supplies the source path. Rejects with the native error
- * message (for example a destination outside the workspace).
- */
 export async function importMarkdownVault(
   targetFolder: string,
   onProgress: (progress: MarkdownImportProgress) => void,
@@ -97,7 +86,6 @@ export async function cancelMarkdownImport(): Promise<void> {
   await invoke("cancel_markdown_import");
 }
 
-/** What each finding code means for the user, in report wording. */
 export const FINDING_TEXT: Record<string, { label: string; note: string }> = {
   "alias-link": {
     label: "Links with an alias, [[Note|Alias]]",
@@ -193,7 +181,6 @@ function issueSection(title: string, list: IssueList): string[] {
   return lines;
 }
 
-/** Plain-text report for the dialog's copy action and for tests. */
 export function formatImportReport(report: MarkdownImportReport): string {
   const lines: string[] = [];
   lines.push(

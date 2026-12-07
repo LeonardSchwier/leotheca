@@ -207,7 +207,6 @@ describe("serializeCanvas", () => {
       background: "grid",
     });
     const decoded = decodeCanvas(source)!;
-    // A known-card edit: rename "a"'s text, nothing else.
     const edited = {
       ...decoded,
       document: {

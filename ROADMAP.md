@@ -185,6 +185,42 @@ Items that wait for access or a decision outside the repository.
 
 - ⬜ **Note title in file name**: A global toggle that appends the note's title to its markdown file name (e.g. `2026-12-02-meeting-notes.md`), keeping the plain-file, portable format. Off by default; a local preference with no server, no account, no proprietary lock-in. (Competitor scan, Market Solution #3 changelog 3.8.4, 2026-11-27)
 
+- ⬜ **Default template for new notes**: A setting that picks a template file (a plain markdown file in the user's own vault) applied automatically whenever a blank note is created: from "New note", the file explorer, or a link to a note that does not exist yet. Pure plain-file functionality, off by default, no network, no account; it reuses the template convention already in Quick Capture. (Competitor scan, Market Solution #2 changelog 1.16.0, 2026-12-02)
+
+- ⬜ **Date/time property picker and format settings**: A calendar plus time picker for date and time properties that follows the theme, with local settings for date format, first day of week, 24-hour time, and digit script. The values stay in the note's frontmatter as plain text the user owns; the picker and formatting are local-only convenience with no proprietary store. (Competitor scan, Market Solution #2 changelog 1.16.0, 2026-12-02)
+
+- ⬜ **Tag rename, move-to, and drag-to-nest**: In the Tags view, rename a tag in every note that uses it (including nested variants), move it under a parent, and nest tags by drag-and-drop. A bulk edit of the plain markdown `tags:` frontmatter across the user's own files: no new convention, no network, no account, standing on the existing tag convention. (Competitor scan, Market Solution #2 changelog 1.16.0, 2026-12-02)
+
+- ⬜ **Merge N notes**: When two or more notes are selected, merge their contents into the first note in selection order, with a confirmation step and an "into new note" option that keeps all originals. Pure plain-file editing of the user's own markdown: no proprietary store, no network, no account; a standard consolidation action for the user's notes. (Competitor scan, Market Solution #2 changelog 1.16.0, 2026-12-02)
+
+- ⬜ **Drawing and scanning attachments (pen, marker, eraser; pages as PDF or image; multi-photo attach)**: A local drawing canvas from the attachment menu over a page scan or multi-photo attach; pages export as PDF or image. Plain files in the user's own vault, no proprietary canvas format, no network.
+
+  <details>
+  <summary>Why it fits</summary>
+
+  Leotheca already has local STT voice capture as a precedent for a local-only capture pipeline; a camera/drawing attachment path is an offline extension of it, with nothing uploaded, no account, and no proprietary format. (Competitor scan, Market Solution #2 changelog 1.16.0 Mobile, 2026-12-02)
+
+  </details>
+
+- ⬜ **Formatting keyboard and Markdown block gamepad (mobile editor)**: An in-keyboard formatting row (headings, inline formatting, links, footnotes, lists) plus a directional block controller that moves the cursor, selects text, indents lines, and inserts callouts, code blocks, math blocks, embeds and tables, with row/column controls inside tables. Pure in-app editing over the existing CommonMark syntax; no new format, no network.
+
+  <details>
+  <summary>Why it fits</summary>
+
+  It removes the need to leave the keyboard to shape blocks, and everything stays plain markdown on disk. (Competitor scan, Market Solution #2 changelog 1.16.0 Mobile, 2026-12-02)
+
+  </details>
+
+- ⬜ **Copy as Markdown (full note incl. properties)**: One menu action copies the whole note, including its properties block, to the clipboard as plain Markdown. Plain text leaves the app by the user's choice, which keeps the notes portable and owned; no export format invented. (Competitor scan, Market Solution #2 changelog 1.16.0, 2026-12-02)
+
+- ⬜ **File explorer: show search filter**: A filter box in the file explorer narrows the note list by filename while browsing a folder. Works on the plain file tree on disk, so the filter reflects real folders and files. (Competitor scan, Market Solution #2 changelog 1.16.0, 2026-12-02)
+
+- ⬜ **Image embedding: invert flag for dark mode**: An optional `#invert` flag on an image embed flips its colors for dark mode, so drawings and scans stay legible without editing the file. Plain file reference; the flag is a view hint, not a new format. (Competitor scan, Market Solution #2 changelog 1.16.0, 2026-12-02)
+
+- ⬜ **Table: delete table command**: An editor command removes a table in one step, closing the gap beside the existing row and column add/delete commands. Tables stay plain Markdown pipe tables on disk. (Competitor scan, Market Solution #2 changelog 1.16.0, 2026-12-02)
+
+- ⬜ **Vault creation: copy settings, plugins, themes, snippets and hotkeys**: When creating a new vault, offer to copy settings, plugins, themes, snippets and hotkeys from an existing one. The settings are plain JSON/TOML files the user already owns, so copying them keeps data local and reusable. (Competitor scan, Market Solution #2 changelog 1.16.0, 2026-12-02)
+
 ## Implemented
 
 - ✅ **Record the merge_group triggers in the master specification**: CI, Rules and Agent policy now also run on `merge_group`, and Agent policy runs on every pull request. The master-spec CI rule requires the CI table and change log to say so.

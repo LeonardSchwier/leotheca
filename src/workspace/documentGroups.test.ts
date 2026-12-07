@@ -148,8 +148,6 @@ describe("primary-group pins", () => {
   });
 });
 
-// ============ F07 Phase 2b-6 Tests ============
-
 describe("createSplitLayout", () => {
   it("creates secondary group with no initial tab", () => {
     const initial = createPrimaryEditorLayout(["/a.md", "/b.md"], "/a.md");
@@ -169,8 +167,6 @@ describe("createSplitLayout", () => {
 
     expect(layout.splitEnabled).toBe(true);
     expect(layout.activeGroupId).toBe("secondary");
-    // Regression: the compact/narrow-viewport switcher must follow the
-    // note into secondary, not silently stay pointed at primary.
     expect(layout.compactVisibleGroupId).toBe("secondary");
     expect(layout.groups.secondary?.tabPaths).toEqual(["/a.md"]);
     expect(layout.groups.secondary?.activePath).toBe("/a.md");
@@ -187,8 +183,6 @@ describe("moveTabToGroup", () => {
     const layout = moveTabToGroup(initial, "/a.md", "secondary");
 
     expect(layout.activeGroupId).toBe("secondary");
-    // Regression: the compact/narrow-viewport switcher must follow the
-    // moved tab into secondary, not silently stay pointed at primary.
     expect(layout.compactVisibleGroupId).toBe("secondary");
     expect(layout.groups.primary.tabPaths).toEqual(["/b.md"]);
     expect(layout.groups.secondary?.tabPaths).toEqual(["/a.md"]);
@@ -207,28 +201,17 @@ describe("moveTabToGroup", () => {
     const initial = createSplitLayout(
       createPrimaryEditorLayout(["/a.md", "/b.md"], "/a.md"),
     );
-    // This shouldn't happen in normal usage but guard against it
     const layout = moveTabToGroup(initial, "/a.md", "primary");
 
     expect(layout).toBe(initial);
   });
 
   it("moves a tab from the group that actually holds it, not activeGroupId, when the two disagree", () => {
-    // store.ts's openInOtherGroup deliberately resolves "which group is
-    // this link's target in" from the clicked note's own path, not
-    // activeGroupId -- because activeGroupId can still name whichever pane
-    // was active *before* a click whose own focus side effect hasn't run
-    // yet (see openInOtherGroup's doc comment). A stale activeGroupId here
-    // must not stop the move: the tab lives in "secondary", so it should
-    // move from there to "primary" regardless of what activeGroupId says.
     let layout = createSplitLayout(
       createPrimaryEditorLayout(["/a.md"], "/a.md"),
     );
     layout = moveTabToGroup(layout, "/a.md", "secondary");
     expect(layout.groups.secondary?.tabPaths).toEqual(["/a.md"]);
-    // Simulate the stale-activeGroupId race directly: activeGroupId still
-    // says "primary" even though the tab actually being moved lives in
-    // "secondary".
     layout = { ...layout, activeGroupId: "primary" };
 
     const result = moveTabToGroup(layout, "/a.md", "primary");

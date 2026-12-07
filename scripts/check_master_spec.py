@@ -1,20 +1,4 @@
 #!/usr/bin/env python3
-"""Enforce the constitution's master specification rule on a pushed range.
-
-Range check (--base given). When `git diff <base> <head>` changes an application
-path (see APP_PATTERNS), master-spec.md must change in the same range, and its
-change log must gain a dated entry. Ledger-only pushes (ROADMAP.md, handoffs)
-and test-only pushes touch no application path, so they pass untouched: they do
-not change the application.
-
-Structure check (always). Requirement ids are unique, every test file named in a
-requirement row exists, and the generated traceability block is current. A stale
-link is a false claim about coverage, so it fails like any other wrong statement.
-
-Run: python3 scripts/check_master_spec.py --root <checkout> [--base <ref>] [--head <ref>]
-     python3 scripts/check_master_spec.py --root <checkout> --update-traceability
-"""
-
 import argparse
 from pathlib import Path
 import re
@@ -24,8 +8,6 @@ import sys
 SPEC_FILE = "master-spec.md"
 SPEC_PARTS_DIR = "spec/master/"
 
-# Paths whose change can alter behavior, contracts, data formats, build or
-# release. Matched as an exact file or a directory prefix ending in "/".
 APP_PATTERNS = (
     "src/",
     "src-tauri/src/",
@@ -54,7 +36,6 @@ APP_PATTERNS = (
     ".github/workflows/",
 )
 
-# Tests document behavior but do not change it, so a test-only push is exempt.
 TEST_FILE = re.compile(
     r"(^|/)(src/test/.*|android/app/src/(test|androidTest)/.*|[^/]+\.(test|spec)\.[cm]?[jt]sx?)$"
 )
@@ -75,7 +56,7 @@ GAPS_END = "<!-- coverage-gaps:end -->"
 
 
 class SpecError(Exception):
-    """The specification, or the range being checked, cannot be evaluated."""
+    pass
 
 
 def git(root, *args):
@@ -101,8 +82,6 @@ def is_spec_path(path):
 
 
 def changed_paths(root, base, head):
-    # Two-dot tree diff: exactly what this push changes, so commits merged in
-    # from main (already checked on their own push) cannot satisfy or fail it.
     out = git(root, "diff", "--name-only", "--no-renames", base, head)
     return [line for line in out.splitlines() if line]
 
@@ -131,7 +110,6 @@ def read_spec_at(root, ref):
 
 
 def check_range(root, base, head):
-    """Return error messages for one pushed range."""
     paths = changed_paths(root, base, head)
     app_paths = [path for path in paths if is_app_path(path)]
     if not app_paths:
@@ -153,7 +131,6 @@ def check_range(root, base, head):
     if head_text is None:
         return [f"{SPEC_FILE} does not exist at {head}"]
     base_text = read_spec_at(root, base)
-    # The push that creates the specification has no earlier log to compare.
     base_entries = change_log_entries(base_text) if base_text is not None else set()
     if not change_log_entries(head_text) - base_entries:
         return [
@@ -164,7 +141,6 @@ def check_range(root, base, head):
 
 
 def parse_requirements(text):
-    """Return [(id, row cells)] for every requirement row."""
     rows = []
     for line in text.splitlines():
         if REQUIREMENT_ROW.match(line):
@@ -174,7 +150,6 @@ def parse_requirements(text):
 
 
 def test_cell_paths(cells):
-    # The test column is always last; "NONE" means no confirmed coverage.
     return BACKTICK_PATH.findall(cells[-1])
 
 

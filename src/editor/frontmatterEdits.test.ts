@@ -132,9 +132,6 @@ describe("source-preserving frontmatter property edits", () => {
   });
 
   it("inserts a separating space when filling in a bare empty scalar (`key:` with nothing after)", () => {
-    // A template or hand-written note can leave a field entirely blank:
-    // just "key:" with no value and no trailing space. Filling it in must
-    // produce valid YAML ("key: value"), not "key:value".
     const source = "---\ndescription:\ntitle: My Note\n---\nBody text.";
     const description = parseFrontmatterProperties(source).properties.find(
       (property) => property.key === "description",
@@ -147,9 +144,6 @@ describe("source-preserving frontmatter property edits", () => {
   });
 
   it("replaces trailing whitespace, not just inserting before it, when filling in `key: ` (colon, space, nothing else)", () => {
-    // The same bare-key case, but with a stray trailing space already in
-    // the source. The written value must not leave that space stranded
-    // between the new value and the newline.
     const source = "---\ndescription: \ntitle: My Note\n---\nBody text.";
     const description = parseFrontmatterProperties(source).properties.find(
       (property) => property.key === "description",

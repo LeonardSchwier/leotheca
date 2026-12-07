@@ -1,6 +1,3 @@
-/** The English catalog is the source of truth: its keys define `MessageKey`,
- * and every other catalog must provide the same keys (the type checks it, and
- * `i18n.test.ts` checks the placeholders). Placeholders are written `{name}`. */
 export const en = {
   "welcome.title": "Welcome to Leotheca",
   "welcome.chooseFolderHint":

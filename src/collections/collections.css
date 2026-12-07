@@ -91,8 +91,6 @@
   min-width: 0;
 }
 
-/* Result views (CollectionResults.tsx) */
-
 .collections-results {
   display: flex;
   flex-direction: column;
@@ -426,7 +424,6 @@
   white-space: nowrap;
 }
 
-/* Collapsible group sections (list/table/card views with a groupBy set) */
 .collections-grouped {
   display: flex;
   flex-direction: column;
@@ -479,8 +476,6 @@
 .collections-group.is-collapsed .collections-group-heading {
   padding-left: var(--space-1);
 }
-
-/* Builder (CollectionBuilder.tsx) */
 
 .collections-builder {
   display: flex;
@@ -650,7 +645,6 @@
   }
 }
 
-/* ── Filter rows menu (F09 Phase 2) ──────────────────────────── */
 .filter-rows-menu {
   display: flex;
   flex-direction: column;

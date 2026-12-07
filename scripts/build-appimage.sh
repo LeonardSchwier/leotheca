@@ -6,29 +6,23 @@ cd "$REPO_ROOT"
 
 echo "=== Building AppImage ==="
 
-# 1. Build the frontend
 echo "Building frontend..."
 npm run build
 
-# 2. Build the tauri backend (without bundling)
 echo "Building tauri backend..."
 cd src-tauri
 cargo build --release
 cd "$REPO_ROOT"
 
-# 3. Create the AppDir manually
 APPDIR="src-tauri/target/release/bundle/appimage/Leotheca.AppDir"
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin"
 mkdir -p "$APPDIR/usr/share/icons/hicolor"
 
-# Copy the tauri binary
 cp src-tauri/target/release/leotheca "$APPDIR/usr/bin/leotheca"
 
-# Copy icons
-cp -r src-tauri/icons/* "$APPDIR/usr/share/icons/hicolor/" 2>/dev/null || true
+cp -r src-tauri/icons/* "$APPDIR/usr/share/icons/hicolor/"
 
-# Create the desktop file
 cat > "$APPDIR/com.leonardschwier.leotheca.desktop" << 'DESKTOP'
 [Desktop Entry]
 Name=Leotheca
@@ -40,12 +34,10 @@ Categories=Utility;
 Terminal=false
 DESKTOP
 
-# Copy the icon to the AppDir root
 cp src-tauri/icons/128x128.png "$APPDIR/com.leonardschwier.leotheca.png" 2>/dev/null || \
   cp src-tauri/icons/32x32.png "$APPDIR/com.leonardschwier.leotheca.png" 2>/dev/null || \
   echo "Warning: No icon found"
 
-# Create the AppRun script
 cat > "$APPDIR/AppRun" << 'APPRUN'
 #!/bin/bash
 DIR=$(dirname "$(readlink -f "$0")")
@@ -53,7 +45,6 @@ exec "$DIR/usr/bin/leotheca" "$@"
 APPRUN
 chmod +x "$APPDIR/AppRun"
 
-# 4. Run linuxdeploy
 echo "Running linuxdeploy..."
 "${LINUXDEPLOY:-linuxdeploy}" \
   --appdir="$APPDIR" \

@@ -66,8 +66,6 @@ interface OverlayRect extends ViewportRect {
   saved: boolean;
 }
 
-/** PDF Phase 2's page-position tools, alongside Phase 1's three text-span
- * markup tools above. */
 type DrawingTool = MarkupSubtype | "Ink" | "StickyNote" | ShapeSubtype;
 
 const MARKUP_TOOLS: ReadonlySet<DrawingTool> = new Set([
@@ -89,8 +87,6 @@ function isShapeTool(tool: DrawingTool | null): tool is ShapeSubtype {
   return tool !== null && SHAPE_TOOLS.has(tool);
 }
 
-/** A viewport-pixel point, the coordinate space every pointer/mouse event
- * on the page container is captured in before conversion to PDF space. */
 interface ViewportPoint {
   x: number;
   y: number;
@@ -116,8 +112,6 @@ interface StickyNoteOverlay {
   color: RgbColor;
 }
 
-/** A minimal local stand-in for pdf.js's own (not publicly re-exported)
- * `TextItem` type -- only the field this component actually reads. */
 interface PdfTextItem {
   str: string;
 }
@@ -126,12 +120,6 @@ function clampScale(scale: number): number {
   return Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
 }
 
-/** Computes the current page's annotation overlay state (markup rects,
- * ink strokes, shapes, sticky notes) in viewport-pixel space. Extracted
- * from the canvas render effect so overlays stay in sync with the
- * annotation state even when canvas rendering can't run -- e.g. in test
- * or other environments where `canvas.getContext("2d")` yields no
- * usable context -- instead of silently going stale/empty. */
 function computeOverlays(
   viewport: PageViewport,
   pageIndex: number,
@@ -239,10 +227,6 @@ function computeOverlays(
   return { rects, inkStrokes, shapes, stickies };
 }
 
-/** Converts a pointer/mouse event's client coordinates into coordinates
- * relative to the page container's own top-left corner -- the same
- * viewport-pixel space `rectToQuadPoints`/`viewport.convertToPdfPoint`
- * already work in. */
 function pointFromEvent(
   event: { clientX: number; clientY: number },
   container: HTMLElement,
@@ -255,18 +239,8 @@ function rgbCss(color: RgbColor): string {
   return `rgb(${Math.round(color.r * 255)}, ${Math.round(color.g * 255)}, ${Math.round(color.b * 255)})`;
 }
 
-/** CSS pixels; matches `pdfAnnotations.ts`'s `STICKY_NOTE_ICON_SIZE`'s
- * intent (a fixed-size icon regardless of zoom) closely enough for the
- * viewer's own display -- the two are independent constants since one is
- * a PDF-point size baked into the saved annotation's `/Rect` and the
- * other is a CSS pixel size for this component's own icon glyph. */
 const STICKY_NOTE_OVERLAY_SIZE = 20;
 
-/** Renders one shape overlay (a saved/pending annotation, or the live
- * in-progress drag/click preview reusing the same shape) as plain SVG,
- * mirroring each subtype's real PDF geometry: Square/Circle draw
- * inscribed in the two corner points' bounding box, Line connects its
- * two endpoints, Polygon connects three or more vertices. */
 function renderShapeSvg(shape: ShapeOverlay, key: string) {
   const stroke = rgbCss(shape.color);
   const common = { stroke, "stroke-width": shape.width, fill: "none" };
@@ -277,9 +251,6 @@ function renderShapeSvg(shape: ShapeOverlay, key: string) {
   }
   if (shape.subtype === "Polygon") {
     if (shape.points.length < 2) return null;
-    // A real <polygon> (spec: Polygon annotations are closed shapes,
-    // unlike PolyLine) auto-closes back to the first vertex, including
-    // for the still-in-progress draft preview.
     return (
       <polygon
         key={key}
@@ -311,44 +282,6 @@ function renderShapeSvg(shape: ShapeOverlay, key: string) {
   );
 }
 
-/**
- * PDF Phase 1 (spec: `spec/f-pdf-view-annotate.md` -- see ROADMAP.md's "PDF
- * Phase 1" entry): real page rendering/zoom/navigation via pdf.js, a real
- * selectable text layer for full-document search and for anchoring
- * highlight/underline/strikethrough to actual text, written back as
- * standard PDF annotation objects via `pdfAnnotations.ts` (pdf-lib), never
- * a sidecar file. Deliberately architected as two independent halves:
- * pdf.js owns rendering/reading, pdf-lib owns writing, meeting only at
- * plain data (bytes in, bytes out) -- pdf.js's own annotation-authoring
- * path needs its full "web viewer" UI-manager infrastructure this
- * component doesn't pull in.
- *
- * PDF content is binary, not the string `OpenDocument.content` the
- * generic autosave/dirty/SaveCoordinator pipeline is built around (see
- * `workspace/types.ts`), so this component manages its own read/save
- * lifecycle end to end rather than integrating with that pipeline, the
- * same independence `ImageViewer.tsx` already has for a read-only binary
- * kind; unlike ImageViewer this one does mutate, through its own explicit
- * "Save annotations" action. A consequence, disclosed rather than hidden:
- * unsaved annotations are lost if the tab is closed without saving, with
- * no dirty-tab warning wired in for this kind yet.
- *
- * PDF Phase 2 (ROADMAP.md's "PDF Phase 2" entry) adds freehand ink,
- * sticky notes, and simple shapes for scanned/image-only PDFs with no
- * text layer to anchor Phase 1's markup tools to: each attaches to a
- * page position instead. Ink reuses `ink/InkSurface.tsx` unmodified (the
- * same controlled pointer-capture drawing surface the standalone ink
- * note kind uses) rather than a second freehand-drawing implementation,
- * mounted only while the Ink tool is active so it doesn't intercept
- * pointer events other tools need; its own committed-stroke points are
- * converted to PDF user-space the same way Phase 1 converts a text
- * selection's rects, through the real `PageViewport`. Shapes use plain
- * pointer-drag (Square/Circle/Line) or click-to-add-vertex/double-click-
- * to-finish (Polygon) directly on the page container. Sticky notes are
- * click-to-place with an inline textarea. All three write back through
- * new sibling functions in `pdfAnnotations.ts` in the same single
- * "Save annotations" action as Phase 1's markup annotations.
- */
 export function PdfViewer({ path }: PdfViewerProps) {
   const [status, setStatus] = useState<Status>("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -412,7 +345,6 @@ export function PdfViewer({ path }: PdfViewerProps) {
     start: ViewportPoint;
   } | null>(null);
 
-  // Load the document fresh whenever the open path changes.
   useEffect(() => {
     let cancelled = false;
     setStatus("loading");
@@ -439,12 +371,6 @@ export function PdfViewer({ path }: PdfViewerProps) {
     (async () => {
       const bytes = await readBinaryFile(path);
       if (cancelled) return;
-      // pdf.js's `getDocument({ data })` transfers the given Uint8Array's
-      // underlying ArrayBuffer to its worker (confirmed against the real,
-      // installed pdfjs-dist build in a real browser, not assumed):
-      // `bytes` itself would read back zero-length immediately afterward.
-      // `bytesRef`/`readMarkupAnnotations` below need the real, untouched
-      // bytes for annotation saving, so pdf.js gets its own copy.
       const doc = await pdfjsLib.getDocument({
         data: bytes.slice(),
         cMapUrl: PDFJS_CMAP_URL,
@@ -486,11 +412,6 @@ export function PdfViewer({ path }: PdfViewerProps) {
     };
   }, [path]);
 
-  // Render the current page: canvas + a real selectable text layer, then
-  // draw this page's saved/pending annotation overlays and any active
-  // search highlight. Guarded against out-of-order async completion by a
-  // generation counter, since scale/page/annotation changes can fire in
-  // quick succession (e.g. two zoom clicks before the first render lands).
   useEffect(() => {
     if (status !== "ready" || !docRef.current) return;
     const generation = ++renderGenerationRef.current;
@@ -517,10 +438,6 @@ export function PdfViewer({ path }: PdfViewerProps) {
       canvas.style.height = `${Math.floor(viewport.height)}px`;
       container.style.width = `${Math.floor(viewport.width)}px`;
       container.style.height = `${Math.floor(viewport.height)}px`;
-      // Feeds this component's own trimmed copy of pdf.js's real
-      // `.textLayer` CSS contract (see pdfViewer.css): the per-span
-      // font-size formula there reads --scale-factor to match glyph
-      // sizing to this exact render.
       container.style.setProperty("--scale-factor", String(scale));
 
       const ctx = canvas.getContext("2d");
@@ -548,12 +465,6 @@ export function PdfViewer({ path }: PdfViewerProps) {
       textLayerTaskRef.current = textLayerTask;
       await textLayerTask.render();
       if (renderGenerationRef.current !== generation) return;
-      // pdf.js's own TextLayer sizes the container via a CSS `round()`
-      // expression tied to its full web-viewer scaffold (--total-scale-
-      // factor, --scale-round-x/y) this component doesn't pull in;
-      // re-asserting explicit pixel dimensions here keeps text-layer
-      // sizing correct without depending on that scaffold or on
-      // `round()` CSS math-function support across every target WebView.
       textLayerEl.style.width = `${viewport.width}px`;
       textLayerEl.style.height = `${viewport.height}px`;
 
@@ -609,15 +520,6 @@ export function PdfViewer({ path }: PdfViewerProps) {
     searchQuery,
   ]);
 
-  // Keep the annotation overlays in sync with the annotation state
-  // independently of canvas rendering. The render effect above also
-  // computes these (after the page finishes rendering), but if canvas
-  // rendering can't run -- e.g. in an environment whose
-  // `canvas.getContext("2d")` yields no usable context -- the render
-  // effect bails out early and this is the only thing keeping overlays
-  // (pending ink, shapes, sticky notes, markup rects) from silently
-  // going stale or empty. Runs whenever a new viewport or annotation
-  // state lands; cheap enough to run on every relevant change.
   useEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport || status !== "ready") return;
@@ -706,25 +608,11 @@ export function PdfViewer({ path }: PdfViewerProps) {
     if (pendingCount === 0 || !bytesRef.current) return;
     setSaving(true);
     setSaveError(null);
-    // Snapshot exactly which pending items this save commits. No pointer/
-    // click handler is disabled while `saving` is true, so the user can
-    // keep drawing during the several-hundred-ms-plus async gap below (a
-    // binary write plus up to four sequential pdf-lib parse/serialize
-    // passes); resetting each pending array to `[]` on success would
-    // silently discard anything added in that window. Filtering each
-    // array down to "not one of the items this save just wrote" instead
-    // keeps a later addition intact.
     const committedAnnotations = pendingAnnotations;
     const committedInk = pendingInk;
     const committedStickyNotes = pendingStickyNotes;
     const committedShapes = pendingShapes;
     try {
-      // Each apply*ToPdf call is its own pdf-lib load/save pass; chaining
-      // them (rather than one combined function) keeps Phase 1's writer
-      // untouched and lets each annotation kind stay independently
-      // testable, at the cost of parsing/serializing the document up to
-      // four times per save instead of once -- fine at the annotation
-      // counts a real editing session produces.
       let nextBytes = bytesRef.current;
       if (committedAnnotations.length > 0)
         nextBytes = await applyAnnotationsToPdf(
@@ -823,12 +711,6 @@ export function PdfViewer({ path }: PdfViewerProps) {
     [],
   );
 
-  // A drag gesture can be interrupted without ever delivering a pointerup
-  // (an OS/browser context switch, a multi-touch conflict, the tab losing
-  // focus mid-drag): discard it instead of leaving the draft preview
-  // stuck on screen, the same reasoning CanvasView.tsx's card dragging
-  // and SplitSeparator.tsx's divider already apply. Discards rather than
-  // committing a shape, since the drag never reached a real end point.
   const handleShapeDragCancel = useCallback(() => {
     shapeDragRef.current = null;
     setShapeDraft(null);
@@ -844,8 +726,6 @@ export function PdfViewer({ path }: PdfViewerProps) {
       const viewport = viewportRef.current;
       if (!container || !viewport) return;
       const end = pointFromEvent(event, container);
-      // A drag shorter than this is almost certainly a stray click, not
-      // an intended (degenerate, invisible) shape.
       if (
         Math.abs(end.x - drag.start.x) < 3 &&
         Math.abs(end.y - drag.start.y) < 3
@@ -940,7 +820,7 @@ export function PdfViewer({ path }: PdfViewerProps) {
           .join(" ");
         if (text.toLowerCase().includes(needle)) pages.push(p);
       }
-      if (docRef.current !== doc) return; // path changed mid-search
+      if (docRef.current !== doc) return;
       setMatchingPages(pages);
       setMatchIndex(0);
       setSearchStatus("done");

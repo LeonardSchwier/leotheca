@@ -50,9 +50,6 @@ describe("pickHtmlExportPath", () => {
 });
 
 describe("pickWorkspaceFolder", () => {
-  // The dialog and the native grant registration happen together in Rust
-  // (`pick_workspace_folder`), so the webview never supplies the path that
-  // `set_active_workspace_root` later accepts.
   it("returns the natively granted folder path", async () => {
     invokeMock.mockResolvedValueOnce("/home/user/Vault");
 
@@ -68,15 +65,6 @@ describe("pickWorkspaceFolder", () => {
 });
 
 describe("pickMarkdownFileToOpen", () => {
-  // Reads through the native `pick_and_read_external_markdown_file`
-  // command -- which shows the dialog and reads the picked file in the
-  // same trusted Rust call -- rather than the dialog plugin directly:
-  // `read_text_file`/`read_binary_file` are scoped to the active
-  // workspace root and app config directory only (2026-09-22 security
-  // review), so a bare path returned here for a second, separately gated
-  // call to fetch content through could never work for a real file
-  // outside the workspace, exactly this feature's whole purpose. See
-  // `external_open.rs`'s `ExternalMarkdownFile` doc comment.
   it("invokes the native pick-and-read command and returns its path and content", async () => {
     invokeMock.mockResolvedValueOnce({
       path: "/home/user/Documents/scratch-note.md",

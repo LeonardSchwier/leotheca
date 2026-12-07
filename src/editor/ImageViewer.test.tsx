@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, waitFor } from "@testing-library/preact";
 
@@ -76,10 +75,6 @@ describe("ImageViewer", () => {
     const { container, rerender } = render(<ImageViewer path="/vault/a.png" />);
     rerender(<ImageViewer path="/vault/b.png" />);
 
-    // The newer request (for b.png) resolves first, then the stale one (for
-    // a.png, superseded before it ever resolved) arrives late. Without the
-    // effect's cancellation guard, the stale resolution would clobber the
-    // already-correct display with the wrong image.
     await act(async () => {
       resolveSecond("asset://b.png");
     });
@@ -116,10 +111,6 @@ describe("ImageViewer", () => {
     await waitFor(() => expect(container.querySelector("img")).not.toBeNull());
     expect(container.querySelector('button[aria-label="Close"]')).toBeNull();
 
-    // Escape with no onClose prop: the guard must not crash and must not call
-    // anything (there is no handler to call). We can only observe that it did
-    // not throw; the "does not fire" half of the contract is covered by the
-    // render check above (no close button exists to fire).
     expect(() => {
       act(() => {
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
@@ -134,7 +125,6 @@ describe("ImageViewer", () => {
 
     const { container } = render(<ImageViewer path="/vault/missing.png" />);
 
-    // Let the rejected promise settle (and any late microtasks flush).
     await act(async () => {
       await Promise.resolve();
       await Promise.resolve();
@@ -143,8 +133,6 @@ describe("ImageViewer", () => {
     window.removeEventListener("unhandledrejection", unhandled);
     expect(unhandled).not.toHaveBeenCalled();
 
-    // The viewer must not hang on "Loading..." — it should surface an error
-    // state the user can act on (a close button when one is available).
     expect(container.textContent).not.toContain("Loading...");
   });
 

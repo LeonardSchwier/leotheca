@@ -1,11 +1,4 @@
 #!/bin/bash
-# Install the Leotheca Markdown Quick Look generator into the Leotheca.app bundle.
-#
-# Usage:
-#   scripts/install-quicklook.sh [path/to/Leotheca.app]
-#
-# If no path is given, it looks for the Tauri dev build or the dist/ output.
-
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -13,7 +6,6 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 BUNDLE_SRC="$PROJECT_ROOT/dist/LeothecaMarkdown.qlgenerator"
 
-# Find the Leotheca.app bundle
 if [[ -n "${1:-}" ]]; then
     APP_BUNDLE="$1"
 elif [[ -d "$PROJECT_ROOT/src-tauri/target/release/bundle/macos/Leotheca.app" ]]; then
@@ -38,7 +30,6 @@ if [[ ! -d "$BUNDLE_SRC" ]]; then
     exit 1
 fi
 
-# Install into the .app bundle's PlugIns directory
 PLUGINS_DIR="$APP_BUNDLE/Contents/PlugIns"
 mkdir -p "$PLUGINS_DIR"
 cp -R "$BUNDLE_SRC" "$PLUGINS_DIR/"

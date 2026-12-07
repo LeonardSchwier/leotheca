@@ -37,9 +37,9 @@ Items with an owner. An expired lease means the item can be recovered.
 
   </details>
 
-- 🚧 **Move the GitHub Actions to their current majors**: Dependabot PR 155 bumps actions/checkout 4 to 7, setup-node and setup-python to 7, setup-java to 6, upload-artifact to 7, download-artifact to 8, cache to 6 and android-actions/setup-android to 4 across eleven workflows; the runners already warn that Node 20 actions are deprecated. Port it per workflow and read the release, flatpak and android jobs.
-  <!-- agent-state: {"schema":1,"id":"rm-8a3c3b2af97368e0","state":"claimed","touch":[".github/workflows","CHANGELOG.md","master-spec.md","spec"],"resources":["ci-workflows"],"owner":"claude-code-actions-20261207T232026Z-c4b982be","token":"1159475a579367a25df6a793ca166732","branch":"agent/rm-8a3c3b2af97368e0/1159475a5793","claimed_at":"2026-12-07T23:20:27Z","heartbeat_at":"2026-12-07T23:20:27Z","lease_until":"2026-12-08T00:50:27Z"} -->
-  Agent: claude-code-actions-20261207T232026Z-c4b982be | item: rm-8a3c3b2af97368e0 | lease until: 2026-12-08T00:50:27Z
+- ⏸ **Move the GitHub Actions to their current majors**: Dependabot PR 155 bumps actions/checkout 4 to 7, setup-node and setup-python to 7, setup-java to 6, upload-artifact to 7, download-artifact to 8, cache to 6 and android-actions/setup-android to 4 across eleven workflows; the runners already warn that Node 20 actions are deprecated. Port it per workflow and read the release, flatpak and android jobs.
+  <!-- agent-state: {"schema":1,"id":"rm-8a3c3b2af97368e0","state":"blocked","touch":[".github/workflows","CHANGELOG.md","master-spec.md","spec"],"resources":["ci-workflows"],"note":"PR 169 open, waiting for the owner to merge. All checks pass except cargo-audit, which fails from serde_json 1.0.154 on main (RUSTSEC-2026-0649, RUSTSEC-2026-0650). After the merge: check the release run on main, then archive the spec.","blocked_at":"2026-12-07T23:35:51Z","retry_at":"2026-12-08T00:35:51Z"} -->
+  Agent: unclaimed | item: rm-8a3c3b2af97368e0 | retry after: 2026-12-08T00:35:51Z
 
 
 

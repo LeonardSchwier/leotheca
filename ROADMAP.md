@@ -28,9 +28,9 @@ Items with an owner. An expired lease means the item can be recovered.
 ### Available
 
 
-- 🚧 **Clear the serde_json advisories that fail cargo-audit**: The `cargo-audit` job fails on main and on every pull request that runs it, because `serde_json` 1.0.154 is reported under RUSTSEC-2026-0649 and RUSTSEC-2026-0650. Update the lockfile and `flatpak/cargo-sources.json`, and confirm that the audit reports no vulnerabilities.
-  <!-- agent-state: {"schema":1,"id":"rm-037d112584598d01","state":"claimed","touch":["CHANGELOG.md","flatpak/cargo-sources.json","master-spec.md","spec","src-tauri/Cargo.lock"],"resources":["dependency-versions"],"owner":"claude-code-serde-20261208T062103Z-1a5304cb","token":"7168715bae07586b2cd9376a4680ad63","branch":"agent/rm-037d112584598d01/7168715bae07","claimed_at":"2026-12-08T06:21:04Z","heartbeat_at":"2026-12-08T06:21:04Z","lease_until":"2026-12-08T07:51:04Z"} -->
-  Agent: claude-code-serde-20261208T062103Z-1a5304cb | item: rm-037d112584598d01 | lease until: 2026-12-08T07:51:04Z
+- ⏸ **Clear the serde_json advisories that fail cargo-audit**: The `cargo-audit` job fails on main and on every pull request that runs it, because `serde_json` 1.0.154 is reported under RUSTSEC-2026-0649 and RUSTSEC-2026-0650. Update the lockfile and `flatpak/cargo-sources.json`, and confirm that the audit reports no vulnerabilities.
+  <!-- agent-state: {"schema":1,"id":"rm-037d112584598d01","state":"blocked","touch":["CHANGELOG.md","flatpak/cargo-sources.json","master-spec.md","spec","src-tauri/Cargo.lock"],"resources":["dependency-versions"],"note":"PR 170 open with all checks green, waiting for the owner to merge. After the merge: check the runs on main, then archive the spec.","blocked_at":"2026-12-08T06:31:11Z","retry_at":"2026-12-08T07:31:11Z"} -->
+  Agent: unclaimed | item: rm-037d112584598d01 | retry after: 2026-12-08T07:31:11Z
 
 - ⬜ **Move the Tauri stack to 2.13 and lift the glib advisory**: The plugin crates Dependabot proposed on 2026-12-01 (dialog 2.8.4, deep-link 2.6.3, clipboard-manager 2.5.0, global-shortcut 2.4.1, single-instance 2.5.5, tauri-build 2.8.0) all require tauri 2.13, which moves Linux to webkit2gtk-rs 3, gtk-rs 0.19 and glib 0.22. Upgrade crates and @tauri-apps JS packages together, which also clears RUSTSEC-2024-0429.
 

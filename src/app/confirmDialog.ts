@@ -1,4 +1,5 @@
 import { signal } from "@preact/signals";
+import { t } from "../i18n";
 
 export interface ConfirmRequest {
   title: string;
@@ -22,8 +23,8 @@ export function confirmAction(options: {
     confirmRequest.value = {
       title: options.title,
       message: options.message,
-      confirmLabel: options.confirmLabel ?? "Confirm",
-      cancelLabel: options.cancelLabel ?? "Cancel",
+      confirmLabel: options.confirmLabel ?? t("common.confirm"),
+      cancelLabel: options.cancelLabel ?? t("common.cancel"),
       danger: options.danger ?? false,
       resolve,
     };

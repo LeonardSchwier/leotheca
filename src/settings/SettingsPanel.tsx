@@ -363,7 +363,12 @@ export function SettingsPanel({ onOpenFile }: SettingsPanelProps) {
   );
 
   const filteredShortcuts = KEYBOARD_SHORTCUTS.filter((shortcut) =>
-    matchesSettingsSearch(searchQuery, shortcut.description, shortcut.keys),
+    matchesSettingsSearch(
+      searchQuery,
+      t(shortcut.descriptionKey),
+      catalogs.en[shortcut.descriptionKey],
+      shortcut.keys,
+    ),
   );
 
   const showExternalFileOpenRow =
@@ -611,9 +616,9 @@ export function SettingsPanel({ onOpenFile }: SettingsPanelProps) {
                         {defaultHandlerContract.steps.map((step, i) => (
                           <li key={String(i)}>
                             <span class="settings-step-target">
-                              {step.target}
+                              {t(step.targetKey)}
                             </span>{" "}
-                            - {step.summary}
+                            - {t(step.summaryKey)}
                           </li>
                         ))}
                       </ol>
@@ -1652,7 +1657,9 @@ export function SettingsPanel({ onOpenFile }: SettingsPanelProps) {
                 <h3>{t("settings.section.shortcuts")}</h3>
                 {filteredShortcuts.map((shortcut) => (
                   <div class="settings-row" key={shortcut.keys}>
-                    <div class="settings-label">{shortcut.description}</div>
+                    <div class="settings-label">
+                      {t(shortcut.descriptionKey)}
+                    </div>
                     <div class="settings-value">
                       <kbd>{shortcut.keys}</kbd>
                     </div>

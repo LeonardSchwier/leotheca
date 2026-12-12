@@ -225,7 +225,7 @@ Items that wait for access or a decision outside the repository.
 ## Implemented
 
 - ✅ **Run the e2e smoke suite in the pre-push gate and retire the old UI script**: scripts/verify-fast.sh already runs e2e when a root `test:e2e` script exists, but package.json has none, so the gate skips it. Add `"test:e2e": "npm --prefix tests/e2e test"`, correct hooks/README.md, and delete tests/ui once every journey it covers exists in tests/e2e.
-  <!-- agent-state: {"schema":1,"id":"rm-a2498d24666af375","state":"done","touch":["ROADMAP.md"],"resources":["roadmap-ledger"],"note":"Already shipped on main: package.json has test:e2e (6006050f, #84), hooks/README.md documents it, tests/ui is gone (spec/completed/retire-the-legacy-tests-ui-script.md).","completed_at":"2026-12-12T11:06:13Z","completed_by":"claude-20261212-w3","branch":"agent/rm-a2498d24666af375/3db0fb599ffe"} -->
+  <!-- agent-state: {"schema":1,"id":"rm-a2498d24666af375","state":"done","touch":["ROADMAP.md"],"resources":["roadmap-ledger"],"note":"Already shipped on main: package.json has test:e2e (6006050f, #84, CI 42417854263), hooks/README.md documents it, tests/ui is gone (spec/completed/retire-the-legacy-tests-ui-script.md).","completed_at":"2026-12-12T11:06:13Z","completed_by":"claude-20261212-w3","branch":"agent/rm-a2498d24666af375/3db0fb599ffe"} -->
   Agent: completed by claude-20261212-w3 | item: rm-a2498d24666af375
 
 

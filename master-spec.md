@@ -1040,7 +1040,7 @@ Generated from section 8 by `python3 scripts/check_master_spec.py --update-trace
 | FR-EDIT | Editor and saving | 17 | 17 | 0 | `src/app/fontSizeControls.test.ts`, `src/editor/attachments.test.ts`, `src/editor/frontmatterEdits.test.ts`, `src/editor/livePreview.test.ts`, `src/editor/slashCommands.test.ts`, `src/editor/snippets.test.ts`, `src/editor/textDiff.test.ts`, `src/editor/textDirection.test.ts`, `src/markdown/highlight.test.ts`, `src/markdown/tableCommands.test.ts`, `src/settings/workspaceSettings.test.ts`, `src/workspace/saveCoordinator.test.ts`, `src/workspace/tauriBridge.test.ts` |
 | FR-VIEW | Markdown preview | 10 | 10 | 0 | `src/editor/MarkdownPreview.concurrency.test.tsx`, `src/editor/MarkdownPreview.test.tsx`, `src/markdown/mermaid.test.ts`, `src/markdown/mermaidFigure.test.ts`, `src/markdown/mermaidSanitize.test.ts`, `src/offline.test.ts`, `src/styles/mermaid.test.ts` |
 | FR-LINK | Wikilinks, headings and blocks | 13 | 13 | 0 | `src/editor/MarkdownPreview.test.tsx`, `src/editor/blockLinkActions.test.ts`, `src/linking/BacklinksPanel.test.tsx`, `src/linking/frontmatter.test.ts`, `src/linking/store.test.ts`, `src/linking/wikiResolver.test.ts`, `src/linking/wikiSyntax.test.ts`, `src/markdown/blocks.test.ts`, `src/markdown/headings.test.ts` |
-| FR-SEARCH | Search | 7 | 7 | 0 | `src/workspace/fileTreeStore.test.ts`, `src/workspace/searchOwnership.test.ts`, `src/workspace/searchQuery.test.ts` |
+| FR-SEARCH | Search | 8 | 8 | 0 | `src/workspace/fileTreeStore.test.ts`, `src/workspace/searchOwnership.test.ts`, `src/workspace/searchQuery.test.ts` |
 | FR-TAG | Tags | 3 | 3 | 0 | `src/app/layout/ActivityRail.test.tsx`, `src/tags/tags.test.ts` |
 | FR-TASK | Task hub | 4 | 4 | 0 | `src/markdown/tasks.test.ts`, `src/tasks/taskMutation.test.ts`, `src/tasks/taskQuery.test.ts` |
 | FR-OUTLINE | Outline and breadcrumbs | 5 | 5 | 0 | `src/outline/HeadingLinkActions.test.tsx`, `src/outline/OutlinePanel.test.tsx`, `src/outline/outlineVirtualization.test.ts`, `src/outline/splitAuthority.test.ts` |
@@ -1066,7 +1066,7 @@ Generated from section 8 by `python3 scripts/check_master_spec.py --update-trace
 | FR-WID | Android widgets | 3 | 3 | 0 | `android/app/src/test/java/com/getcapacitor/myapp/WidgetResourcesUnitTest.java`, `android/app/src/test/java/com/leonardschwier/leotheca/NewNoteColdStartTrackerTest.java`, `src/workspace/fileTreeStore.test.ts` |
 | FR-CLIP | Web clipper extension | 3 | 3 | 0 | `extensions/web-clipper/clipperCore.test.js`, `extensions/web-clipper/messaging.test.js` |
 | FR-UI | Shell, UI primitives and accessibility | 12 | 10 | 2 | `src/app/App.test.tsx`, `src/app/CommandPalette.test.tsx`, `src/app/EmptyEditorState.test.tsx`, `src/app/layout/DocumentHeader.test.tsx`, `src/app/layout/adaptiveLayout.test.ts`, `src/app/useResizableSidebar.test.ts`, `src/fuzzyMatch.test.ts`, `src/ui/overlayBackButton.sheet.test.tsx`, `src/ui/overlayBackButton.test.ts`, `src/workspace/FileTree.test.tsx` |
-| **Total** | | **210** | **202** | **8** | |
+| **Total** | | **211** | **203** | **8** | |
 <!-- traceability:end -->
 
 ## 15. Coverage gaps

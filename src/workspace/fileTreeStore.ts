@@ -23,6 +23,9 @@ import {
 import type { SortOrder, SearchSortMode } from "../settings/workspaceSettings";
 import { linkIndex } from "../linking/store";
 import {
+  FUZZY_NAME_MAX_RESULTS,
+  fuzzyNameQuery,
+  fuzzyNameScore,
   isExcludedDir,
   matchesSearchQuery,
   parseSearchQuery,
@@ -590,6 +593,8 @@ export async function runSearch(rootPath: string, query: string) {
     const readContent = createBatchedContentReader(isCurrent);
     const searchSortMode = workspaceSettings.value.searchSortMode;
     const scoredResults: { entry: FsEntry; score: number }[] = [];
+    const fuzzyValue = fuzzyNameQuery(parsed);
+    const fuzzyCandidates: { entry: FsEntry; score: number }[] = [];
     await mapWithConcurrency(
       entries,
       SEARCH_CONTENT_READ_CONCURRENCY,
@@ -631,6 +636,10 @@ export async function runSearch(rootPath: string, query: string) {
           tagsLower,
           getContentLower,
         });
+        if (!matched && fuzzyValue !== null && isCurrent()) {
+          const fuzzy = fuzzyNameScore(fuzzyValue, nameLower);
+          if (fuzzy >= 0) fuzzyCandidates.push({ entry, score: fuzzy });
+        }
         if (!matched || !isCurrent()) return;
         if (searchSortMode === "relevance") {
           const contentLower = queryNeedsContentForScoring(parsed, nameLower)
@@ -674,7 +683,21 @@ export async function runSearch(rootPath: string, query: string) {
         });
       });
     }
-    searchResults.value = scoredResults.map((r) => r.entry);
+    const fuzzyResults = fuzzyCandidates
+      .sort(
+        (a, b) =>
+          b.score - a.score ||
+          a.entry.name.localeCompare(b.entry.name, undefined, {
+            sensitivity: "base",
+            numeric: true,
+            caseFirst: "lower",
+          }) ||
+          (a.entry.path < b.entry.path ? -1 : 1),
+      )
+      .slice(0, FUZZY_NAME_MAX_RESULTS);
+    searchResults.value = [...scoredResults, ...fuzzyResults].map(
+      (r) => r.entry,
+    );
   } catch (error) {
     console.warn(
       "Workspace search failed",

@@ -252,6 +252,20 @@ function stableFingerprint(text: string): string {
   return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
+export function hasClosingTag(text: string, tag: string): boolean {
+  let from = text.indexOf("</");
+  while (from !== -1) {
+    const nameEnd = from + 2 + tag.length;
+    if (text.slice(from + 2, nameEnd).toLowerCase() === tag) {
+      let cursor = nameEnd;
+      while (cursor < text.length && /\s/.test(text[cursor])) cursor += 1;
+      if (text[cursor] === ">") return true;
+    }
+    from = text.indexOf("</", from + 2);
+  }
+  return false;
+}
+
 function lineIsExcluded(line: LineInfo, state: ScanState): boolean {
   if (state.inFence) {
     const close = FENCE_RE.exec(line.text);
@@ -286,8 +300,8 @@ function lineIsExcluded(line: LineInfo, state: ScanState): boolean {
   }
 
   if (state.rawHtmlClosingTag) {
-    const close = new RegExp(`</${state.rawHtmlClosingTag}\\s*>`, "i");
-    if (close.test(line.text)) state.rawHtmlClosingTag = null;
+    if (hasClosingTag(line.text, state.rawHtmlClosingTag))
+      state.rawHtmlClosingTag = null;
     return true;
   }
   if (state.rawHtmlUntilBlank) {
@@ -298,8 +312,7 @@ function lineIsExcluded(line: LineInfo, state: ScanState): boolean {
   if (html) {
     const tag = html[1].toLowerCase();
     if (RAW_HTML_UNTIL_CLOSE.has(tag)) {
-      const close = new RegExp(`</${tag}\\s*>`, "i");
-      if (!close.test(line.text)) state.rawHtmlClosingTag = tag;
+      if (!hasClosingTag(line.text, tag)) state.rawHtmlClosingTag = tag;
     } else {
       state.rawHtmlUntilBlank = line.text.trim() !== "";
     }

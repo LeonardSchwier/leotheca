@@ -41,17 +41,34 @@ import "../linking/linking.css";
 
 marked.setOptions({ gfm: true, breaks: false });
 
-function escapeRegExp(string: string): string {
-  return string.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 const PREVIEW_SANITIZE_OPTIONS = { ADD_ATTR: ["data-mermaid-source"] };
+
+function wrapCaseInsensitiveMatches(
+  text: string,
+  query: string,
+  foldedQuery: string,
+): string {
+  const length = query.length;
+  let result = "";
+  let copiedUpTo = 0;
+  let index = 0;
+  while (index + length <= text.length) {
+    if (text.slice(index, index + length).toLowerCase() === foldedQuery) {
+      result += text.slice(copiedUpTo, index);
+      result += `<span class="search-highlight">${escapeHtml(text.slice(index, index + length))}</span>`;
+      index += length;
+      copiedUpTo = index;
+    } else {
+      index += 1;
+    }
+  }
+  return result + text.slice(copiedUpTo);
+}
 
 function highlightSearchMatches(html: string, query: string): string {
   if (!query) return html;
 
-  const escapedQuery = escapeRegExp(query);
-  const caseInsensitiveQuery = new RegExp(escapedQuery, "gi");
+  const foldedQuery = query.toLowerCase();
 
   const parts = html.split(
     /(<[^>]+>|&(?:[a-zA-Z][a-zA-Z0-9]*|#\d+|#x[0-9a-fA-F]+);)/g,
@@ -62,13 +79,7 @@ function highlightSearchMatches(html: string, query: string): string {
       if (part.startsWith("<") || part.startsWith("&")) {
         return part;
       }
-      return part.replace(caseInsensitiveQuery, (match) => {
-        const escaped = match
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;");
-        return `<span class="search-highlight">${escaped}</span>`;
-      });
+      return wrapCaseInsensitiveMatches(part, query, foldedQuery);
     })
     .join("");
 }

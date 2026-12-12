@@ -17,10 +17,24 @@ export type InferredScalar =
   | { type: "string"; value: string };
 
 const BOOLEAN_PATTERN = /^(true|false)$/i;
-const NUMBER_PATTERN = /^[+-]?(\d+(\.\d+)?|\.\d+)$/;
+const NUMBER_PATTERN = /^[+-]?(?:\d+|\d*\.\d+)$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-const DATETIME_PATTERN =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
+const DATETIME_HEAD = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+const SECONDS_PART = /^:\d{2}/;
+const FRACTION_PART = /^\.\d+/;
+const ZONE_OFFSET = /^[+-]\d{2}:?\d{2}$/;
+
+function hasDatetimeShape(value: string): boolean {
+  const head = DATETIME_HEAD.exec(value);
+  if (!head) return false;
+  let rest = value.slice(head[0].length);
+  if (SECONDS_PART.test(rest)) {
+    rest = rest.slice(3);
+    const fraction = FRACTION_PART.exec(rest);
+    if (fraction) rest = rest.slice(fraction[0].length);
+  }
+  return rest === "" || rest === "Z" || ZONE_OFFSET.test(rest);
+}
 
 function isValidCalendarDate(value: string): boolean {
   const [year, month, day] = value.split("-").map(Number);
@@ -45,7 +59,7 @@ export function inferScalar(value: string, style: ScalarStyle): InferredScalar {
   if (DATE_PATTERN.test(value) && isValidCalendarDate(value)) {
     return { type: "date", value };
   }
-  if (DATETIME_PATTERN.test(value) && !Number.isNaN(Date.parse(value))) {
+  if (hasDatetimeShape(value) && !Number.isNaN(Date.parse(value))) {
     return { type: "datetime", value };
   }
   return { type: "string", value };

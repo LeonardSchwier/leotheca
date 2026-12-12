@@ -377,6 +377,7 @@ function isLocalRelativeTarget(target: string): boolean {
   return !/^[a-z][a-z0-9+.-]*:/i.test(target) && !target.startsWith("//");
 }
 
+const QUOTED_TITLE_SUFFIX = /^\s+"[^"]*"$/;
 const IMAGE_MARKDOWN = /!\[([^\]]*)\]\(([^)]+)\)/g;
 
 function markLocalImageAttachments(
@@ -389,9 +390,11 @@ function markLocalImageAttachments(
     IMAGE_MARKDOWN,
     (match, alt: string, rawTarget: string) => {
       const trimmed = rawTarget.trim();
-      const withTitle = /^(\S+)(\s+"[^"]*")?$/.exec(trimmed);
-      if (!withTitle) return match;
-      const [, target, titleSuffix = ""] = withTitle;
+      const targetEnd = trimmed.search(/\s/);
+      const target = targetEnd === -1 ? trimmed : trimmed.slice(0, targetEnd);
+      const titleSuffix = targetEnd === -1 ? "" : trimmed.slice(targetEnd);
+      if (!target) return match;
+      if (titleSuffix && !QUOTED_TITLE_SUFFIX.test(titleSuffix)) return match;
       if (!isLocalRelativeTarget(target)) return match;
 
       const containedPath = resolvePathWithinWorkspace(

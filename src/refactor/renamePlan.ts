@@ -91,6 +91,46 @@ function rewriteMarkdownLinkTarget(
   return `${labelPart}${newTarget}${afterTarget}`;
 }
 
+interface MarkdownLinkMatch {
+  index: number;
+  text: string;
+  linkPart: string;
+  target: string;
+}
+
+const MARKDOWN_LINK_HEAD = /(!\[[^\]]*\]|\[[^\]]*\])\(([^)\s]+)/g;
+const WHITESPACE = /\s/;
+
+function markdownLinkEnd(content: string, from: number): number {
+  if (content[from] === ")") return from + 1;
+  let quote = from;
+  while (quote < content.length && WHITESPACE.test(content[quote])) quote += 1;
+  if (quote === from || content[quote] !== '"') return -1;
+  const close = content.indexOf('"', quote + 1);
+  return close !== -1 && content[close + 1] === ")" ? close + 2 : -1;
+}
+
+function findMarkdownLinks(content: string): MarkdownLinkMatch[] {
+  const links: MarkdownLinkMatch[] = [];
+  MARKDOWN_LINK_HEAD.lastIndex = 0;
+  let head: RegExpExecArray | null;
+  while ((head = MARKDOWN_LINK_HEAD.exec(content)) !== null) {
+    const end = markdownLinkEnd(content, head.index + head[0].length);
+    if (end === -1) {
+      MARKDOWN_LINK_HEAD.lastIndex = head.index + 1;
+      continue;
+    }
+    links.push({
+      index: head.index,
+      text: content.slice(head.index, end),
+      linkPart: head[1],
+      target: head[2],
+    });
+    MARKDOWN_LINK_HEAD.lastIndex = end;
+  }
+  return links;
+}
+
 function planMarkdownLinks(
   content: string,
   path: string,
@@ -98,14 +138,10 @@ function planMarkdownLinks(
   newPath: string,
   plan: RenamePlan,
 ): void {
-  const markdownLinkRegex =
-    /(!\[[^\]]*\]|\[[^\]]*\])\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
-
-  let match;
-  while ((match = markdownLinkRegex.exec(content)) !== null) {
-    const fullMatch = match[0];
-    const linkPart = match[1];
-    const target = match[2];
+  for (const match of findMarkdownLinks(content)) {
+    const fullMatch = match.text;
+    const linkPart = match.linkPart;
+    const target = match.target;
     const isImage = linkPart.startsWith("!");
 
     if (!markdownLinkTargetsPath(target, oldPath)) continue;

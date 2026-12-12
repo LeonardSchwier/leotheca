@@ -254,3 +254,49 @@ describe("buildExportDocument", () => {
     expect(doc).toContain("<p>hello</p>");
   });
 });
+
+describe("inlineLocalImages: tag scanning", () => {
+  const png = () => fakeImageResponse([1]);
+
+  it("finds an img tag with an angle bracket inside a quoted attribute", async () => {
+    const fetchImpl = vi.fn(async () => png());
+    const out = await inlineLocalImages(
+      '<img alt="a > b" src="asset://x/pic.png">',
+      { fetchImpl },
+    );
+    expect(out).toMatch(/src="data:image\/png;base64,/);
+    expect(out).toContain('alt="a > b"');
+  });
+
+  it("matches the tag name in any case and not a longer tag name", async () => {
+    const fetchImpl = vi.fn(async () => png());
+    const out = await inlineLocalImages(
+      '<IMG SRC="asset://x/a.png"><imgx src="asset://x/b.png">',
+      { fetchImpl },
+    );
+    expect(out).toMatch(/<IMG SRC="data:image\/png/);
+    expect(out).toContain('<imgx src="asset://x/b.png">');
+  });
+
+  it("rewrites every tag and leaves text between them alone", async () => {
+    const fetchImpl = vi.fn(async () => png());
+    const out = await inlineLocalImages(
+      "<p>one</p><img src='asset://x/a.png'>two<img src=\"asset://x/a.png\">",
+      { fetchImpl },
+    );
+    expect(out.match(/data:image\/png/g)).toHaveLength(2);
+    expect(out).toContain("<p>one</p>");
+    expect(out).toContain("two");
+  });
+
+  it("leaves a document with an unterminated tag unchanged after that point and does not hang", async () => {
+    const fetchImpl = vi.fn(async () => png());
+    const started = performance.now();
+    const head = '<img src="asset://x/a.png">';
+    const broken = `${"<img ".repeat(20000)}"`;
+    const out = await inlineLocalImages(head + broken, { fetchImpl });
+    expect(out.startsWith('<img src="data:image/png')).toBe(true);
+    expect(out.endsWith(broken)).toBe(true);
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
+});

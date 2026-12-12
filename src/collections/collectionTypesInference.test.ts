@@ -68,3 +68,51 @@ describe("inferScalar", () => {
     expect(inferScalar("1", "plain")).toEqual({ type: "number", value: 1 });
   });
 });
+
+describe("inferScalar: numbers and datetimes", () => {
+  it("accepts signed integers, decimals and leading-dot decimals only", () => {
+    for (const text of ["7", "-7", "+7", "1.5", ".5", "-.5"]) {
+      expect(inferScalar(text, "plain").type).toBe("number");
+    }
+    for (const text of ["1.", ".", "-", "1.2.3", "1e3", "--1", "1 2"]) {
+      expect(inferScalar(text, "plain").type).toBe("string");
+    }
+  });
+
+  it("accepts a datetime with optional seconds, fraction and zone", () => {
+    for (const text of [
+      "2024-01-02T10:30",
+      "2024-01-02T10:30:15",
+      "2024-01-02T10:30:15.250",
+      "2024-01-02T10:30:15Z",
+      "2024-01-02T10:30:15+01:00",
+      "2024-01-02T10:30:15-0500",
+      "2024-01-02T10:30+01:00",
+    ]) {
+      expect(inferScalar(text, "plain").type).toBe("datetime");
+    }
+  });
+
+  it("rejects a datetime with a fraction but no seconds, a bad zone or trailing text", () => {
+    for (const text of [
+      "2024-01-02T10:30.5",
+      "2024-01-02T10:30:15.",
+      "2024-01-02T10:30:15+1",
+      "2024-01-02T10:30:15Zx",
+      "2024-01-02T10:30:15 ",
+      "2024-01-02T10",
+    ]) {
+      expect(inferScalar(text, "plain").type).toBe("string");
+    }
+  });
+
+  it("answers quickly for very long digit and punctuation runs", () => {
+    const started = performance.now();
+    expect(inferScalar(`${"1".repeat(100000)}x`, "plain").type).toBe("string");
+    expect(
+      inferScalar(`2024-01-02T10:30:15.${"9".repeat(100000)}x`, "plain").type,
+    ).toBe("string");
+    expect(inferScalar(`${".".repeat(100000)}`, "plain").type).toBe("string");
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+});

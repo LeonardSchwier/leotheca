@@ -195,3 +195,35 @@ describe("buildTagTree", () => {
     expect(tree[0].children[0].children[0].paths).toEqual(["/vault/x.md"]);
   });
 });
+
+describe("extractInlineTags: tag shape", () => {
+  it("stops a tag before a trailing slash, an empty or dash-led segment", () => {
+    expect(extractInlineTags("#a/ #b//c #d/-e #f-")).toEqual([
+      "a",
+      "b",
+      "d",
+      "f-",
+    ]);
+  });
+
+  it("ignores a hash followed by a dash, a slash or nothing", () => {
+    expect(extractInlineTags("# #- #/x #-y")).toEqual([]);
+  });
+
+  it("keeps nested tags with letters, digits, underscores and dashes", () => {
+    expect(extractInlineTags("#área/ñ_1/b-2 text")).toEqual(["área/ñ_1/b-2"]);
+  });
+
+  it("finds a later tag after a rejected one on the same word", () => {
+    expect(extractInlineTags("#-a #b")).toEqual(["b"]);
+  });
+
+  it("stays fast on very long runs of tag characters", () => {
+    const started = performance.now();
+    const line = `#${"a/".repeat(50000)}-`;
+    expect(extractInlineTags(line)).toHaveLength(1);
+    expect(extractInlineTags(`#${"a-".repeat(100000)}/`)).toHaveLength(1);
+    expect(extractInlineTags("#".repeat(100000))).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(3000);
+  });
+});

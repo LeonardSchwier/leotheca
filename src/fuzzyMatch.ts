@@ -65,10 +65,7 @@ const SPECIAL_FOLDS: Record<string, string> = {
   "\u00fe": "th",
 };
 
-const SPECIAL_PATTERN = new RegExp(
-  `[${Object.keys(SPECIAL_FOLDS).join("")}]`,
-  "g",
-);
+const SPECIAL_PATTERN = /[ßæœøłđðħıþ]/g;
 
 function foldDiacritics(s: string): string {
   return s

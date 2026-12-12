@@ -587,6 +587,7 @@ The URL parser is not the security boundary. The native gate on the eventual rea
 | FR-SEARCH-005 | An older search MUST NOT publish after a newer search or workspace switch. | Given two searches, When the older resolves last, Then the newer results remain. | `src/workspace/searchOwnership.test.ts` |
 | FR-SEARCH-006 | Search sort MUST be relevance, name or modified and persist per workspace. | Given mode name, When results publish, Then they are name-sorted. | `src/workspace/fileTreeStore.test.ts` |
 | FR-SEARCH-007 | Search results MUST be ordered by the score from scoreSearchResult plus relevanceBonus in relevance mode. The bonus MUST rank an exact name above a name prefix above a word start above a mid-word hit, MUST add a capped bonus for a content hit at a word start and for repeated content hits, and MUST keep a content-only hit below a name hit. Equal scores MUST be ordered by newer first, then name, then path, independent of read completion order. | Given a name match and a body match, When scored, Then the name match ranks higher. Given `milk.md`, `milk shake.md`, `apple milk.md` and `buttermilk.md`, When searching `milk`, Then they appear in that order. | `src/workspace/searchQuery.test.ts` |
+| FR-SEARCH-008 | A search of one plain term of at least 3 characters without spaces, operators or negation MUST list, after every substring hit, up to 20 notes whose name (without extension) contains the term as a dense subsequence (score at least twice the term length minus one), ordered by that score, then name, then path. Note content MUST NOT be matched this way. | Given the term `mlk` and a note `milk list.md`, When nothing else matches, Then that note is listed. Given `mlk` and a note `my little keepsake.md`, Then it is not listed. | `src/workspace/searchQuery.test.ts`, `src/workspace/fileTreeStore.test.ts` |
 
 ### Tags (FR-TAG)
 
@@ -1039,7 +1040,7 @@ Generated from section 8 by `python3 scripts/check_master_spec.py --update-trace
 | FR-EDIT | Editor and saving | 17 | 17 | 0 | `src/app/fontSizeControls.test.ts`, `src/editor/attachments.test.ts`, `src/editor/frontmatterEdits.test.ts`, `src/editor/livePreview.test.ts`, `src/editor/slashCommands.test.ts`, `src/editor/snippets.test.ts`, `src/editor/textDiff.test.ts`, `src/editor/textDirection.test.ts`, `src/markdown/highlight.test.ts`, `src/markdown/tableCommands.test.ts`, `src/settings/workspaceSettings.test.ts`, `src/workspace/saveCoordinator.test.ts`, `src/workspace/tauriBridge.test.ts` |
 | FR-VIEW | Markdown preview | 10 | 10 | 0 | `src/editor/MarkdownPreview.concurrency.test.tsx`, `src/editor/MarkdownPreview.test.tsx`, `src/markdown/mermaid.test.ts`, `src/markdown/mermaidFigure.test.ts`, `src/markdown/mermaidSanitize.test.ts`, `src/offline.test.ts`, `src/styles/mermaid.test.ts` |
 | FR-LINK | Wikilinks, headings and blocks | 13 | 13 | 0 | `src/editor/MarkdownPreview.test.tsx`, `src/editor/blockLinkActions.test.ts`, `src/linking/BacklinksPanel.test.tsx`, `src/linking/frontmatter.test.ts`, `src/linking/store.test.ts`, `src/linking/wikiResolver.test.ts`, `src/linking/wikiSyntax.test.ts`, `src/markdown/blocks.test.ts`, `src/markdown/headings.test.ts` |
-| FR-SEARCH | Search | 7 | 7 | 0 | `src/workspace/fileTreeStore.test.ts`, `src/workspace/searchOwnership.test.ts`, `src/workspace/searchQuery.test.ts` |
+| FR-SEARCH | Search | 8 | 8 | 0 | `src/workspace/fileTreeStore.test.ts`, `src/workspace/searchOwnership.test.ts`, `src/workspace/searchQuery.test.ts` |
 | FR-TAG | Tags | 3 | 3 | 0 | `src/app/layout/ActivityRail.test.tsx`, `src/tags/tags.test.ts` |
 | FR-TASK | Task hub | 4 | 4 | 0 | `src/markdown/tasks.test.ts`, `src/tasks/taskMutation.test.ts`, `src/tasks/taskQuery.test.ts` |
 | FR-OUTLINE | Outline and breadcrumbs | 5 | 5 | 0 | `src/outline/HeadingLinkActions.test.tsx`, `src/outline/OutlinePanel.test.tsx`, `src/outline/outlineVirtualization.test.ts`, `src/outline/splitAuthority.test.ts` |
@@ -1065,7 +1066,7 @@ Generated from section 8 by `python3 scripts/check_master_spec.py --update-trace
 | FR-WID | Android widgets | 3 | 3 | 0 | `android/app/src/test/java/com/getcapacitor/myapp/WidgetResourcesUnitTest.java`, `android/app/src/test/java/com/leonardschwier/leotheca/NewNoteColdStartTrackerTest.java`, `src/workspace/fileTreeStore.test.ts` |
 | FR-CLIP | Web clipper extension | 3 | 3 | 0 | `extensions/web-clipper/clipperCore.test.js`, `extensions/web-clipper/messaging.test.js` |
 | FR-UI | Shell, UI primitives and accessibility | 12 | 10 | 2 | `src/app/App.test.tsx`, `src/app/CommandPalette.test.tsx`, `src/app/EmptyEditorState.test.tsx`, `src/app/layout/DocumentHeader.test.tsx`, `src/app/layout/adaptiveLayout.test.ts`, `src/app/useResizableSidebar.test.ts`, `src/fuzzyMatch.test.ts`, `src/ui/overlayBackButton.sheet.test.tsx`, `src/ui/overlayBackButton.test.ts`, `src/workspace/FileTree.test.tsx` |
-| **Total** | | **210** | **202** | **8** | |
+| **Total** | | **211** | **203** | **8** | |
 <!-- traceability:end -->
 
 ## 15. Coverage gaps
@@ -1127,6 +1128,7 @@ These are current behavior, recorded honestly. None was fixed by the change that
 Newest first. Each entry is `YYYY-MM-DD: what changed in behavior, contracts, formats, build or release`. See `skills/master-spec-maintenance.md`.
 
 <!-- change-log:start -->
+- 2026-12-12: CI: the Semgrep scan command moved to `scripts/semgrep-scan.sh`, which the Semgrep workflow and the pre-push gate (`scripts/verify-fast.sh`, when semgrep is installed) both run. Semgrep and CodeQL stay non-required checks. No application behavior changed.
 - 2026-12-12: Dependencies: npm minor and patch updates that do not involve the Tauri stack (`@codemirror/lang-markdown` 6.5.3, `@codemirror/view` 6.44.3, `@types/node` 22.20.8 in the root and `tests/e2e`, `dompurify` 3.5.1, `eslint` 10.17.0, `prettier` 3.10.2, `typescript-eslint` 8.75.0) and Rust `serde` 1.0.230; `flatpak/node-sources.json` and `flatpak/cargo-sources.json` regenerated. No application behavior changed.
 - 2026-12-08: CI: the workflows moved to the current action majors (checkout 7, setup-node 7, setup-python 7, setup-java 6, upload-artifact 7, download-artifact 8, cache 6, setup-android 4, action-gh-release 3), all on Node 24. No application behavior changed.
 - 2026-12-08: Dependencies and security: Rust `serde_json` 1.0.154 to 1.0.157, which clears RUSTSEC-2026-0649 and RUSTSEC-2026-0650; `flatpak/cargo-sources.json` updated to match. No application behavior changed.

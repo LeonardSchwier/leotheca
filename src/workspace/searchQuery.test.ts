@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   compareSearchResults,
+  FUZZY_NAME_MAX_RESULTS,
+  fuzzyNameQuery,
+  fuzzyNameScore,
   isExcludedDir,
   matchesSearchQuery,
   parseSearchQuery,
@@ -604,5 +607,36 @@ describe("compareSearchResults", () => {
     const backward = [...items].reverse().sort(compareSearchResults);
     expect(forward.map((i) => i.name)).toEqual(["a.md", "b.md", "c.md"]);
     expect(backward).toEqual(forward);
+  });
+});
+
+describe("fuzzyNameQuery", () => {
+  it("accepts only one positive text term of at least three characters", () => {
+    expect(fuzzyNameQuery(parseSearchQuery("mlk"))).toBe("mlk");
+    expect(fuzzyNameQuery(parseSearchQuery("ml"))).toBeNull();
+    expect(fuzzyNameQuery(parseSearchQuery("mlk list"))).toBeNull();
+    expect(fuzzyNameQuery(parseSearchQuery("mlk OR tea"))).toBeNull();
+    expect(fuzzyNameQuery(parseSearchQuery("-mlk"))).toBeNull();
+    expect(fuzzyNameQuery(parseSearchQuery("tag:mlk"))).toBeNull();
+    expect(fuzzyNameQuery(parseSearchQuery("path:mlk"))).toBeNull();
+    expect(fuzzyNameQuery(parseSearchQuery('"mlk list"'))).toBeNull();
+  });
+});
+
+describe("fuzzyNameScore", () => {
+  it("accepts a dense subsequence of the name without its extension", () => {
+    expect(fuzzyNameScore("mlk", "milk list.md")).toBeGreaterThan(0);
+    expect(fuzzyNameScore("grcery", "grocery.md")).toBeGreaterThan(0);
+  });
+
+  it("rejects scattered letters across a long name", () => {
+    expect(fuzzyNameScore("mlk", "my little keepsake.md")).toBe(-1);
+    expect(fuzzyNameScore("mdx", "readme.md")).toBe(-1);
+  });
+});
+
+describe("fuzzy name cap", () => {
+  it("is a small fixed number", () => {
+    expect(FUZZY_NAME_MAX_RESULTS).toBe(20);
   });
 });

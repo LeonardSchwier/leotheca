@@ -1775,6 +1775,78 @@ describe("runSearch: search result sort order", () => {
     ]);
   });
 
+  it("falls back to a dense subsequence of the name when nothing matches as text", async () => {
+    const ws = "/workspace";
+    findAllFiles.mockResolvedValue([
+      { name: "milk list.md", path: `${ws}/milk list.md`, isDir: false },
+      { name: "diary.md", path: `${ws}/diary.md`, isDir: false },
+    ]);
+    mockFileContents({});
+    await runSearch(ws, "mlk");
+    expect(searchResults.value?.map((e) => e.name)).toEqual(["milk list.md"]);
+  });
+
+  it("lists a fuzzy name hit after every substring hit", async () => {
+    const ws = "/workspace";
+    findAllFiles.mockResolvedValue([
+      { name: "milk list.md", path: `${ws}/milk list.md`, isDir: false },
+      { name: "diary.md", path: `${ws}/diary.md`, isDir: false },
+    ]);
+    mockFileContents({ [`${ws}/diary.md`]: "mlk" });
+    await runSearch(ws, "mlk");
+    expect(searchResults.value?.map((e) => e.name)).toEqual([
+      "diary.md",
+      "milk list.md",
+    ]);
+  });
+
+  it("does not use the fuzzy fallback for short queries, operators or note content", async () => {
+    const ws = "/workspace";
+    findAllFiles.mockResolvedValue([
+      { name: "milk list.md", path: `${ws}/milk list.md`, isDir: false },
+      { name: "diary.md", path: `${ws}/diary.md`, isDir: false },
+    ]);
+    mockFileContents({ [`${ws}/diary.md`]: "bought some mlik today" });
+    for (const q of ["mk", "mlk OR mlk", "mlk -diary", "tag:mlk"]) {
+      await runSearch(ws, q);
+      expect(searchResults.value).toEqual([]);
+    }
+    await runSearch(ws, "mlik");
+    expect(searchResults.value?.map((e) => e.name)).toEqual(["diary.md"]);
+  });
+
+  it("caps the fuzzy hits and orders them by score, name and path", async () => {
+    const ws = "/workspace";
+    const names = Array.from({ length: 50 }, (_, i) => `milk ${i}.md`);
+    findAllFiles.mockResolvedValue(
+      names.map((name) => ({ name, path: `${ws}/${name}`, isDir: false })),
+    );
+    mockFileContents({});
+    await runSearch(ws, "mlk");
+    const found = searchResults.value?.map((e) => e.name) ?? [];
+    expect(found).toHaveLength(20);
+    expect(found).toEqual(
+      [...found].sort((a, b) =>
+        a.localeCompare(b, undefined, { numeric: true }),
+      ),
+    );
+  });
+
+  it("stays fast on a large tree where nothing matches", async () => {
+    const ws = "/workspace";
+    const entries = Array.from({ length: 20000 }, (_, i) => ({
+      name: `note number ${i} about gardening.md`,
+      path: `${ws}/folder${i % 50}/note number ${i} about gardening.md`,
+      isDir: false,
+    }));
+    findAllFiles.mockResolvedValue(entries);
+    mockFileContents({});
+    const start = performance.now();
+    await runSearch(ws, "xqz");
+    expect(performance.now() - start).toBeLessThan(1500);
+    expect(searchResults.value).toEqual([]);
+  });
+
   it("sorts by name A→Z regardless of discovery order when mode is name", async () => {
     const ws = "/workspace";
     findAllFiles.mockResolvedValue([

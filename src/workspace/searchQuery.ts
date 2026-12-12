@@ -1,3 +1,5 @@
+import { fuzzyScore } from "../fuzzyMatch";
+
 export type SearchClauseKind = "text" | "path" | "tag";
 
 export interface SearchClause {
@@ -217,4 +219,23 @@ export function scoreSearchResult(
   score += (mtime ?? 0) / 1e10;
 
   return score;
+}
+
+export const FUZZY_NAME_MIN_QUERY_LENGTH = 3;
+export const FUZZY_NAME_MAX_RESULTS = 20;
+
+export function fuzzyNameQuery(query: SearchQuery): string | null {
+  if (query.length !== 1 || query[0].length !== 1) return null;
+  const clause = query[0][0];
+  if (clause.kind !== "text" || clause.negate) return null;
+  if (clause.value.length < FUZZY_NAME_MIN_QUERY_LENGTH) return null;
+  if (/\s/.test(clause.value)) return null;
+  return clause.value;
+}
+
+export function fuzzyNameScore(value: string, nameLower: string): number {
+  const dot = nameLower.lastIndexOf(".");
+  const stem = dot > 0 ? nameLower.slice(0, dot) : nameLower;
+  const score = fuzzyScore(value, stem);
+  return score >= 2 * value.length - 1 ? score : -1;
 }

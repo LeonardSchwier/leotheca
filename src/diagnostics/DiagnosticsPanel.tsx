@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { t, type MessageKey } from "../i18n";
 import { linkIndex, fileNameFromPath } from "../linking/store";
 import { requestOutlineReveal } from "../outline/outlineNavigation";
 import {
@@ -16,10 +17,10 @@ function noteTitleFromPath(path: string): string {
   return fileNameFromPath(path).replace(/\.md$/i, "");
 }
 
-const STATUS_LABEL: Record<WorkspaceLinkDiagnostic["status"], string> = {
-  broken: "Broken link",
-  "missing-heading": "Missing heading",
-  "ambiguous-heading": "Ambiguous heading",
+const STATUS_LABEL: Record<WorkspaceLinkDiagnostic["status"], MessageKey> = {
+  broken: "diagnostics.status.broken",
+  "missing-heading": "diagnostics.status.missingHeading",
+  "ambiguous-heading": "diagnostics.status.ambiguousHeading",
 };
 
 export function DiagnosticsPanel({
@@ -43,31 +44,33 @@ export function DiagnosticsPanel({
   }
 
   return (
-    <section class="diagnostics-panel" aria-label="Link Diagnostics">
+    <section class="diagnostics-panel" aria-label={t("diagnostics.heading")}>
       <div class="diagnostics-header">
-        <h2 class="diagnostics-heading">Link Diagnostics</h2>
+        <h2 class="diagnostics-heading">{t("diagnostics.heading")}</h2>
         <span class="diagnostics-count">{diagnostics.length}</span>
       </div>
       {diagnostics.length === 0 ? (
-        <p class="empty-hint">
-          No broken or ambiguous links found in this workspace.
-        </p>
+        <p class="empty-hint">{t("diagnostics.empty")}</p>
       ) : (
-        <ul class="diagnostics-list" aria-label="Link diagnostics">
+        <ul class="diagnostics-list" aria-label={t("diagnostics.listLabel")}>
           {diagnostics.map((diagnostic) => {
             const sourceTitle = noteTitleFromPath(diagnostic.sourcePath);
-            const statusLabel = STATUS_LABEL[diagnostic.status];
+            const statusLabel = t(STATUS_LABEL[diagnostic.status]);
             const candidateNote =
               diagnostic.status === "ambiguous-heading" &&
               diagnostic.candidateHeadings
-                ? ` (${diagnostic.candidateHeadings.length} candidates)`
+                ? ` ${t("diagnostics.candidates", { count: diagnostic.candidateHeadings.length })}`
                 : "";
             return (
               <li key={diagnostic.id} class="diagnostics-item">
                 <button
                   class="diagnostics-row"
                   onClick={() => void handleSelect(diagnostic)}
-                  aria-label={`${statusLabel}: ${diagnostic.linkText}, in ${sourceTitle}`}
+                  aria-label={t("diagnostics.rowLabel", {
+                    status: statusLabel,
+                    link: diagnostic.linkText,
+                    note: sourceTitle,
+                  })}
                 >
                   <span
                     class={`diagnostics-badge diagnostics-badge-${diagnostic.status}`}
@@ -82,8 +85,7 @@ export function DiagnosticsPanel({
                 </button>
                 {openErrorId === diagnostic.id && (
                   <p class="diagnostics-error-message" role="alert">
-                    Couldn't open "{sourceTitle}": it may have been moved,
-                    renamed, or deleted.
+                    {t("sidebar.openFailed", { name: sourceTitle })}
                   </p>
                 )}
               </li>

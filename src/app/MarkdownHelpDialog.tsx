@@ -1,4 +1,5 @@
 import { KEYBOARD_SHORTCUTS } from "./shortcuts";
+import { t } from "../i18n";
 
 interface MarkdownHelpDialogProps {
   onClose: () => void;
@@ -67,7 +68,9 @@ export function MarkdownHelpDialog({ onClose }: MarkdownHelpDialogProps) {
                 <td>
                   <code>{shortcut.keys}</code>
                 </td>
-                <td class="markdown-help-result">{shortcut.description}</td>
+                <td class="markdown-help-result">
+                  {t(shortcut.descriptionKey)}
+                </td>
               </tr>
             ))}
           </tbody>

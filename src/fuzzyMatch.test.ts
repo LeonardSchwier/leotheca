@@ -122,4 +122,19 @@ describe("fuzzyFilter", () => {
     const result = fuzzyFilter("MY", notes, (n) => n.name);
     expect(result.length).toBeGreaterThanOrEqual(2);
   });
+
+  it("folds ligatures and special letters", () => {
+    expect(fuzzyScore("strasse", "Stra\u00dfe")).toBeGreaterThan(0);
+    expect(fuzzyScore("lodz", "\u0141\u00f3d\u017a")).toBeGreaterThan(0);
+    expect(fuzzyScore("aesop", "\u00c6sop")).toBeGreaterThan(0);
+    expect(fuzzyScore("coeur", "c\u0153ur")).toBeGreaterThan(0);
+    expect(fuzzyScore("kobenhavn", "K\u00f8benhavn")).toBeGreaterThan(0);
+    expect(fuzzyScore("dong", "\u0110ong")).toBeGreaterThan(0);
+    expect(
+      fuzzyScore("hafnarfjordur", "Hafnarfj\u00f6r\u00f0ur"),
+    ).toBeGreaterThan(0);
+    expect(fuzzyScore("thor", "\u00deor")).toBeGreaterThan(0);
+    expect(fuzzyScore("istanbul", "\u0131stanbul")).toBeGreaterThan(0);
+    expect(fuzzyScore("hal", "\u0127al")).toBeGreaterThan(0);
+  });
 });

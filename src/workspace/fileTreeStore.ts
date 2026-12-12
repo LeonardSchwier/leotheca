@@ -24,9 +24,11 @@ import type { SortOrder, SearchSortMode } from "../settings/workspaceSettings";
 import { linkIndex } from "../linking/store";
 import {
   isExcludedDir,
+  compareSearchResults,
   matchesSearchQuery,
   parseSearchQuery,
   queryNeedsContentForScoring,
+  relevanceBonus,
   scoreSearchResult,
 } from "./searchQuery";
 import { mapWithConcurrency } from "./concurrency";
@@ -638,14 +640,15 @@ export async function runSearch(rootPath: string, query: string) {
             : null;
           scoredResults.push({
             entry,
-            score: scoreSearchResult(
-              parsed,
-              nameLower,
-              pathLower,
-              tagsLower,
-              contentLower,
-              entry.mtime,
-            ),
+            score:
+              scoreSearchResult(
+                parsed,
+                nameLower,
+                pathLower,
+                tagsLower,
+                contentLower,
+                entry.mtime,
+              ) + relevanceBonus(parsed, nameLower, contentLower),
           });
         } else {
           scoredResults.push({ entry, score: 0 });
@@ -654,7 +657,12 @@ export async function runSearch(rootPath: string, query: string) {
     );
     if (!isCurrent()) return;
     if (searchSortMode === "relevance") {
-      scoredResults.sort((a, b) => b.score - a.score);
+      scoredResults.sort((a, b) =>
+        compareSearchResults(
+          { ...a.entry, score: a.score },
+          { ...b.entry, score: b.score },
+        ),
+      );
     } else if (searchSortMode === "name") {
       scoredResults.sort((a, b) =>
         a.entry.name.localeCompare(b.entry.name, undefined, {

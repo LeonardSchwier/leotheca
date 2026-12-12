@@ -218,3 +218,89 @@ export function scoreSearchResult(
 
   return score;
 }
+
+const WORD_CHAR = /[\p{L}\p{N}_]/u;
+const MAX_COUNTED_OCCURRENCES = 5;
+
+function isWordStart(text: string, index: number): boolean {
+  return index === 0 || !WORD_CHAR.test(text[index - 1]);
+}
+
+function hasWordStartMatch(text: string, value: string): boolean {
+  let from = 0;
+  for (;;) {
+    const at = text.indexOf(value, from);
+    if (at === -1) return false;
+    if (isWordStart(text, at)) return true;
+    from = at + 1;
+  }
+}
+
+function countOccurrences(text: string, value: string, cap: number): number {
+  let count = 0;
+  let from = 0;
+  while (count < cap) {
+    const at = text.indexOf(value, from);
+    if (at === -1) break;
+    count++;
+    from = at + value.length;
+  }
+  return count;
+}
+
+function stemOf(nameLower: string): string {
+  const dot = nameLower.lastIndexOf(".");
+  return dot > 0 ? nameLower.slice(0, dot) : nameLower;
+}
+
+export function relevanceBonus(
+  query: SearchQuery,
+  nameLower: string,
+  contentLower: string | null,
+): number {
+  const stem = stemOf(nameLower);
+  let bonus = 0;
+  for (const group of query) {
+    for (const clause of group) {
+      if (clause.negate || clause.kind !== "text") continue;
+      const { value } = clause;
+      if (nameLower.includes(value)) {
+        if (stem === value || nameLower === value) bonus += 4;
+        else if (nameLower.startsWith(value)) bonus += 3;
+        else if (hasWordStartMatch(nameLower, value)) bonus += 2;
+      } else if (contentLower !== null && contentLower.includes(value)) {
+        if (hasWordStartMatch(contentLower, value)) bonus += 1;
+        const count = countOccurrences(
+          contentLower,
+          value,
+          MAX_COUNTED_OCCURRENCES,
+        );
+        bonus += (count - 1) * 0.2;
+      }
+    }
+  }
+  return bonus;
+}
+
+export interface RankedSearchResult {
+  score: number;
+  mtime?: number | undefined;
+  name: string;
+  path: string;
+}
+
+export function compareSearchResults(
+  a: RankedSearchResult,
+  b: RankedSearchResult,
+): number {
+  if (a.score !== b.score) return b.score - a.score;
+  const byTime = (b.mtime ?? 0) - (a.mtime ?? 0);
+  if (byTime !== 0) return byTime;
+  const byName = a.name.localeCompare(b.name, undefined, {
+    sensitivity: "base",
+    numeric: true,
+    caseFirst: "lower",
+  });
+  if (byName !== 0) return byName;
+  return a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
+}

@@ -222,12 +222,12 @@ Items that wait for access or a decision outside the repository.
 ## Implemented
 
 - ✅ **Format the whole tree once**: About 333 tracked files are not prettier clean, and the Rules format check covers changed files only, so touching one forces a full reformat and a noisy diff. Run prettier over the tree in one mechanical commit, add its hash to .git-blame-ignore-revs, prove with the full gate that nothing changed behavior, and keep the tree clean afterwards.
-  <!-- agent-state: {"schema":1,"id":"rm-59654f77300d18d3","state":"done","touch":["ROADMAP.md"],"resources":["roadmap-ledger"],"note":"Already shipped on main: whole tree formatted (aebfbee0), its hash is in .git-blame-ignore-revs; prettier --check . is clean.","completed_at":"2026-12-12T11:05:29Z","completed_by":"claude-20261212-w2b","branch":"agent/rm-59654f77300d18d3/1926a980bfe9"} -->
+  <!-- agent-state: {"schema":1,"id":"rm-59654f77300d18d3","state":"done","touch":["ROADMAP.md"],"resources":["roadmap-ledger"],"note":"Already shipped on main: whole tree formatted (aebfbee0, CI 42412483052), its hash is in .git-blame-ignore-revs; prettier --check . is clean.","completed_at":"2026-12-12T11:05:29Z","completed_by":"claude-20261212-w2b","branch":"agent/rm-59654f77300d18d3/1926a980bfe9"} -->
   Agent: completed by claude-20261212-w2b | item: rm-59654f77300d18d3
 
 
 - ✅ **Remove two small frictions in hooks and Dependabot**: The pre-push hook treats only ROADMAP.md and .agents/handoffs as metadata, so a push touching .agents/reviews needs node_modules in a control worktree. Count all of .agents as metadata. Move Dependabot to monthly and grouped so its pull requests stop failing the repository rules every week.
-  <!-- agent-state: {"schema":1,"id":"rm-e89c615eed5adbfc","state":"done","touch":["ROADMAP.md"],"resources":["roadmap-ledger"],"note":"Already shipped on main: hooks/pre-push METADATA_RE covers the metadata paths and every ecosystem in .github/dependabot.yml is monthly and grouped (306f3f91).","completed_at":"2026-12-12T11:05:15Z","completed_by":"claude-20261212-a","branch":"agent/rm-e89c615eed5adbfc/d00637f14eef"} -->
+  <!-- agent-state: {"schema":1,"id":"rm-e89c615eed5adbfc","state":"done","touch":["ROADMAP.md"],"resources":["roadmap-ledger"],"note":"Already shipped on main: hooks/pre-push METADATA_RE covers the metadata paths and every ecosystem in .github/dependabot.yml is monthly and grouped (306f3f91, CI 42414277983).","completed_at":"2026-12-12T11:05:15Z","completed_by":"claude-20261212-a","branch":"agent/rm-e89c615eed5adbfc/d00637f14eef"} -->
   Agent: completed by claude-20261212-a | item: rm-e89c615eed5adbfc
 
 

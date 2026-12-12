@@ -50,7 +50,9 @@ Items with an owner. An expired lease means the item can be recovered.
 - ⬜ **Translate the editor, dialogs, menus, command palette and published error texts**: After the settings and sidebar slice, move the remaining surfaces onto `t()` one surface group per session, including the text the settings store publishes through `workspaceSelectionError`, which the Welcome dialog still shows in English. Plural rules and date or number formatting stay out until a catalog needs them.
 
 
-- ⬜ **Translate the Settings and sidebar texts that other files own**: With German active, the Settings panel and the sidebar still show English for the shortcut names and key labels, the Link Diagnostics list in Health, the "Open with" steps, the workspace icon names in the profile select, and the Cancel button of the name prompts and of the shared confirm dialog.
+- 🚧 **Translate the Settings and sidebar texts that other files own**: With German active, the Settings panel and the sidebar still show English for the shortcut names and key labels, the Link Diagnostics list in Health, the "Open with" steps, the workspace icon names in the profile select, and the Cancel button of the name prompts and of the shared confirm dialog.
+  <!-- agent-state: {"schema":1,"id":"rm-7af92ee3169469c9","state":"claimed","touch":[".agents/handoffs","CHANGELOG.md","master-spec.md","spec","src/app","src/diagnostics","src/i18n","src/settings","src/workspace/NamePrompt.test.tsx","src/workspace/NamePrompt.tsx","tests/e2e/tests"],"resources":["ui-i18n"],"owner":"claude-code-i18n-20261212T114419Z-9b0620be","token":"94524f1205229cdb145745a2f38ae9fa","branch":"agent/rm-7af92ee3169469c9/94524f120522","claimed_at":"2026-12-12T11:44:19Z","heartbeat_at":"2026-12-12T11:44:19Z","lease_until":"2026-12-12T13:14:19Z"} -->
+  Agent: claude-code-i18n-20261212T114419Z-9b0620be | item: rm-7af92ee3169469c9 | lease until: 2026-12-12T13:14:19Z
 
   <details>
   <summary>Why and scope</summary>

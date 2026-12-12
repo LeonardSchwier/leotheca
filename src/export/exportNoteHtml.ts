@@ -56,8 +56,7 @@ export async function inlineLocalImages(
   if (dataUriBySrc.size === 0) return html;
 
   const SRC_ATTR = /src\s*=\s*("([^"]*)"|'([^']*)')/gi;
-  const IMG_TAG = /<img\b(?:[^>'"]|"[^"]*"|'[^']*')*>/gi;
-  return html.replace(IMG_TAG, (tag) => {
+  return replaceImgTags(html, (tag) => {
     let srcMatch: RegExpExecArray | null = null;
     SRC_ATTR.lastIndex = 0;
     let candidate: RegExpExecArray | null;
@@ -78,6 +77,43 @@ export async function inlineLocalImages(
       tag.slice(valueOffset + valueWithQuotes.length)
     );
   });
+}
+
+const IMG_TAG_START = /<img\b/gi;
+
+function imgTagEnd(html: string, from: number): number {
+  let index = from;
+  while (index < html.length) {
+    const char = html[index];
+    if (char === ">") return index + 1;
+    if (char === '"' || char === "'") {
+      const close = html.indexOf(char, index + 1);
+      if (close === -1) return -1;
+      index = close + 1;
+    } else {
+      index += 1;
+    }
+  }
+  return -1;
+}
+
+function replaceImgTags(
+  html: string,
+  replacer: (tag: string) => string,
+): string {
+  let result = "";
+  let copiedUpTo = 0;
+  IMG_TAG_START.lastIndex = 0;
+  let start: RegExpExecArray | null;
+  while ((start = IMG_TAG_START.exec(html))) {
+    const end = imgTagEnd(html, start.index + start[0].length);
+    if (end === -1) break;
+    result += html.slice(copiedUpTo, start.index);
+    result += replacer(html.slice(start.index, end));
+    copiedUpTo = end;
+    IMG_TAG_START.lastIndex = end;
+  }
+  return result + html.slice(copiedUpTo);
 }
 
 export function buildExportDocument(title: string, bodyHtml: string): string {

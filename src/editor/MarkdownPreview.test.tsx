@@ -331,6 +331,33 @@ describe("MarkdownPreview: local image attachments", () => {
     );
   });
 
+  it("does not resolve a local image target followed by something other than a quoted title", () => {
+    render(
+      <MarkdownPreview
+        source={'![a](cat.png extra) ![b](cat.png "t" x) ![c](cat.png "open)'}
+        notePath="/vault/notes/today.md"
+      />,
+    );
+    expect(fileSrc).not.toHaveBeenCalled();
+  });
+
+  it("resolves a local image whose target is separated from its title by a tab", async () => {
+    vi.mocked(fileSrc).mockResolvedValue(
+      "asset://localhost/vault/notes/cat.png",
+    );
+    const { container } = render(
+      <MarkdownPreview
+        source={'![a cat](cat.png\t"My cat")'}
+        notePath="/vault/notes/today.md"
+      />,
+    );
+    await waitFor(() =>
+      expect(container.querySelector("img")?.getAttribute("title")).toBe(
+        "My cat",
+      ),
+    );
+  });
+
   it("does not resolve an absolute http(s) image link", () => {
     const { container } = render(
       <MarkdownPreview

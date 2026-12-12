@@ -79,11 +79,6 @@
       "count": 1
     }
   },
-  "src/collections/collectionTypesInference.ts": {
-    "security/detect-unsafe-regex": {
-      "count": 2
-    }
-  },
   "src/editor/ImageViewer.tsx": {
     "no-restricted-imports": {
       "count": 1
@@ -121,28 +116,10 @@
     },
     "security/detect-non-literal-regexp": {
       "count": 1
-    },
-    "security/detect-unsafe-regex": {
-      "count": 1
-    }
-  },
-  "src/editor/attachments.ts": {
-    "security/detect-unsafe-regex": {
-      "count": 1
-    }
-  },
-  "src/editor/frontmatterEdits.ts": {
-    "security/detect-unsafe-regex": {
-      "count": 1
     }
   },
   "src/editorGroups/SplitSeparator.tsx": {
     "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/export/exportNoteHtml.ts": {
-    "security/detect-unsafe-regex": {
       "count": 1
     }
   },
@@ -221,11 +198,6 @@
       "count": 1
     }
   },
-  "src/refactor/renamePlan.ts": {
-    "security/detect-unsafe-regex": {
-      "count": 1
-    }
-  },
   "src/settings/SettingsPanel.tsx": {
     "no-restricted-imports": {
       "count": 1
@@ -254,11 +226,6 @@
   "src/tags/TagsPanel.test.tsx": {
     "no-restricted-globals": {
       "count": 3
-    }
-  },
-  "src/tags/tags.ts": {
-    "security/detect-unsafe-regex": {
-      "count": 1
     }
   },
   "src/workspace/FileContextMenu.test.tsx": {

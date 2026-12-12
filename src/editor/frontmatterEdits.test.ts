@@ -174,3 +174,33 @@ describe("source-preserving frontmatter property edits", () => {
     );
   });
 });
+
+describe("frontmatter block detection", () => {
+  it("needs a newline after the opening delimiter and a delimiter line to close", () => {
+    expect(frontmatterBodyStart("---title: x\n---\nBody")).toBe(0);
+    expect(frontmatterBodyStart("--- \ntitle: x\n---\nBody")).toBe(0);
+    expect(frontmatterBodyStart("---\ntitle: x\nBody")).toBe(0);
+  });
+
+  it("ends the block at the first closing delimiter, with or without a trailing newline", () => {
+    const withBody = "---\na: 1\n---\nBody\n---\n";
+    expect(frontmatterBodyStart(withBody)).toBe("---\na: 1\n---\n".length);
+    expect(frontmatterBodyStart("---\na: 1\n---")).toBe(12);
+    expect(frontmatterBodyStart("---\r\na: 1\r\n---\r\nBody")).toBe(
+      "---\r\na: 1\r\n---\r\n".length,
+    );
+  });
+
+  it("does not treat an empty block without a separating newline as frontmatter", () => {
+    expect(frontmatterBodyStart("---\n---\nBody")).toBe(0);
+    expect(frontmatterBodyStart("---\n\n---\nBody")).toBe(9);
+  });
+
+  it("answers quickly for a huge note without a closing delimiter", () => {
+    const started = performance.now();
+    const source = `---\n${"key: value\n".repeat(100000)}`;
+    expect(frontmatterBodyStart(source)).toBe(0);
+    expect(frontmatterBodyStart(`---\n${"\n--".repeat(100000)}`)).toBe(0);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+});

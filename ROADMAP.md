@@ -183,6 +183,8 @@ Items that wait for access or a decision outside the repository.
 
 - ⬜ **Optional per-note lock**: An opt-in flag on a note that hides its body from in-app views, the API, and any plugin/editor until the user unlocks it. The plaintext file on disk stays the user's, unchanged; the flag is a local metadata bit on the note, with no network, no account, no proprietary layer. (Competitor scan, Market Solution #3 changelog 3.8.4, 2026-11-26)
 
+- ⬜ **Note title in file name**: A global toggle that appends the note's title to its markdown file name (e.g. `2026-12-02-meeting-notes.md`), keeping the plain-file, portable format. Off by default; a local preference with no server, no account, no proprietary lock-in. (Competitor scan, Market Solution #3 changelog 3.8.4, 2026-11-27)
+
 - ⬜ **Default template for new notes**: A setting that picks a template file (a plain markdown file in the user's own vault) applied automatically whenever a blank note is created: from "New note", the file explorer, or a link to a note that does not exist yet. Pure plain-file functionality, off by default, no network, no account; it reuses the template convention already in Quick Capture. (Competitor scan, Market Solution #2 changelog 1.16.0, 2026-12-02)
 
 - ⬜ **Date/time property picker and format settings**: A calendar plus time picker for date and time properties that follows the theme, with local settings for date format, first day of week, 24-hour time, and digit script. The values stay in the note's frontmatter as plain text the user owns; the picker and formatting are local-only convenience with no proprietary store. (Competitor scan, Market Solution #2 changelog 1.16.0, 2026-12-02)

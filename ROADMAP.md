@@ -138,7 +138,9 @@ Items with an owner. An expired lease means the item can be recovered.
 
   </details>
 
-- ⬜ **Remove the non-literal RegExp constructions**: 3 `new RegExp` calls in 2 files are suppressed for `security/detect-non-literal-regexp`. Their inputs were reviewed as escaped (search query) or a matched HTML tag name; replace them with literal patterns or string matching so the suppressions can go.
+- 🚧 **Remove the non-literal RegExp constructions**: 3 `new RegExp` calls in 2 files are suppressed for `security/detect-non-literal-regexp`. Their inputs were reviewed as escaped (search query) or a matched HTML tag name; replace them with literal patterns or string matching so the suppressions can go.
+  <!-- agent-state: {"schema":1,"id":"rm-23e3d8bcd1198379","state":"claimed","touch":["CHANGELOG.md","eslint-suppressions.json","master-spec.md","src/editor/MarkdownPreview.test.tsx","src/editor/MarkdownPreview.tsx","src/markdown/tables.test.ts","src/markdown/tables.ts"],"resources":["search-highlight"],"owner":"claude-code-20261212T114424Z-fd92ee09","token":"c7f31a5e0a7d9586d96263e6b85cd305","branch":"agent/rm-23e3d8bcd1198379/c7f31a5e0a7d","claimed_at":"2026-12-12T11:45:02Z","heartbeat_at":"2026-12-12T11:45:02Z","lease_until":"2026-12-12T13:15:02Z"} -->
+  Agent: claude-code-20261212T114424Z-fd92ee09 | item: rm-23e3d8bcd1198379 | lease until: 2026-12-12T13:15:02Z
 
   <details>
   <summary>Details</summary>

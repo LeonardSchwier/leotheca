@@ -1775,6 +1775,29 @@ describe("runSearch: search result sort order", () => {
     ]);
   });
 
+  it("ranks an exact or prefix name hit above a mid-word name hit and breaks ties by name", async () => {
+    const ws = "/workspace";
+    const files = [
+      "zebra milk.md",
+      "buttermilk.md",
+      "milk.md",
+      "milk shake.md",
+      "apple milk.md",
+    ];
+    findAllFiles.mockResolvedValue(
+      files.map((name) => ({ name, path: `${ws}/${name}`, isDir: false })),
+    );
+    mockFileContents({});
+    await runSearch(ws, "milk");
+    expect(searchResults.value?.map((e) => e.name)).toEqual([
+      "milk.md",
+      "milk shake.md",
+      "apple milk.md",
+      "zebra milk.md",
+      "buttermilk.md",
+    ]);
+  });
+
   it("sorts by name A→Z regardless of discovery order when mode is name", async () => {
     const ws = "/workspace";
     findAllFiles.mockResolvedValue([

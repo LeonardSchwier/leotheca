@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  compareSearchResults,
   isExcludedDir,
   matchesSearchQuery,
   parseSearchQuery,
+  relevanceBonus,
   scoreSearchResult,
   type SearchContext,
 } from "./searchQuery";
@@ -529,5 +531,78 @@ describe("scoreSearchResult", () => {
       undefined,
     );
     expect(score).toBe(10);
+  });
+});
+
+describe("relevanceBonus", () => {
+  const q = parseSearchQuery("milk");
+
+  it("ranks an exact name above a name prefix above a word start above a mid-word hit", () => {
+    const exact = relevanceBonus(q, "milk.md", null);
+    const prefix = relevanceBonus(q, "milk list.md", null);
+    const wordStart = relevanceBonus(q, "oat milk.md", null);
+    const middle = relevanceBonus(q, "buttermilk.md", null);
+    expect(exact).toBeGreaterThan(prefix);
+    expect(prefix).toBeGreaterThan(wordStart);
+    expect(wordStart).toBeGreaterThan(middle);
+    expect(middle).toBe(0);
+  });
+
+  it("gives a content hit at a word start more than one inside a word", () => {
+    expect(relevanceBonus(q, "a.md", "got some milk")).toBeGreaterThan(
+      relevanceBonus(q, "a.md", "got buttermilk"),
+    );
+  });
+
+  it("rewards repeated content hits but only up to a cap", () => {
+    const once = relevanceBonus(q, "a.md", "milk");
+    const thrice = relevanceBonus(q, "a.md", "milk milk milk");
+    const many = relevanceBonus(q, "a.md", "milk ".repeat(50));
+    const capped = relevanceBonus(q, "a.md", "milk ".repeat(5));
+    expect(thrice).toBeGreaterThan(once);
+    expect(many).toBe(capped);
+  });
+
+  it("never lets a content-only hit outrank a plain name hit", () => {
+    const best = relevanceBonus(q, "a.md", "milk ".repeat(50));
+    expect(2 + best).toBeLessThan(10);
+  });
+
+  it("ignores negated, path and tag clauses", () => {
+    expect(
+      relevanceBonus(
+        parseSearchQuery("-milk path:milk tag:milk"),
+        "milk.md",
+        "milk",
+      ),
+    ).toBe(0);
+  });
+});
+
+describe("compareSearchResults", () => {
+  const base = { score: 5, mtime: 100, name: "b.md", path: "x/b.md" };
+
+  it("orders by score, then newer, then name, then path", () => {
+    expect(compareSearchResults({ ...base, score: 6 }, base)).toBeLessThan(0);
+    expect(compareSearchResults({ ...base, mtime: 200 }, base)).toBeLessThan(0);
+    expect(compareSearchResults({ ...base, name: "a.md" }, base)).toBeLessThan(
+      0,
+    );
+    expect(
+      compareSearchResults({ ...base, path: "a/b.md" }, base),
+    ).toBeLessThan(0);
+    expect(compareSearchResults(base, { ...base })).toBe(0);
+  });
+
+  it("gives the same order for any input order of equal scores", () => {
+    const items = ["c", "a", "b"].map((n) => ({
+      ...base,
+      name: `${n}.md`,
+      path: `${n}.md`,
+    }));
+    const forward = [...items].sort(compareSearchResults);
+    const backward = [...items].reverse().sort(compareSearchResults);
+    expect(forward.map((i) => i.name)).toEqual(["a.md", "b.md", "c.md"]);
+    expect(backward).toEqual(forward);
   });
 });

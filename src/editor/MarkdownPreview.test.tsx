@@ -197,6 +197,31 @@ describe("MarkdownPreview: search-query highlighting", () => {
     expect(container.querySelectorAll(".search-highlight").length).toBe(3);
   });
 
+  it("treats regular-expression characters in the query as literal text", () => {
+    const { container } = render(
+      <MarkdownPreview source="a.b a+b (x) axb" searchQuery="a.b" />,
+    );
+    const highlights = container.querySelectorAll(".search-highlight");
+    expect(highlights.length).toBe(1);
+    expect(highlights[0].textContent).toBe("a.b");
+    const grouped = render(
+      <MarkdownPreview source="call f(x) and [y]+ now" searchQuery="(x)" />,
+    );
+    expect(grouped.container.querySelectorAll(".search-highlight").length).toBe(
+      1,
+    );
+  });
+
+  it("finishes quickly on a long adversarial input and nested-quantifier query", () => {
+    const source = `${"a".repeat(50000)}!`;
+    const started = performance.now();
+    const { container } = render(
+      <MarkdownPreview source={source} searchQuery="(a+)+$" />,
+    );
+    expect(container.querySelector(".search-highlight")).toBeNull();
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
+
   it("does not split an HTML character reference like &amp; when the query matches inside it", () => {
     const { container } = render(
       <MarkdownPreview source="AT&T reported" searchQuery="amp" />,

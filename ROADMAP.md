@@ -123,7 +123,7 @@ Items that wait for access or a decision outside the repository.
   <details>
   <summary>Details</summary>
 
-  Leotheca's note-content search (searchQuery.ts) is a plain substring match, a typo or mistyped query returns nothing, while the quick-switcher/link-suggester (fuzzyMatch.ts) already does word-start subsequence matching with diacritic folding. Extending the note-content search path with the same fuzzy/relevance ranking is an offline improvement to an existing feature with no new convention and no proprietary store.
+  Leotheca's note-content search (searchQuery.ts) is a plain substring match, a typo or mistyped query returns nothing, while the quick-switcher/link-suggester (fuzzyMatch.ts) already does word-start subsequence matching with diacritic folding. Extending the note-content search path with the same fuzzy/relevance ranking is an offline improvement to an existing feature with no new convention and no proprietary store. Done so far: relevance ranking (#178) and the name-only subsequence fallback. Open: typo tolerance for note content.
 
   </details>
 

@@ -1128,6 +1128,7 @@ These are current behavior, recorded honestly. None was fixed by the change that
 Newest first. Each entry is `YYYY-MM-DD: what changed in behavior, contracts, formats, build or release`. See `skills/master-spec-maintenance.md`.
 
 <!-- change-log:start -->
+- 2026-12-12: CI: the Semgrep scan command moved to `scripts/semgrep-scan.sh`, which the Semgrep workflow and the pre-push gate (`scripts/verify-fast.sh`, when semgrep is installed) both run. Semgrep and CodeQL stay non-required checks. No application behavior changed.
 - 2026-12-12: Dependencies: npm minor and patch updates that do not involve the Tauri stack (`@codemirror/lang-markdown` 6.5.3, `@codemirror/view` 6.44.3, `@types/node` 22.20.8 in the root and `tests/e2e`, `dompurify` 3.5.1, `eslint` 10.17.0, `prettier` 3.10.2, `typescript-eslint` 8.75.0) and Rust `serde` 1.0.230; `flatpak/node-sources.json` and `flatpak/cargo-sources.json` regenerated. No application behavior changed.
 - 2026-12-08: CI: the workflows moved to the current action majors (checkout 7, setup-node 7, setup-python 7, setup-java 6, upload-artifact 7, download-artifact 8, cache 6, setup-android 4, action-gh-release 3), all on Node 24. No application behavior changed.
 - 2026-12-08: Dependencies and security: Rust `serde_json` 1.0.154 to 1.0.157, which clears RUSTSEC-2026-0649 and RUSTSEC-2026-0650; `flatpak/cargo-sources.json` updated to match. No application behavior changed.

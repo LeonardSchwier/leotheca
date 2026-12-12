@@ -26,6 +26,12 @@ run "eslint" node_modules/.bin/eslint .
 run "vitest (full)" node_modules/.bin/vitest run --reporter=dot
 run "version consistency" node scripts/checkVersion.js
 
+if command -v semgrep >/dev/null 2>&1; then
+  run "semgrep" scripts/semgrep-scan.sh
+else
+  echo "  verify: semgrep skipped, not installed (pip install semgrep==1.184.0); CI job Semgrep is the backstop"
+fi
+
 if command -v python3 >/dev/null 2>&1; then
   run "ledger validation" python3 scripts/agent_ledger.py --root . list >/dev/null
   if git rev-parse --verify --quiet origin/main >/dev/null; then

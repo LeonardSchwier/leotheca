@@ -13,8 +13,6 @@ export interface MarkdownAssociation {
 export interface OpenWithStep {
   target: string;
   summary: string;
-  // Catalog keys of the same two texts. The English strings above stay for
-  // the Rust mirror and the tests; the Settings panel renders the keys.
   targetKey: MessageKey;
   summaryKey: MessageKey;
 }

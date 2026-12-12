@@ -52,6 +52,24 @@ function isWordChar(c: string): boolean {
   return /[a-z0-9_]/i.test(c);
 }
 
+const SPECIAL_FOLDS: Record<string, string> = {
+  "\u00df": "ss",
+  "\u00e6": "ae",
+  "\u0153": "oe",
+  "\u00f8": "o",
+  "\u0142": "l",
+  "\u0111": "d",
+  "\u00f0": "d",
+  "\u0127": "h",
+  "\u0131": "i",
+  "\u00fe": "th",
+};
+
+const SPECIAL_PATTERN = /[ßæœøłđðħıþ]/g;
+
 function foldDiacritics(s: string): string {
-  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(SPECIAL_PATTERN, (c) => SPECIAL_FOLDS[c]);
 }

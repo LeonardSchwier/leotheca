@@ -218,6 +218,16 @@ Items that wait for access or a decision outside the repository.
 
 - ⬜ **Vault creation: copy settings, plugins, themes, snippets and hotkeys**: When creating a new vault, offer to copy settings, plugins, themes, snippets and hotkeys from an existing one. The settings are plain JSON/TOML files the user already owns, so copying them keeps data local and reusable. (Competitor scan, Market Solution #2 changelog 1.16.0, 2026-12-02)
 
+- ⬜ **Mobile: tab switching by swiping**: Swipe horizontally to switch between open tabs, a standard mobile gesture pattern. Pure UI improvement, no new format or convention. (Competitor scan, Market Solution #2 changelog 1.16.1 Mobile, 2026-12-09)
+
+- ⬜ **Mobile: navigation bar customization**: Settings → Interface → Navigation lets users choose and reorder bottom navigation buttons. User control over their own interface, improves accessibility. (Competitor scan, Market Solution #2 changelog 1.16.1 Mobile, 2026-12-09)
+
+- ⬜ **Mobile: editor toolbar customization**: Settings → Interface → Editor toolbar allows users to configure which buttons appear in the editing toolbar. User control, no new format. (Competitor scan, Market Solution #2 changelog 1.16.1 Mobile, 2026-12-09)
+
+- ⬜ **Mobile: contextual editing toolbar buttons**: Context-aware buttons appear in the editing toolbar based on cursor location (inside table, code block, callout, etc.). Reduces friction for common editing tasks. (Competitor scan, Market Solution #2 changelog 1.16.1 Mobile, 2026-12-09)
+
+- ⬜ **Mobile: quick actions (Rename, Move, Delete)**: Quick action menu for common file operations. UX improvement, operates on plain files. (Competitor scan, Market Solution #2 changelog 1.16.1 Mobile, 2026-12-09)
+
 ## Implemented
 
 - ✅ **Run the e2e smoke suite in the pre-push gate and retire the old UI script**: scripts/verify-fast.sh already runs e2e when a root `test:e2e` script exists, but package.json has none, so the gate skips it. Add `"test:e2e": "npm --prefix tests/e2e test"`, correct hooks/README.md, and delete tests/ui once every journey it covers exists in tests/e2e.

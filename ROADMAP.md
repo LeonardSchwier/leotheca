@@ -129,16 +129,6 @@ Items with an owner. An expired lease means the item can be recovered.
 
   </details>
 
-- 🚧 **Rewrite the reviewed unsafe-regex suppressions**: 8 regular expressions in 7 files trip `security/detect-unsafe-regex` and are suppressed; their inline review notes said each is anchored or linear. Rewrite them in a form the rule accepts, or replace them with string parsing, and keep a test with a long adversarial input for each.
-  <!-- agent-state: {"schema":1,"id":"rm-721808e95009bba8","state":"claimed","touch":["CHANGELOG.md","eslint-suppressions.json","master-spec.md","src/collections/collectionTypesInference.ts","src/editor/MarkdownPreview.tsx","src/editor/attachments.ts","src/editor/frontmatterEdits.ts","src/export/exportNoteHtml.ts","src/refactor/renamePlan.ts","src/tags/tags.ts"],"resources":[],"note":"PR 181 open with the change and tests, waiting for the owner to merge (not merged by this agent). After the merge: check the runs on main, archive the spec, then finish with the CI run id.","owner":"claude-code-20261212T114424Z-fd92ee09","token":"02c461d6a03ec3adb23df5753a6570c2","branch":"agent/rm-721808e95009bba8/02c461d6a03e","claimed_at":"2026-12-13T13:28:23Z","heartbeat_at":"2026-12-13T13:28:23Z","lease_until":"2026-12-13T14:58:23Z"} -->
-  Agent: claude-code-20261212T114424Z-fd92ee09 | item: rm-721808e95009bba8 | lease until: 2026-12-13T14:58:23Z
-
-  <details>
-  <summary>Details</summary>
-
-  Files (count): `src/collections/collectionTypesInference.ts` (2), `src/editor/MarkdownPreview.tsx` (1), `src/editor/attachments.ts` (1), `src/editor/frontmatterEdits.ts` (1), `src/export/exportNoteHtml.ts` (1), `src/refactor/renamePlan.ts` (1), `src/tags/tags.ts` (1). The removed review notes: anchored with no nested overlapping quantifiers (collection type inference), one optional quoted title (link destinations), single optional extension (attachments), lazy match to the next fence (frontmatter), alternatives with distinct first characters (export), groups delimited by excluded brackets or quotes (rename plan), separators that differ from the repeated class (tags).
-
-  </details>
 
 
 - ⬜ **Load Capacitor in defaultHandler.ts without require**: `currentDefaultHandlerContract` in `src/settings/defaultHandler.ts` calls `require("@capacitor/core")`, suppressed for `@typescript-eslint/no-require-imports`. In the Vite ESM bundle `require` does not exist, so the call always throws and the platform comes from the user agent; decide which source is meant and import it.
@@ -207,6 +197,18 @@ Items that wait for access or a decision outside the repository.
 - ⏸ **Compatibility layer**: Load community extension manifests; gated on maintainer approval of the third-party-code security model.
 
 ## Implemented
+
+- ✅ **Rewrite the reviewed unsafe-regex suppressions**: 8 regular expressions in 7 files trip `security/detect-unsafe-regex` and are suppressed; their inline review notes said each is anchored or linear. Rewrite them in a form the rule accepts, or replace them with string parsing, and keep a test with a long adversarial input for each.
+  <!-- agent-state: {"schema":1,"id":"rm-721808e95009bba8","state":"done","touch":["CHANGELOG.md","eslint-suppressions.json","master-spec.md","src/collections/collectionTypesInference.ts","src/editor/MarkdownPreview.tsx","src/editor/attachments.ts","src/editor/frontmatterEdits.ts","src/export/exportNoteHtml.ts","src/refactor/renamePlan.ts","src/tags/tags.ts"],"resources":[],"note":"Merged as PR 181 (543a378419e1d8d1d5ca5bf8cdbcc41124551034); local gate (tsc, eslint, full vitest, version, roadmap format, e2e 18) green before each push; PR checks green; main runs on the merge commit all success: CI 49110417727. Spec archived with evidence.","completed_at":"2026-12-13T13:28:25Z","completed_by":"claude-code-20261212T114424Z-fd92ee09","branch":"agent/rm-721808e95009bba8/02c461d6a03e"} -->
+  Agent: completed by claude-code-20261212T114424Z-fd92ee09 | item: rm-721808e95009bba8
+
+  <details>
+  <summary>Details</summary>
+
+  Files (count): `src/collections/collectionTypesInference.ts` (2), `src/editor/MarkdownPreview.tsx` (1), `src/editor/attachments.ts` (1), `src/editor/frontmatterEdits.ts` (1), `src/export/exportNoteHtml.ts` (1), `src/refactor/renamePlan.ts` (1), `src/tags/tags.ts` (1). The removed review notes: anchored with no nested overlapping quantifiers (collection type inference), one optional quoted title (link destinations), single optional extension (attachments), lazy match to the next fence (frontmatter), alternatives with distinct first characters (export), groups delimited by excluded brackets or quotes (rename plan), separators that differ from the repeated class (tags).
+
+  </details>
+
 
 - ✅ **Remove the non-literal RegExp constructions**: 3 `new RegExp` calls in 2 files are suppressed for `security/detect-non-literal-regexp`. Their inputs were reviewed as escaped (search query) or a matched HTML tag name; replace them with literal patterns or string matching so the suppressions can go.
   <!-- agent-state: {"schema":1,"id":"rm-23e3d8bcd1198379","state":"done","touch":["CHANGELOG.md","master-spec.md","src/editor/MarkdownPreview.tsx","src/markdown/tables.ts"],"resources":[],"note":"Merged as PR 177 (fd841891d8f4fc205734c47b7845b29063cd98c7); local gate (tsc, eslint, full vitest, version, roadmap format, e2e 18) green before each push; PR checks green; main runs on the merge commit all success: CI 49000522692. Spec archived with evidence.","completed_at":"2026-12-13T13:26:53Z","completed_by":"claude-code-20261212T114424Z-fd92ee09","branch":"agent/rm-23e3d8bcd1198379/041b4007e4ba"} -->

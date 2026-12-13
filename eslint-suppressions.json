@@ -113,9 +113,6 @@
     },
     "no-restricted-imports": {
       "count": 1
-    },
-    "security/detect-non-literal-regexp": {
-      "count": 1
     }
   },
   "src/editorGroups/SplitSeparator.tsx": {
@@ -156,11 +153,6 @@
   },
   "src/markdown/mermaid.test.ts": {
     "no-restricted-globals": {
-      "count": 2
-    }
-  },
-  "src/markdown/tables.ts": {
-    "security/detect-non-literal-regexp": {
       "count": 2
     }
   },

@@ -11,6 +11,15 @@ const EXTENSION_BY_MIME: Record<string, string> = {
 };
 
 const UNSAFE_NAME_CHARS = /[\\/:*?"<>|]/g;
+const GENERIC_IMAGE_EXTENSION = /^\w+$/;
+
+function isGenericImageName(name: string): boolean {
+  const lower = name.toLowerCase();
+  if (lower === "image") return true;
+  return (
+    lower.startsWith("image.") && GENERIC_IMAGE_EXTENSION.test(lower.slice(6))
+  );
+}
 
 function randomSuffix(): string {
   return Math.random().toString(36).slice(2, 8);
@@ -30,7 +39,7 @@ export function attachmentFileName(
 ): string {
   const suffix = randomSuffix();
   const cleanOriginal = originalName?.trim().replace(UNSAFE_NAME_CHARS, "-");
-  const hasRealName = cleanOriginal && !/^image(\.\w+)?$/i.test(cleanOriginal);
+  const hasRealName = cleanOriginal && !isGenericImageName(cleanOriginal);
   if (hasRealName) return withSuffix(cleanOriginal, suffix);
 
   const ext = EXTENSION_BY_MIME[mimeType] ?? "png";

@@ -5,8 +5,17 @@ import {
 
 const FENCE_LINE = /^\s*(```|~~~)/;
 const INLINE_CODE_SPAN = /`[^`\n]*`/g;
-const INLINE_TAG_PATTERN =
-  /#([\p{L}\p{N}_][\p{L}\p{N}_-]*(?:\/[\p{L}\p{N}_][\p{L}\p{N}_-]*)*)/gu;
+const INLINE_TAG_CANDIDATE = /#([\p{L}\p{N}_/-]+)/gu;
+const TAG_SEGMENT = /^[\p{L}\p{N}_][\p{L}\p{N}_-]*$/u;
+
+function validTagPrefix(candidate: string): string {
+  const segments: string[] = [];
+  for (const segment of candidate.split("/")) {
+    if (!TAG_SEGMENT.test(segment)) break;
+    segments.push(segment);
+  }
+  return segments.join("/");
+}
 
 function isTagBoundary(char: string | undefined): boolean {
   return char === undefined || !/[\p{L}\p{N}_#/]/u.test(char);
@@ -26,11 +35,14 @@ export function extractInlineTags(body: string): string[] {
     const line = rawLine.replace(INLINE_CODE_SPAN, (span) =>
       " ".repeat(span.length),
     );
-    INLINE_TAG_PATTERN.lastIndex = 0;
+    INLINE_TAG_CANDIDATE.lastIndex = 0;
     let match: RegExpExecArray | null;
-    while ((match = INLINE_TAG_PATTERN.exec(line))) {
+    while ((match = INLINE_TAG_CANDIDATE.exec(line))) {
+      const tag = validTagPrefix(match[1]);
+      INLINE_TAG_CANDIDATE.lastIndex = match.index + 1 + tag.length;
+      if (!tag) continue;
       const before = match.index > 0 ? line[match.index - 1] : undefined;
-      if (isTagBoundary(before)) tags.push(match[1]);
+      if (isTagBoundary(before)) tags.push(tag);
     }
   }
 

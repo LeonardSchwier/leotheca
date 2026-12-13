@@ -58,16 +58,34 @@ const TOP_LEVEL_KEY = /^([A-Za-z0-9_.-]+):(.*)$/;
 const INDENTED_NONBLANK = /^\s+\S/;
 
 function findBlock(source: string): FrontmatterBlock | null {
-  const match = /^---(\r?\n)([\s\S]*?)(\r?\n)---(?:\r?\n)?/.exec(source);
-  if (!match) return null;
-  const contentStart = 3 + match[1].length;
-  const closingStart = contentStart + match[2].length + match[3].length;
+  if (!source.startsWith("---")) return null;
+  const eol = source.startsWith("\r\n", 3)
+    ? "\r\n"
+    : source.startsWith("\n", 3)
+      ? "\n"
+      : null;
+  if (eol === null) return null;
+  const contentStart = 3 + eol.length;
+  const closingNewline = source.indexOf("\n---", contentStart);
+  if (closingNewline === -1) return null;
+  const closingEol =
+    closingNewline > contentStart && source[closingNewline - 1] === "\r"
+      ? "\r\n"
+      : "\n";
+  const contentEnd = closingNewline + 1 - closingEol.length;
+  const closingStart = closingNewline + 1;
+  const afterDelimiter = closingStart + 3;
+  const trailingEol = source.startsWith("\r\n", afterDelimiter)
+    ? 2
+    : source.startsWith("\n", afterDelimiter)
+      ? 1
+      : 0;
   return {
-    eol: match[1],
-    content: match[2],
+    eol,
+    content: source.slice(contentStart, contentEnd),
     contentStart,
     closingStart,
-    blockEnd: match[0].length,
+    blockEnd: afterDelimiter + trailingEol,
   };
 }
 

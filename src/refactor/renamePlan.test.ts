@@ -350,3 +350,58 @@ describe("planNoteRename Markdown-style link migration (F03 Phase 2b-ii)", () =>
     expect(plan.markdownEdits![0].newText).toBe("[a link](../A/renamed.md)");
   });
 });
+
+describe("planNoteRename Markdown link shapes", () => {
+  async function editsFor(referrer: string) {
+    const { index, readNote } = fixture({
+      "/vault/notes.md": "content",
+      "/vault/Referrer.md": `[[Unrelated]] ${referrer}`,
+    });
+    const plan = await planNoteRename(
+      "/vault/notes.md",
+      "/vault/renamed.md",
+      index,
+      readNote,
+    );
+    return plan.markdownEdits!.map((edit) => edit.oldText);
+  }
+
+  it("matches a link with a quoted title as one whole link", async () => {
+    expect(await editsFor('[a](notes.md "A title")')).toEqual([
+      '[a](notes.md "A title")',
+    ]);
+  });
+
+  it("accepts a title that contains a closing parenthesis", async () => {
+    expect(await editsFor('[a](notes.md "x) y") tail')).toEqual([
+      '[a](notes.md "x) y")',
+    ]);
+  });
+
+  it("rewrites an image link and several links on one line", async () => {
+    expect(await editsFor("![i](notes.md) and [b](notes.md)")).toEqual([
+      "![i](notes.md)",
+      "[b](notes.md)",
+    ]);
+  });
+
+  it("ignores a link whose title is unterminated or not followed by a parenthesis", async () => {
+    expect(await editsFor('[a](notes.md "open)')).toEqual([]);
+    expect(await editsFor('[a](notes.md "t" x)')).toEqual([]);
+    expect(await editsFor("[a](notes.md extra)")).toEqual([]);
+  });
+
+  it("finds a later link after a malformed one", async () => {
+    expect(await editsFor('[a](notes.md "open) [b](notes.md)')).toEqual([
+      "[b](notes.md)",
+    ]);
+  });
+
+  it("stays fast on very long runs of brackets and quotes", async () => {
+    const started = performance.now();
+    await editsFor("[".repeat(10000));
+    await editsFor(`[a](notes.md ${'"'.repeat(100000)}`);
+    await editsFor(`[a](${" ".repeat(100000)}`);
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
+});

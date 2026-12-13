@@ -4,6 +4,11 @@ import {
   FUZZY_NAME_MAX_RESULTS,
   fuzzyNameQuery,
   fuzzyNameScore,
+  hasTypoWord,
+  isOneEditAway,
+  typoNameMatches,
+  typoQuery,
+  TYPO_MAX_RESULTS,
   isExcludedDir,
   matchesSearchQuery,
   parseSearchQuery,
@@ -638,5 +643,58 @@ describe("fuzzyNameScore", () => {
 describe("fuzzy name cap", () => {
   it("is a small fixed number", () => {
     expect(FUZZY_NAME_MAX_RESULTS).toBe(20);
+  });
+});
+
+describe("typoQuery", () => {
+  it("accepts one plain word of at least four letters", () => {
+    expect(typoQuery(parseSearchQuery("mlik"), "mlik")).toBe("mlik");
+    expect(typoQuery(parseSearchQuery("mlk"), "mlk")).toBeNull();
+  });
+
+  it("rejects operators, negation, several words and quotes", () => {
+    for (const raw of [
+      "mlik OR tea",
+      "-mlik",
+      "tag:mlik",
+      "path:mlik",
+      "mlik list",
+      '"mlik"',
+      "mlik-list",
+    ]) {
+      expect(typoQuery(parseSearchQuery(raw), raw)).toBeNull();
+    }
+  });
+});
+
+describe("isOneEditAway", () => {
+  it("accepts a transposition, substitution, insertion and deletion", () => {
+    expect(isOneEditAway("milk", "mlik")).toBe(true);
+    expect(isOneEditAway("milk", "mulk")).toBe(true);
+    expect(isOneEditAway("milk", "milks")).toBe(true);
+    expect(isOneEditAway("milk", "mil")).toBe(true);
+    expect(isOneEditAway("milk", "ilmk")).toBe(false);
+  });
+
+  it("rejects equal words and two edits", () => {
+    expect(isOneEditAway("milk", "milk")).toBe(false);
+    expect(isOneEditAway("milk", "mlkx")).toBe(false);
+    expect(isOneEditAway("milk", "mi")).toBe(false);
+    expect(isOneEditAway("milk", "mliks")).toBe(false);
+  });
+});
+
+describe("typo word and name matching", () => {
+  it("finds a mistyped word in text and in a name", () => {
+    expect(hasTypoWord("grocery", "buy groecry and tea")).toBe(true);
+    expect(hasTypoWord("grocery", "buy tea")).toBe(false);
+    expect(typoNameMatches("grocery", "my grocry list.md")).toBe(true);
+    expect(typoNameMatches("grocery", "diary.md")).toBe(false);
+  });
+});
+
+describe("typo cap", () => {
+  it("is a small fixed number", () => {
+    expect(TYPO_MAX_RESULTS).toBe(20);
   });
 });

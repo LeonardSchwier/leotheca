@@ -325,3 +325,49 @@ export function fuzzyNameScore(value: string, nameLower: string): number {
   const score = fuzzyScore(value, stem);
   return score >= 2 * value.length - 1 ? score : -1;
 }
+
+export const TYPO_MIN_QUERY_LENGTH = 4;
+export const TYPO_MAX_RESULTS = 20;
+
+const TYPO_TERM = /^[\p{L}\p{N}_]+$/u;
+const WORD_RUN = /[\p{L}\p{N}_]+/gu;
+
+export function typoQuery(query: SearchQuery, raw: string): string | null {
+  if (raw.includes('"')) return null;
+  const value = fuzzyNameQuery(query);
+  if (value === null) return null;
+  if (value.length < TYPO_MIN_QUERY_LENGTH) return null;
+  return TYPO_TERM.test(value) ? value : null;
+}
+
+export function isOneEditAway(term: string, word: string): boolean {
+  const diff = term.length - word.length;
+  if (diff > 1 || diff < -1) return false;
+  let start = 0;
+  const shortest = Math.min(term.length, word.length);
+  while (start < shortest && term[start] === word[start]) start++;
+  if (start === term.length && start === word.length) return false;
+  if (diff === 0) {
+    if (term.slice(start + 1) === word.slice(start + 1)) return true;
+    return (
+      term[start] === word[start + 1] &&
+      term[start + 1] === word[start] &&
+      term.slice(start + 2) === word.slice(start + 2)
+    );
+  }
+  if (diff === 1) return term.slice(start + 1) === word.slice(start);
+  return term.slice(start) === word.slice(start + 1);
+}
+
+export function hasTypoWord(term: string, textLower: string): boolean {
+  for (const match of textLower.matchAll(WORD_RUN)) {
+    const word = match[0];
+    if (Math.abs(word.length - term.length) > 1) continue;
+    if (isOneEditAway(term, word)) return true;
+  }
+  return false;
+}
+
+export function typoNameMatches(term: string, nameLower: string): boolean {
+  return hasTypoWord(term, stemOf(nameLower));
+}

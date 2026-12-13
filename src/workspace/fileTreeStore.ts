@@ -32,6 +32,10 @@ import {
   parseSearchQuery,
   queryNeedsContentForScoring,
   relevanceBonus,
+  TYPO_MAX_RESULTS,
+  hasTypoWord,
+  typoNameMatches,
+  typoQuery,
   scoreSearchResult,
 } from "./searchQuery";
 import { mapWithConcurrency } from "./concurrency";
@@ -597,6 +601,8 @@ export async function runSearch(rootPath: string, query: string) {
     const scoredResults: { entry: FsEntry; score: number }[] = [];
     const fuzzyValue = fuzzyNameQuery(parsed);
     const fuzzyCandidates: { entry: FsEntry; score: number }[] = [];
+    const typoValue = typoQuery(parsed, query);
+    const typoCandidates: { entry: FsEntry; score: number }[] = [];
     await mapWithConcurrency(
       entries,
       SEARCH_CONTENT_READ_CONCURRENCY,
@@ -640,7 +646,21 @@ export async function runSearch(rootPath: string, query: string) {
         });
         if (!matched && fuzzyValue !== null && isCurrent()) {
           const fuzzy = fuzzyNameScore(fuzzyValue, nameLower);
-          if (fuzzy >= 0) fuzzyCandidates.push({ entry, score: fuzzy });
+          if (fuzzy >= 0) {
+            fuzzyCandidates.push({ entry, score: fuzzy });
+          } else if (typoValue !== null) {
+            if (typoNameMatches(typoValue, nameLower)) {
+              typoCandidates.push({ entry, score: 2 });
+            } else {
+              const contentLower = await getContentLower();
+              if (
+                contentLower !== null &&
+                hasTypoWord(typoValue, contentLower)
+              ) {
+                typoCandidates.push({ entry, score: 1 });
+              }
+            }
+          }
         }
         if (!matched || !isCurrent()) return;
         if (searchSortMode === "relevance") {
@@ -703,9 +723,23 @@ export async function runSearch(rootPath: string, query: string) {
           (a.entry.path < b.entry.path ? -1 : 1),
       )
       .slice(0, FUZZY_NAME_MAX_RESULTS);
-    searchResults.value = [...scoredResults, ...fuzzyResults].map(
-      (r) => r.entry,
-    );
+    const typoResults = typoCandidates
+      .sort(
+        (a, b) =>
+          b.score - a.score ||
+          a.entry.name.localeCompare(b.entry.name, undefined, {
+            sensitivity: "base",
+            numeric: true,
+            caseFirst: "lower",
+          }) ||
+          (a.entry.path < b.entry.path ? -1 : 1),
+      )
+      .slice(0, TYPO_MAX_RESULTS);
+    searchResults.value = [
+      ...scoredResults,
+      ...fuzzyResults,
+      ...typoResults,
+    ].map((r) => r.entry);
   } catch (error) {
     console.warn(
       "Workspace search failed",

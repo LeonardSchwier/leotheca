@@ -37,6 +37,15 @@ No UI surface.
 
 ## Evidence
 
-Filled in the pull request body.
+| Claim                                            | Evidence                                                                                                                       | Result                          |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
+| No security/detect-unsafe-regex suppression left | `npx eslint --prune-suppressions`, then `npx eslint` clean; tsc clean                                                          | pass                            |
+| Results unchanged                                | scratch differential run old versus new on 20 000 to 100 000 random strings per function; identical except malformed img HTML  | pass, one documented difference |
+| Adversarial input per function                   | tests in the seven test files with time budgets                                                                                | pass                            |
+| Review: standards and spec                       | self-review from the two briefs (no second agent available); no Critical or Important findings                                 | closed                          |
+| e2e smoke / security                             | pre-push gate e2e 18 passed; semgrep and CodeQL green on the merge commit                                                      | pass                            |
+| Hosted CI                                        | PR 181 merged as 543a378419e1; CI 49110417727, Rules 49110417723, Semgrep 49110417672, CodeQL 49110417696, Release 49110417765 | all success                     |
+
+Reflection: the change-log and master-spec lines conflicted four times as other PRs merged, each time on adjacent lines and fixed by keeping both -> none: the cost was minutes and a per-PR fragment file would be a larger process change than this item justifies.
 
 Glossary: none

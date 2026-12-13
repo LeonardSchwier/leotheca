@@ -37,6 +37,15 @@ No UI surface.
 
 ## Evidence
 
-Filled in the pull request body.
+| Claim                                         | Evidence                                                                                                                       | Result                       |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| No new RegExp; suppressions removed           | `npx eslint` clean; tsc clean                                                                                                  | pass                         |
+| Highlight and closing-tag behaviour unchanged | `src/editor/MarkdownPreview.test.tsx`, `src/markdown/tables.test.ts` (characterisation tests pass on old and new code)         | pass                         |
+| Adversarial input                             | 50 000-character note with `(a+)+$` query; 100 000 `</` run                                                                    | finish under the time budget |
+| Review: standards and spec                    | self-review from the two briefs (no second agent available); no Critical or Important findings                                 | closed                       |
+| e2e smoke / security                          | pre-push gate e2e 18 passed; semgrep, CodeQL, Rules green on the merge commit                                                  | pass                         |
+| Hosted CI                                     | PR 177 merged as fd841891d8f4; CI 49000522692, Rules 49000522803, Semgrep 49000522702, CodeQL 49000522751, Release 49000522782 | all success                  |
+
+Reflection: the lint rule flagged inputs that were already escaped, and plain string scans were no harder to write than the escaping code they replace -> none: no rule, skill or check was in the way.
 
 Glossary: none

@@ -272,4 +272,64 @@ export const de: Record<MessageKey, string> = {
   "vault.newest": "Neueste Notiz",
   "vault.noNotes": "Noch keine Notizen",
   "vault.notAvailable": "Auf dieser Plattform nicht verfügbar",
+  "common.cancel": "Abbrechen",
+  "common.confirm": "Bestätigen",
+  "shortcut.newNote": "Neue Notiz",
+  "shortcut.commandPalette": "Befehlspalette",
+  "shortcut.closeTab": "Aktuellen Tab schließen",
+  "shortcut.nextTab": "Nächster Tab",
+  "shortcut.previousTab": "Vorheriger Tab",
+  "shortcut.save": "Aktuelle Notiz jetzt speichern",
+  "shortcut.quickCapture": "Schnellerfassung",
+  "shortcut.zoom": "Vergrößern oder verkleinern",
+  "shortcut.resetZoom": "Zoom zurücksetzen",
+  "shortcut.openSettings": "Einstellungen öffnen",
+  "diagnostics.heading": "Link-Diagnose",
+  "diagnostics.listLabel": "Link-Diagnose",
+  "diagnostics.empty":
+    "In diesem Arbeitsbereich wurden keine defekten oder mehrdeutigen Links gefunden.",
+  "diagnostics.status.broken": "Defekter Link",
+  "diagnostics.status.missingHeading": "Fehlende Überschrift",
+  "diagnostics.status.ambiguousHeading": "Mehrdeutige Überschrift",
+  "diagnostics.candidates": "({count} Kandidaten)",
+  "diagnostics.rowLabel": "{status}: {link}, in {note}",
+  "profiles.icon.folder": "Ordner",
+  "profiles.icon.book": "Buch",
+  "profiles.icon.journal": "Journal",
+  "profiles.icon.briefcase": "Aktentasche",
+  "profiles.icon.school": "Schule",
+  "profiles.icon.code": "Code",
+  "profiles.icon.home": "Zuhause",
+  "profiles.icon.archive": "Archiv",
+  "openWith.windows.0.target":
+    "Einstellungen > Apps > Standard-Apps nach Dateityp auswählen",
+  "openWith.windows.0.summary":
+    "Suche die Zeile `.md`, klicke darauf und wähle Leotheca als Programm.",
+  "openWith.windows.1.target": "Eine beliebige .md-Datei im Explorer",
+  "openWith.windows.1.summary":
+    "Rechtsklick → Öffnen mit → Andere App auswählen → Leotheca → „Immer diese App zum Öffnen von .md-Dateien verwenden“ ankreuzen.",
+  "openWith.macos.0.target": "Eine beliebige .md-Datei im Finder",
+  "openWith.macos.0.summary":
+    "Rechtsklick → Informationen → Öffnen mit → Leotheca wählen → auf „Alle ändern …“ klicken.",
+  "openWith.macos.1.target": "Leotheca im Finder (Programme)",
+  "openWith.macos.1.summary":
+    "Prüfe, dass Leotheca als Programm gewählt ist, und starte Leotheca neu, falls die Änderung nicht sofort wirkt.",
+  "openWith.linux.0.target": "Dateimanager (GNOME Dateien / Nautilus)",
+  "openWith.linux.0.summary":
+    "Rechtsklick auf eine `.md`-Datei → Öffnen mit → Leotheca → „Als Standard für „Markdown-Dokument“-Dateien verwenden“ ankreuzen.",
+  "openWith.linux.1.target": "KDE Dolphin",
+  "openWith.linux.1.summary":
+    "Rechtsklick auf eine `.md`-Datei → Eigenschaften → Öffnen mit → Leotheca → „Als Standard festlegen“.",
+  "openWith.linux.2.target": "xdg-mime (Terminal)",
+  "openWith.linux.2.summary":
+    "Führe `xdg-mime default <leotheca>.desktop text/markdown` aus.",
+  "openWith.ios.0.target": "Dateien-App",
+  "openWith.ios.0.summary":
+    "Tippe auf eine `.md`-Datei → Teilen → In Leotheca öffnen. iOS kennt kein Standardprogramm pro Dateityp und zeigt immer das Teilen-Menü.",
+  "openWith.android.0.target": "Dateimanager",
+  "openWith.android.0.summary":
+    "Tippe auf eine `.md`-Datei → Öffnen mit → Leotheca → „Immer“ antippen.",
+  "openWith.other.0.target": "Dateimanager des Systems",
+  "openWith.other.0.summary":
+    "Suche das Kontextmenü der `.md`-Datei oder die Einstellungen „Öffnen mit“ / Standard-Apps des Systems und wähle Leotheca.",
 };

@@ -247,6 +247,7 @@ describe("SettingsPanel: German", () => {
     const {
       container,
       findByText,
+      queryByText,
       getByText,
       getByRole,
       getAllByText,
@@ -311,7 +312,8 @@ describe("SettingsPanel: German", () => {
 
     fireEvent.click(within(nav).getByText("Tastenkürzel"));
     expect(getByRole("heading", { name: "Tastenkürzel" })).toBeTruthy();
-    expect(getByText("Command palette")).toBeTruthy();
+    expect(getByText("Befehlspalette")).toBeTruthy();
+    expect(queryByText("Command palette")).toBeNull();
 
     fireEvent.click(within(nav).getByText("Über"));
     expect(getByRole("heading", { name: "Über" })).toBeTruthy();
@@ -374,6 +376,16 @@ describe("SettingsPanel: search in German and English", () => {
       expect(queryByText("Schriftgröße"), query).toBeTruthy();
       expect(queryByText("Stammordner"), query).toBeNull();
       expect(queryByText("Akzentfarbe"), query).toBeNull();
+      unmount();
+    }
+  });
+
+  it("finds a shortcut by its German and its English name", () => {
+    for (const query of ["Befehlspalette", "command palette"]) {
+      const { getByLabelText, queryByText, unmount } = renderPanel();
+      search(getByLabelText, "Einstellungen durchsuchen")(query);
+      expect(queryByText("Befehlspalette"), query).toBeTruthy();
+      expect(queryByText("Neue Notiz"), query).toBeNull();
       unmount();
     }
   });

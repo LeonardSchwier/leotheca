@@ -1,3 +1,5 @@
+import type { MessageKey } from "../i18n/en";
+
 export type Platform =
   "windows" | "macos" | "linux" | "ios" | "android" | "other";
 
@@ -11,6 +13,8 @@ export interface MarkdownAssociation {
 export interface OpenWithStep {
   target: string;
   summary: string;
+  targetKey: MessageKey;
+  summaryKey: MessageKey;
 }
 
 export interface DefaultHandlerContract {
@@ -65,11 +69,15 @@ export function defaultHandlerForPlatform(
         openWithTarget: "Settings > Apps > Choose default apps by file type",
         steps: [
           {
+            targetKey: "openWith.windows.0.target",
+            summaryKey: "openWith.windows.0.summary",
             target: "Settings > Apps > Choose default apps by file type",
             summary:
               "Find the `.md` row, click it, and select Leotheca as the handler.",
           },
           {
+            targetKey: "openWith.windows.1.target",
+            summaryKey: "openWith.windows.1.summary",
             target: "Any .md file in File Explorer",
             summary:
               "Right-click → Open with → Choose another app → Leotheca → check " +
@@ -85,12 +93,16 @@ export function defaultHandlerForPlatform(
         openWithTarget: "Any .md file in Finder",
         steps: [
           {
+            targetKey: "openWith.macos.0.target",
+            summaryKey: "openWith.macos.0.summary",
             target: "Any .md file in Finder",
             summary:
               "Right-click → Get Info → Open with → choose Leotheca → click " +
               '"Change All…".',
           },
           {
+            targetKey: "openWith.macos.1.target",
+            summaryKey: "openWith.macos.1.summary",
             target: "Leotheca in Finder (Applications)",
             summary:
               "Confirm Leotheca is the selected handler and restart Leotheca if " +
@@ -106,18 +118,24 @@ export function defaultHandlerForPlatform(
         openWithTarget: "File manager (GNOME Files / Nautilus)",
         steps: [
           {
+            targetKey: "openWith.linux.0.target",
+            summaryKey: "openWith.linux.0.summary",
             target: "File manager (GNOME Files / Nautilus)",
             summary:
               "Right-click a `.md` file → Open With → Leotheca → tick " +
               '"Use as default for "markdown document" files".',
           },
           {
+            targetKey: "openWith.linux.1.target",
+            summaryKey: "openWith.linux.1.summary",
             target: "KDE Dolphin",
             summary:
               "Right-click a `.md` file → Properties → Open With → Leotheca → " +
               '"Set as Default".',
           },
           {
+            targetKey: "openWith.linux.2.target",
+            summaryKey: "openWith.linux.2.summary",
             target: "xdg-mime (terminal)",
             summary: "Run `xdg-mime default <leotheca>.desktop text/markdown`.",
           },
@@ -131,6 +149,8 @@ export function defaultHandlerForPlatform(
         openWithTarget: "Files app",
         steps: [
           {
+            targetKey: "openWith.ios.0.target",
+            summaryKey: "openWith.ios.0.summary",
             target: "Files app",
             summary:
               "Tap a `.md` file → Share → Open in Leotheca. iOS has no per-file-" +
@@ -146,6 +166,8 @@ export function defaultHandlerForPlatform(
         openWithTarget: "File manager",
         steps: [
           {
+            targetKey: "openWith.android.0.target",
+            summaryKey: "openWith.android.0.summary",
             target: "File manager",
             summary:
               "Tap a `.md` file → Open with → Leotheca → tap " + '"Always".',
@@ -160,6 +182,8 @@ export function defaultHandlerForPlatform(
         openWithTarget: "OS file manager",
         steps: [
           {
+            targetKey: "openWith.other.0.target",
+            summaryKey: "openWith.other.0.summary",
             target: "OS file manager",
             summary:
               "Find the `.md` file's context menu or the OS " +

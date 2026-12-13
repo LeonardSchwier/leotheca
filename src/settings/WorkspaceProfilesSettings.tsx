@@ -108,7 +108,7 @@ export function WorkspaceProfilesSettings() {
               >
                 {WORKSPACE_ICONS.map((icon) => (
                   <option key={icon} value={icon}>
-                    {icon}
+                    {t(`profiles.icon.${icon}`)}
                   </option>
                 ))}
               </select>

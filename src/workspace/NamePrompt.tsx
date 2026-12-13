@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { t } from "../i18n";
 
 interface NamePromptProps {
   title: string;
@@ -49,7 +50,7 @@ export function NamePrompt({
         />
         {error && <p class="name-prompt-error">{error}</p>}
         <div class="name-prompt-actions">
-          <button onClick={onCancel}>Cancel</button>
+          <button onClick={onCancel}>{t("common.cancel")}</button>
           <button onClick={submit}>{submitLabel}</button>
         </div>
       </div>

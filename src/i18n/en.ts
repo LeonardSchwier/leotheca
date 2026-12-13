@@ -259,6 +259,65 @@ export const en = {
   "vault.newest": "Newest note",
   "vault.noNotes": "No notes yet",
   "vault.notAvailable": "Not available on this platform",
+  "common.cancel": "Cancel",
+  "common.confirm": "Confirm",
+  "shortcut.newNote": "New note",
+  "shortcut.commandPalette": "Command palette",
+  "shortcut.closeTab": "Close current tab",
+  "shortcut.nextTab": "Next tab",
+  "shortcut.previousTab": "Previous tab",
+  "shortcut.save": "Save the current note now",
+  "shortcut.quickCapture": "Quick Capture",
+  "shortcut.zoom": "Zoom in or out",
+  "shortcut.resetZoom": "Reset zoom",
+  "shortcut.openSettings": "Open Settings",
+  "diagnostics.heading": "Link Diagnostics",
+  "diagnostics.listLabel": "Link diagnostics",
+  "diagnostics.empty": "No broken or ambiguous links found in this workspace.",
+  "diagnostics.status.broken": "Broken link",
+  "diagnostics.status.missingHeading": "Missing heading",
+  "diagnostics.status.ambiguousHeading": "Ambiguous heading",
+  "diagnostics.candidates": "({count} candidates)",
+  "diagnostics.rowLabel": "{status}: {link}, in {note}",
+  "profiles.icon.folder": "folder",
+  "profiles.icon.book": "book",
+  "profiles.icon.journal": "journal",
+  "profiles.icon.briefcase": "briefcase",
+  "profiles.icon.school": "school",
+  "profiles.icon.code": "code",
+  "profiles.icon.home": "home",
+  "profiles.icon.archive": "archive",
+  "openWith.windows.0.target":
+    "Settings > Apps > Choose default apps by file type",
+  "openWith.windows.0.summary":
+    "Find the `.md` row, click it, and select Leotheca as the handler.",
+  "openWith.windows.1.target": "Any .md file in File Explorer",
+  "openWith.windows.1.summary":
+    'Right-click → Open with → Choose another app → Leotheca → check "Always use this app to open .md files".',
+  "openWith.macos.0.target": "Any .md file in Finder",
+  "openWith.macos.0.summary":
+    'Right-click → Get Info → Open with → choose Leotheca → click "Change All…".',
+  "openWith.macos.1.target": "Leotheca in Finder (Applications)",
+  "openWith.macos.1.summary":
+    "Confirm Leotheca is the selected handler and restart Leotheca if the change does not take effect immediately.",
+  "openWith.linux.0.target": "File manager (GNOME Files / Nautilus)",
+  "openWith.linux.0.summary":
+    'Right-click a `.md` file → Open With → Leotheca → tick "Use as default for "markdown document" files".',
+  "openWith.linux.1.target": "KDE Dolphin",
+  "openWith.linux.1.summary":
+    'Right-click a `.md` file → Properties → Open With → Leotheca → "Set as Default".',
+  "openWith.linux.2.target": "xdg-mime (terminal)",
+  "openWith.linux.2.summary":
+    "Run `xdg-mime default <leotheca>.desktop text/markdown`.",
+  "openWith.ios.0.target": "Files app",
+  "openWith.ios.0.summary":
+    "Tap a `.md` file → Share → Open in Leotheca. iOS has no per-file-type default handler; it always shows the share sheet.",
+  "openWith.android.0.target": "File manager",
+  "openWith.android.0.summary":
+    'Tap a `.md` file → Open with → Leotheca → tap "Always".',
+  "openWith.other.0.target": "OS file manager",
+  "openWith.other.0.summary":
+    'Find the `.md` file\'s context menu or the OS "Open with" / default-apps settings and select Leotheca.',
 } as const satisfies Record<string, string>;
 
 export type MessageKey = keyof typeof en;

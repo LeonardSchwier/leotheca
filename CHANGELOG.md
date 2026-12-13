@@ -20,6 +20,7 @@
 
 ### Maintenance
 
+- **No regular expressions built from text at run time**: The search highlight in the note preview and the table scanner (which skips raw HTML blocks such as `<script>` and `<style>`) used to build a pattern from the search term or a tag name. They now compare text directly, so the rule that flags such patterns no longer needs an exception there. Search highlighting and table detection behave as before; tests cover regular-expression characters in a search term and very long adversarial input.
 - **Semgrep runs before a push**: The pre-push gate now runs the same Semgrep scan as the hosted job when semgrep is installed, and says so when it is not, so a finding no longer first appears after a merge. Semgrep and CodeQL stay non-required checks, because their registry rules change without a commit here. No application behavior changes.
 - **More dependency updates that do not need the Tauri stack**: The CodeMirror markdown and view packages, DOMPurify 3.5.1, ESLint 10.17, Prettier 3.10.2, typescript-eslint 8.75, the Node type definitions and the Rust `serde` library move to their latest patch or minor versions. The Tauri packages, Playwright (pinned on purpose) and every major version stay where they are. No application behavior changed.
 - **serde_json security update**: The Rust library that reads and writes JSON moves to 1.0.157, which clears two published advisories (RUSTSEC-2026-0649 and RUSTSEC-2026-0650). No application behavior changed.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   findMarkdownTableAt,
+  hasClosingTag,
   inspectMarkdownTables,
   scanMarkdownTables,
   serializeMarkdownTable,
@@ -324,5 +325,41 @@ describe("inspectMarkdownTables", () => {
     ]);
     expect(JSON.stringify(summary)).not.toContain("Secret");
     expect(JSON.stringify(summary)).not.toContain("hidden");
+  });
+});
+
+describe("raw HTML blocks that run until a closing tag", () => {
+  const table = "| A | B |\n| --- | --- |\n| 1 | 2 |";
+
+  it("skips a table inside a script block and resumes after its closing tag", () => {
+    const source = `<script>\n${table}\n</SCRIPT >\n\n${table}`;
+    const tables = scanMarkdownTables(source);
+    expect(tables).toHaveLength(1);
+    expect(tables[0].lineFrom).toBe(7);
+  });
+
+  it("does not end the block at a longer tag name or a tag without its bracket", () => {
+    const source = `<style>\n</styles>\n</style\n${table}`;
+    expect(scanMarkdownTables(source)).toHaveLength(0);
+  });
+
+  it("closes a block on the opening line when the closing tag follows on it", () => {
+    const source = `<pre>x</pre>\n${table}`;
+    expect(scanMarkdownTables(source)).toHaveLength(1);
+  });
+
+  it("matches closing tags case-insensitively and tolerates whitespace before the bracket", () => {
+    expect(hasClosingTag("text </Script\t>", "script")).toBe(true);
+    expect(hasClosingTag("</script", "script")).toBe(false);
+    expect(hasClosingTag("</scripts>", "script")).toBe(false);
+    expect(hasClosingTag("</ script>", "script")).toBe(false);
+    expect(hasClosingTag("</a></script>", "script")).toBe(true);
+  });
+
+  it("stays linear on a long line of repeated opening brackets", () => {
+    const line = "</".repeat(50000);
+    const started = performance.now();
+    expect(hasClosingTag(line, "script")).toBe(false);
+    expect(performance.now() - started).toBeLessThan(2000);
   });
 });

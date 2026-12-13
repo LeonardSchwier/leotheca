@@ -50,16 +50,6 @@ Items with an owner. An expired lease means the item can be recovered.
 - ⬜ **Translate the editor, dialogs, menus, command palette and published error texts**: After the settings and sidebar slice, move the remaining surfaces onto `t()` one surface group per session, including the text the settings store publishes through `workspaceSelectionError`, which the Welcome dialog still shows in English. Plural rules and date or number formatting stay out until a catalog needs them.
 
 
-- 🚧 **Translate the Settings and sidebar texts that other files own**: With German active, the Settings panel and the sidebar still show English for the shortcut names and key labels, the Link Diagnostics list in Health, the "Open with" steps, the workspace icon names in the profile select, and the Cancel button of the name prompts and of the shared confirm dialog.
-  <!-- agent-state: {"schema":1,"id":"rm-7af92ee3169469c9","state":"claimed","touch":["CHANGELOG.md","master-spec.md","src/app","src/diagnostics","src/i18n","src/settings","src/workspace/NamePrompt.test.tsx","src/workspace/NamePrompt.tsx"],"resources":[],"owner":"claude-code-20261212T114424Z-fd92ee09","token":"4f2e70572e5d9ee5acc64b276148e7e2","branch":"agent/rm-7af92ee3169469c9/4f2e70572e5d","claimed_at":"2026-12-13T13:28:43Z","heartbeat_at":"2026-12-13T13:28:43Z","lease_until":"2026-12-13T14:58:43Z"} -->
-  Agent: claude-code-20261212T114424Z-fd92ee09 | item: rm-7af92ee3169469c9 | lease until: 2026-12-13T14:58:43Z
-
-  <details>
-  <summary>Why and scope</summary>
-
-  Left out of rm-2c7a98e6b5428986 because each text lives in a file outside its claim (see `spec/completed/translate-the-settings-panel-and-the-sidebar-into-the-interface-languages.md`, Out of scope): `src/app/shortcuts.ts`, `src/diagnostics/DiagnosticsPanel.tsx`, `src/settings/defaultHandler.ts` (mirrored by the Rust side), the icon ids of `src/settings/globalConfig.ts`, `src/workspace/NamePrompt.tsx` and `src/app/confirmDialog.ts`. Move each onto `t()` with a German entry, keep English byte-identical and extend the German sweeps. Put every e2e journey that reads visible text (`tests/e2e/tests/*.e2e.ts`) in the claim's touch list: a translated shared label broke one outside the first claim.
-
-  </details>
 
 - ⬜ **Expose the selected option of the Settings button groups to assistive technology**: The Theme and Language rows mark the chosen option only with an `active` class, so a screen reader cannot tell which one is selected. Add `aria-pressed` (or a radio group) to both rows, with a test per row that reads the accessible state.
 
@@ -197,6 +187,18 @@ Items that wait for access or a decision outside the repository.
 - ⏸ **Compatibility layer**: Load community extension manifests; gated on maintainer approval of the third-party-code security model.
 
 ## Implemented
+
+- ✅ **Translate the Settings and sidebar texts that other files own**: With German active, the Settings panel and the sidebar still show English for the shortcut names and key labels, the Link Diagnostics list in Health, the "Open with" steps, the workspace icon names in the profile select, and the Cancel button of the name prompts and of the shared confirm dialog.
+  <!-- agent-state: {"schema":1,"id":"rm-7af92ee3169469c9","state":"done","touch":["CHANGELOG.md","master-spec.md","src/app","src/diagnostics","src/i18n","src/settings","src/workspace/NamePrompt.test.tsx","src/workspace/NamePrompt.tsx"],"resources":[],"note":"Merged as PR 179 (621a64aeb796472800311b88e8369111af6c7105); local gate (tsc, eslint, full vitest, version, roadmap format, e2e 18) green before each push; PR checks green; main runs on the merge commit all success: CI 49108189962. Spec archived with evidence.","completed_at":"2026-12-13T13:28:46Z","completed_by":"claude-code-20261212T114424Z-fd92ee09","branch":"agent/rm-7af92ee3169469c9/4f2e70572e5d"} -->
+  Agent: completed by claude-code-20261212T114424Z-fd92ee09 | item: rm-7af92ee3169469c9
+
+  <details>
+  <summary>Why and scope</summary>
+
+  Left out of rm-2c7a98e6b5428986 because each text lives in a file outside its claim (see `spec/completed/translate-the-settings-panel-and-the-sidebar-into-the-interface-languages.md`, Out of scope): `src/app/shortcuts.ts`, `src/diagnostics/DiagnosticsPanel.tsx`, `src/settings/defaultHandler.ts` (mirrored by the Rust side), the icon ids of `src/settings/globalConfig.ts`, `src/workspace/NamePrompt.tsx` and `src/app/confirmDialog.ts`. Move each onto `t()` with a German entry, keep English byte-identical and extend the German sweeps. Put every e2e journey that reads visible text (`tests/e2e/tests/*.e2e.ts`) in the claim's touch list: a translated shared label broke one outside the first claim.
+
+  </details>
+
 
 - ✅ **Rewrite the reviewed unsafe-regex suppressions**: 8 regular expressions in 7 files trip `security/detect-unsafe-regex` and are suppressed; their inline review notes said each is anchored or linear. Rewrite them in a form the rule accepts, or replace them with string parsing, and keep a test with a long adversarial input for each.
   <!-- agent-state: {"schema":1,"id":"rm-721808e95009bba8","state":"done","touch":["CHANGELOG.md","eslint-suppressions.json","master-spec.md","src/collections/collectionTypesInference.ts","src/editor/MarkdownPreview.tsx","src/editor/attachments.ts","src/editor/frontmatterEdits.ts","src/export/exportNoteHtml.ts","src/refactor/renamePlan.ts","src/tags/tags.ts"],"resources":[],"note":"Merged as PR 181 (543a378419e1d8d1d5ca5bf8cdbcc41124551034); local gate (tsc, eslint, full vitest, version, roadmap format, e2e 18) green before each push; PR checks green; main runs on the merge commit all success: CI 49110417727. Spec archived with evidence.","completed_at":"2026-12-13T13:28:25Z","completed_by":"claude-code-20261212T114424Z-fd92ee09","branch":"agent/rm-721808e95009bba8/02c461d6a03e"} -->

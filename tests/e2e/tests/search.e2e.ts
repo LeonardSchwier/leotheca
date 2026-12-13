@@ -31,9 +31,9 @@ test("full-text search with operators, empty state and clear", async ({
   await expectResults(app, "tag:pelican", ["plan.md"]);
   await expectResults(app, "path:research", ["walrus.md"]);
   await expectResults(app, "tusks OR pelican", [
-    "walrus.md",
     "plan.md",
     "retro.md",
+    "walrus.md",
   ]);
 
   await searchBox(page).fill("zzzznomatchzzzz");

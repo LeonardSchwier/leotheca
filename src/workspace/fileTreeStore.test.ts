@@ -1835,7 +1835,10 @@ describe("runSearch: search result sort order", () => {
       expect(searchResults.value).toEqual([]);
     }
     await runSearch(ws, "mlik");
-    expect(searchResults.value?.map((e) => e.name)).toEqual(["diary.md"]);
+    expect(searchResults.value?.map((e) => e.name)).toEqual([
+      "diary.md",
+      "milk list.md",
+    ]);
   });
 
   it("caps the fuzzy hits and orders them by score, name and path", async () => {
@@ -1868,6 +1871,83 @@ describe("runSearch: search result sort order", () => {
     await runSearch(ws, "xqz");
     expect(performance.now() - start).toBeLessThan(1500);
     expect(searchResults.value).toEqual([]);
+  });
+
+  it("lists notes with a transposed or mistyped word after every other hit", async () => {
+    const ws = "/workspace";
+    findAllFiles.mockResolvedValue([
+      { name: "mlik notes.md", path: `${ws}/mlik notes.md`, isDir: false },
+      { name: "diary.md", path: `${ws}/diary.md`, isDir: false },
+      { name: "plan.md", path: `${ws}/plan.md`, isDir: false },
+      { name: "milkshake.md", path: `${ws}/milkshake.md`, isDir: false },
+      { name: "other.md", path: `${ws}/other.md`, isDir: false },
+    ]);
+    mockFileContents({
+      [`${ws}/diary.md`]: "Bought some mlik today.",
+      [`${ws}/plan.md`]: "Nothing to see",
+      [`${ws}/other.md`]: "the mulk was cold",
+    });
+    await runSearch(ws, "milk");
+    expect(searchResults.value?.map((e) => e.name)).toEqual([
+      "milkshake.md",
+      "mlik notes.md",
+      "diary.md",
+      "other.md",
+    ]);
+  });
+
+  it("does not apply typo tolerance to operators, quotes or short queries", async () => {
+    const ws = "/workspace";
+    findAllFiles.mockResolvedValue([
+      { name: "diary.md", path: `${ws}/diary.md`, isDir: false },
+    ]);
+    mockFileContents({ [`${ws}/diary.md`]: "Bought some mlik today." });
+    for (const q of [
+      "milk OR tea",
+      "milk -tea",
+      "tag:milk",
+      "path:milk",
+      '"milk"',
+      "mil",
+    ]) {
+      await runSearch(ws, q);
+      expect(searchResults.value).toEqual([]);
+    }
+  });
+
+  it("caps the typo hits at 20", async () => {
+    const ws = "/workspace";
+    const names = Array.from({ length: 50 }, (_, i) => `note ${i}.md`);
+    findAllFiles.mockResolvedValue(
+      names.map((name) => ({ name, path: `${ws}/${name}`, isDir: false })),
+    );
+    mockFileContents(
+      Object.fromEntries(names.map((n) => [`${ws}/${n}`, "some mlik here"])),
+    );
+    await runSearch(ws, "milk");
+    expect(searchResults.value).toHaveLength(20);
+  });
+
+  it("stays fast with typo tolerance on a large tree", async () => {
+    const ws = "/workspace";
+    const entries = Array.from({ length: 20000 }, (_, i) => ({
+      name: `note number ${i} about gardening.md`,
+      path: `${ws}/folder${i % 50}/note number ${i} about gardening.md`,
+      isDir: false,
+    }));
+    findAllFiles.mockResolvedValue(entries);
+    mockFileContents(
+      Object.fromEntries(
+        entries.map((e) => [
+          e.path,
+          "Plants need water and light. Soil, seeds and compost help the garden grow every season.",
+        ]),
+      ),
+    );
+    const start = performance.now();
+    await runSearch(ws, "compots");
+    expect(performance.now() - start).toBeLessThan(3000);
+    expect(searchResults.value).toHaveLength(20);
   });
 
   it("sorts by name A→Z regardless of discovery order when mode is name", async () => {

@@ -140,16 +140,6 @@ Items with an owner. An expired lease means the item can be recovered.
 
   </details>
 
-- 🚧 **Remove the non-literal RegExp constructions**: 3 `new RegExp` calls in 2 files are suppressed for `security/detect-non-literal-regexp`. Their inputs were reviewed as escaped (search query) or a matched HTML tag name; replace them with literal patterns or string matching so the suppressions can go.
-  <!-- agent-state: {"schema":1,"id":"rm-23e3d8bcd1198379","state":"claimed","touch":["CHANGELOG.md","master-spec.md","src/editor/MarkdownPreview.tsx","src/markdown/tables.ts"],"resources":[],"note":"PR 177 open with the change and tests, waiting for the owner to merge (not merged by this agent). After the merge: check the runs on main, archive the spec, then finish with the CI run id.","owner":"claude-code-20261212T114424Z-fd92ee09","token":"041b4007e4bab286e5cfe82e8122e1b2","branch":"agent/rm-23e3d8bcd1198379/041b4007e4ba","claimed_at":"2026-12-13T13:26:51Z","heartbeat_at":"2026-12-13T13:26:51Z","lease_until":"2026-12-13T14:56:51Z"} -->
-  Agent: claude-code-20261212T114424Z-fd92ee09 | item: rm-23e3d8bcd1198379 | lease until: 2026-12-13T14:56:51Z
-
-  <details>
-  <summary>Details</summary>
-
-  Files (count): `src/editor/MarkdownPreview.tsx` (1), `src/markdown/tables.ts` (2). `tables.ts` builds a closing-tag pattern from a tag name that an earlier literal regex matched; a lookup by `indexOf` of `</tag` works without a dynamic pattern. `MarkdownPreview.tsx` escapes the search query before building the pattern; a case-insensitive `indexOf` loop avoids it.
-
-  </details>
 
 - ⬜ **Load Capacitor in defaultHandler.ts without require**: `currentDefaultHandlerContract` in `src/settings/defaultHandler.ts` calls `require("@capacitor/core")`, suppressed for `@typescript-eslint/no-require-imports`. In the Vite ESM bundle `require` does not exist, so the call always throws and the platform comes from the user agent; decide which source is meant and import it.
 
@@ -217,6 +207,18 @@ Items that wait for access or a decision outside the repository.
 - ⏸ **Compatibility layer**: Load community extension manifests; gated on maintainer approval of the third-party-code security model.
 
 ## Implemented
+
+- ✅ **Remove the non-literal RegExp constructions**: 3 `new RegExp` calls in 2 files are suppressed for `security/detect-non-literal-regexp`. Their inputs were reviewed as escaped (search query) or a matched HTML tag name; replace them with literal patterns or string matching so the suppressions can go.
+  <!-- agent-state: {"schema":1,"id":"rm-23e3d8bcd1198379","state":"done","touch":["CHANGELOG.md","master-spec.md","src/editor/MarkdownPreview.tsx","src/markdown/tables.ts"],"resources":[],"note":"Merged as PR 177 (fd841891d8f4fc205734c47b7845b29063cd98c7); local gate (tsc, eslint, full vitest, version, roadmap format, e2e 18) green before each push; PR checks green; main runs on the merge commit all success: CI 49000522692. Spec archived with evidence.","completed_at":"2026-12-13T13:26:53Z","completed_by":"claude-code-20261212T114424Z-fd92ee09","branch":"agent/rm-23e3d8bcd1198379/041b4007e4ba"} -->
+  Agent: completed by claude-code-20261212T114424Z-fd92ee09 | item: rm-23e3d8bcd1198379
+
+  <details>
+  <summary>Details</summary>
+
+  Files (count): `src/editor/MarkdownPreview.tsx` (1), `src/markdown/tables.ts` (2). `tables.ts` builds a closing-tag pattern from a tag name that an earlier literal regex matched; a lookup by `indexOf` of `</tag` works without a dynamic pattern. `MarkdownPreview.tsx` escapes the search query before building the pattern; a case-insensitive `indexOf` loop avoids it.
+
+  </details>
+
 
 - ✅ **Adopt the agentic-pdlc factory checks**: Owner decision of 2026-12-04: every repository consumes LeonardSchwier/agentic-pdlc v1. Remove all code comments and move tool directives into config, fix or baseline escape hatches, add the shared ESLint bans with recorded suppressions, a required `factory` CI job and the weekly failure-pattern job.
   <!-- agent-state: {"schema":1,"id":"rm-ae32041f3f316cb5","state":"done","touch":[".agents/handoffs","spec"],"resources":["factory-checks"],"note":"Merged as PR 164 (97153110), PR 166 (e1acebbc, semgrep and CodeQL follow-up) and PR 167 (5646a85e, spec archive). Hosted on 97153110: CI 47470576765, Rules 47470576809, Agent policy 47470576847, Release 47470576858 success, Semgrep 47470576909 failure fixed by PR 166. On e1acebbc: CI 47472316660, Rules 47472316623, Release 47472316703, Semgrep 47472316732, CodeQL 47472316747 success. Local: vitest 3580/3580, e2e 18, tsc, lint, build, Python 138 OK. factory is now a required check. Seven suppression cleanup items and a semgrep/CodeQL item seeded.","completed_at":"2026-12-05T07:42:10Z","completed_by":"claude-code-20261205T073150Z-caac7edd","branch":"agent/rm-ae32041f3f316cb5/78212b2bd95f"} -->

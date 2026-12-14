@@ -228,6 +228,8 @@ Items that wait for access or a decision outside the repository.
 
 - ⬜ **Mobile: quick actions (Rename, Move, Delete)**: Quick action menu for common file operations. UX improvement, operates on plain files. (Competitor scan, Market Solution #2 changelog 1.16.1 Mobile, 2026-12-09)
 
+- ⬜ **Copy link (note-level)**: A command that copies a note's link in the vault's link format (wikilink or markdown link, per settings) to the clipboard. Leotheca already has heading-level and block-level copy-link; adding note-level copy completes the link-copy family. Plain text, offline, no new convention. (Competitor scan, Market Solution #2 changelog 1.16.1 Desktop, 2026-12-09)
+
 ## Implemented
 
 - ✅ **Run the e2e smoke suite in the pre-push gate and retire the old UI script**: scripts/verify-fast.sh already runs e2e when a root `test:e2e` script exists, but package.json has none, so the gate skips it. Add `"test:e2e": "npm --prefix tests/e2e test"`, correct hooks/README.md, and delete tests/ui once every journey it covers exists in tests/e2e.

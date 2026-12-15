@@ -184,6 +184,24 @@ Items with an owner. An expired lease means the item can be recovered.
 
   </details>
 
+- ⬜ **Turn the recurring failure in "Agent policy / master-spec / Application changes must update master-spec.md" into a check**: `Agent policy / master-spec / Application changes must update master-spec.md` failed in 5 different pull requests or branches in the last 14 days.
+
+  <details>
+  <summary>Details</summary>
+
+  A check that keeps failing means agents keep making the same mistake. Read the failed runs below, name the mistake, and remove it at the root, in this order of preference: change the design so the mistake cannot be written, add a lint rule or check with a message that names the fix, add a test. Then clean up every existing instance of the pattern, not only new ones.
+
+  Failed runs:
+  - https://github.com/LeonardSchwier/leotheca/actions/runs/49119627606/job/151097726161
+  - https://github.com/LeonardSchwier/leotheca/actions/runs/49119611760/job/151097675604
+  - https://github.com/LeonardSchwier/leotheca/actions/runs/49098133344/job/151029777107
+  - https://github.com/LeonardSchwier/leotheca/actions/runs/49098129200/job/151029763867
+  - https://github.com/LeonardSchwier/leotheca/actions/runs/48999138234/job/150711384335
+
+  factory-key: 6b9dfe1956
+
+  </details>
+
 ### Blocked
 
 Items that wait for access or a decision outside the repository.

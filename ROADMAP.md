@@ -166,6 +166,24 @@ Items with an owner. An expired lease means the item can be recovered.
 
   </details>
 
+- ⬜ **Turn the recurring failure in "CI / validation / Require every validation job to succeed" into a check**: `CI / validation / Require every validation job to succeed` failed in 6 different pull requests or branches in the last 14 days.
+
+  <details>
+  <summary>Details</summary>
+
+  A check that keeps failing means agents keep making the same mistake. Read the failed runs below, name the mistake, and remove it at the root, in this order of preference: change the design so the mistake cannot be written, add a lint rule or check with a message that names the fix, add a test. Then clean up every existing instance of the pattern, not only new ones.
+
+  Failed runs:
+  - https://github.com/LeonardSchwier/leotheca/actions/runs/49332744357/job/151817850066
+  - https://github.com/LeonardSchwier/leotheca/actions/runs/49098290665/job/151032455999
+  - https://github.com/LeonardSchwier/leotheca/actions/runs/48972038532/job/150630978824
+  - https://github.com/LeonardSchwier/leotheca/actions/runs/48970990362/job/150625973033
+  - https://github.com/LeonardSchwier/leotheca/actions/runs/48970977416/job/150625783044
+
+  factory-key: 03d1fe8b9a
+
+  </details>
+
 ### Blocked
 
 Items that wait for access or a decision outside the repository.

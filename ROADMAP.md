@@ -202,6 +202,22 @@ Items with an owner. An expired lease means the item can be recovered.
 
   </details>
 
+- ⬜ **Turn the recurring failure in "Rules / commits-and-lines / Dependency intake line for added or changed dependencies" into a check**: `Rules / commits-and-lines / Dependency intake line for added or changed dependencies` failed in 3 different pull requests or branches in the last 14 days.
+
+  <details>
+  <summary>Details</summary>
+
+  A check that keeps failing means agents keep making the same mistake. Read the failed runs below, name the mistake, and remove it at the root, in this order of preference: change the design so the mistake cannot be written, add a lint rule or check with a message that names the fix, add a test. Then clean up every existing instance of the pattern, not only new ones.
+
+  Failed runs:
+  - https://github.com/LeonardSchwier/leotheca/actions/runs/48970890384/job/150621209986
+  - https://github.com/LeonardSchwier/leotheca/actions/runs/47073495720/job/144138612869
+  - https://github.com/LeonardSchwier/leotheca/actions/runs/46848542980/job/143346961770
+
+  factory-key: ff105ebb67
+
+  </details>
+
 ### Blocked
 
 Items that wait for access or a decision outside the repository.

@@ -47,6 +47,132 @@ Items with an owner. An expired lease means the item can be recovered.
 
 
 
+- ⬜ **Restore pending captures before the first storage write**: A cold-start test with one saved capture left zero. Importing `src/capture/pendingCaptures.ts` subscribes the empty store immediately, so it writes `[]` before `App` calls `initPendingCaptures`.
+
+  <details>
+  <summary>Cold-start regression and recovery</summary>
+
+  Seed `leotheca-pending-captures` before importing the module in a fresh JS context. Assert no write precedes the read, the panel shows the saved text and attachments exactly once, and a second initialization changes nothing. Validate individual records (KG-010). Preserve unreadable bytes for recovery and distinguish a storage failure from an empty queue. Exercise reload after a successful retry too.
+
+  </details>
+
+- ⬜ **Keep the inbox intact when Quick Capture cannot read it**: In `src/capture/captureCommit.ts`, rejecting the read with an I/O error still produced a successful write containing only the new text. A temporary read failure can erase the entire note.
+
+  <details>
+  <summary>Required write behavior</summary>
+
+  Only create after confirmed absence, using the bridge's create-new operation. If another writer creates the note in between, retry against fresh content or keep the capture pending. Inject permission, decoding and size errors. Assert zero replacement writes, the original bytes intact and a retryable draft. Cover a genuinely missing note, an empty file and CRLF through the same caller.
+
+  </details>
+
+- ⬜ **Stop a failed save from turning into a rename or deletion**: A simulated full disk left `saveCoordinator.flush` resolved with an error stored separately. Both `src/app/App.tsx` and `src/workspace/Sidebar.tsx` await the flush and then proceed with the file operation.
+
+  <details>
+  <summary>Tests for the tab and file tree</summary>
+
+  Require a successful save of the latest revision before the first file or backlink mutation. Include dirty descendants when moving or removing a folder. With a rejected write, keep the editor and draft available, show Retry and assert zero moves, deletes or link edits. After retry, verify a single operation and no delayed writes to the former path. Preserve the existing task and collection error handling.
+
+  </details>
+
+- ⬜ **Apply all link edits against one revision per note**: Renaming `Old.md` to `Longer.md` in `[[Old]] and [a](Old.md) END` returned success with `[[Longer]] a[a](Longer.md)md) END`. The first pass shifts the offsets used in the second.
+
+  <details>
+  <summary>Exact regression for the rename executor</summary>
+
+  In `src/refactor/renameExecutor.ts`, combine both link types by path, validate the original spans and apply non-overlapping edits from right to left in one write. Assert the exact result `[[Longer]] and [a](Longer.md) END` in the open editor and on disk. Cover shorter names, reversed order, repeated links and an edit after preview. A stale plan must request a fresh preview without overwriting the edit.
+
+  </details>
+
+- ⬜ **Keep two captures and an unsaved edit to the same note**: Two simultaneous calls to `appendToInboxNote` read the same base. Both resolved, but only the second addition survived. An open editor also has a separate autosave path.
+
+  <details>
+  <summary>Deterministic concurrency test</summary>
+
+  Coordinate by workspace session and note path in `src/capture/captureCommit.ts` and `src/workspace/saveCoordinator.ts`. Hold the first write, submit another capture, then release it with an editor save pending. Assert the original text, latest edit and each distinct capture appear once in the editor and after reopening. Double-clicking Retry on one queue ID must commit once. Cancel stale work on workspace change.
+
+  </details>
+
+- ⬜ **Roll back link changes when the actual rename fails**: `src/refactor/useRenamePreview.ts` writes referring notes before the tab or sidebar calls `renameEntry`. A name collision can therefore leave links pointing to a file that never moved.
+
+  <details>
+  <summary>Test the complete command, including the final move</summary>
+
+  Use a single workspace operation from confirmation through the no-replace move, editor updates and metadata migration. Test both launch points with a destination appearing after preview and with failure on the second referring note. Restore only writes owned by this operation. Preserve unrelated edits and the destination, report incomplete rollback, and verify bookmarks, tabs and links after reopening. Test repeated confirmation under the same lock.
+
+  </details>
+
+- ⬜ **Keep pending captures intact when an addition is rejected**: With 50 saved items, submitting 32,769 ASCII characters threw and left 49. `addPendingCapture` removes the oldest entry before validating the new one.
+
+  <details>
+  <summary>Queue limits and persistence</summary>
+
+  Validate the complete candidate and UTF-8 byte budgets before changing state. Follow FR-CAP-006 for a full queue. Return an actionable refusal that keeps the current draft. In `src/capture/pendingCaptures.test.ts`, compare IDs, order, staged attachment references and stored bytes before and after each rejection. Cover a valid 51st item, multibyte text, oversized attachments and a failed storage write.
+
+  </details>
+
+- ⬜ **Keep Android shares until the pending queue confirms receipt**: `CaptureIntentHandler.java` replaces one preference and `FolderAccessPlugin.java` clears it on read. A second share or an interrupted handoff can lose the first one.
+
+  <details>
+  <summary>Native and frontend acknowledgement</summary>
+
+  Give each share a stable ID. Acknowledge it only after `src/capture/androidShareBridge.ts` has durably queued it. Test two shares before startup, queue refusal and process termination on either side of acknowledgement. A restart must recover each share once with staged data intact. Keep the queue bounded and surface a full queue to the user.
+
+  </details>
+
+- ⬜ **Never overwrite an existing attachment during capture**: In a bridge test, two 17-byte files with identical first 16 bytes and different final bytes caused the copy helper to select the existing file as its write target. Fix this before enabling attachment retries.
+
+  <details>
+  <summary>Safe copy and cleanup</summary>
+
+  In `src/capture/captureCommit.ts`, create a unique file exclusively. Reuse an existing file only after confirming complete equality, without writing to it. Never delete a pre-existing file on verification failure. Test identical headers, identical files, a name collision during creation, a failed read and an interrupted copy. Assert original bytes and cleanup ownership on desktop and Android.
+
+  </details>
+
+- ⬜ **Honor the requested workspace and attachments when retrying a capture**: `PendingCapturesPanel.tsx` uses current defaults and omits attachments on Retry. Review and Change destination also drop the original capture ID, so saving the edited copy cannot retire the correct item.
+
+  <details>
+  <summary>End-to-end capture acceptance</summary>
+
+  After safe attachment copying lands, share one destination resolver with `src/app/CaptureSheet.tsx`. Queue a capture for profile A, open B, and try Retry, Review and Change destination. Require an explicit choice before redirecting it. Cancel and missing attachments must preserve the queue entry. Test an attachment-only Android share and a text share with two files. Remove the entry only when the intended note and every linked file can be reopened.
+
+  </details>
+
+- ⬜ **Resolve Markdown links relative to the referring note during rename**: `src/refactor/renamePlan.ts` skips notes without wikilinks and matches Markdown targets by basename. The planner missed a lone `[a](Old.md)` and proposed changing `[else](other/Old.md)` when the root note was renamed.
+
+  <details>
+  <summary>Planner acceptance</summary>
+
+  Include Markdown-only referrers and resolve paths against each source folder. Exercise duplicate basenames, fragments, encoded spaces, titles, code blocks and external URLs. Only links to the moved note may change. Show unresolved or unreadable candidates in preview. Check that opening every rewritten link resolves to the same document after the move.
+
+  </details>
+
+- ⬜ **Discard late link index results when changing workspaces**: In a store test simulating two Android profiles at the same synthetic root, a delayed cache read from A completed after reset. The next rebuild exposed A's link target in B.
+
+  <details>
+  <summary>Reproduce the session boundary</summary>
+
+  In `src/linking/store.test.ts`, delay A's cache load, call `resetLinkIndexCache`, build B, resolve A, then rebuild B. Give both notes the same path, size and modification time, with `[[Home]]` in A and `[[Work]]` in B. Invalidate outstanding requests on reset and clear published state. Assert only B's metadata reaches the UI and B's persisted cache. Repeat with a delayed note read and a failed switch.
+
+  </details>
+
+- ⬜ **Keep PDFs and images searchable after Android indexes Markdown**: In a bridge test, calling `findMarkdownFiles` then `findAllFiles` returned just `A.md` from a folder also containing `B.pdf`. The bridge never requested the full listing.
+
+  <details>
+  <summary>Cache coverage tests</summary>
+
+  In `src/workspace/capacitorBridgeImpl.ts`, distinguish partial and complete listings throughout the 30-second cache lifetime. Run both call orders with Markdown, uppercase `.MD`, PDF and image files. Test immediate search after create, rename, trash and profile switch. Check both file names and the file actually opened, including across two grants with the same synthetic root.
+
+  </details>
+
+- ⬜ **Bound the total size of simultaneous search reads**: With a delayed bridge and forty 5 MiB file entries, `runSearch` dispatched 200 MiB of reads before any returned. The 8 MiB limit in `src/workspace/fileTreeStore.ts` bounds one batch only.
+
+  <details>
+  <summary>Performance and cancellation criteria</summary>
+
+  Apply a shared in-flight byte budget across batches and superseded queries. Reserve space conservatively for unknown sizes and handle an eligible oversized file alone. Instrument a delayed fake bridge to assert peak requested bytes, cancellation and release after rejection. Compare results and elapsed time on the same large folder before and after. Report requested bytes separately from measured memory.
+
+  </details>
+
 - ⬜ **Translate the editor, dialogs, menus, command palette and published error texts**: After the settings and sidebar slice, move the remaining surfaces onto `t()` one surface group per session, including the text the settings store publishes through `workspaceSelectionError`, which the Welcome dialog still shows in English. Plural rules and date or number formatting stay out until a catalog needs them.
 
 
@@ -215,6 +341,33 @@ Items with an owner. An expired lease means the item can be recovered.
   - https://github.com/LeonardSchwier/leotheca/actions/runs/46848542980/job/143346961770
 
   factory-key: ff105ebb67
+
+  </details>
+
+- ⬜ **Resolve external edits without losing either version**: A folder sync tool or another editor can change a note while Leotheca has it open. `src/workspace/saveCoordinator.ts` orders local revisions but sends no expected disk revision to the writer.
+
+  <details>
+  <summary>Offline conflict handling</summary>
+
+  Test a second writer changing the file after open and before autosave, including same-size edits, deletion and resume. Refresh a clean tab without losing position. For dirty tabs, pause replacement, show both versions and offer reload, save a separate copy or explicitly replace after rechecking. A clean flush must issue no write. Test the desktop and Android bridge contracts, including providers with limited metadata. Keep all comparisons local.
+
+  </details>
+
+- ⬜ **Restore deleted notes and folders from Trash**: Leotheca moves files to `.trash/` but offers no in-app way back (KG-009). Add a keyboard and touch accessible list showing the original location and a Restore action.
+
+  <details>
+  <summary>Recovery acceptance</summary>
+
+  Exercise desktop and Android with a nested folder, duplicate deletions and an occupied original path. Preserve the actual trash destination returned by each platform and offer a safe alternative when the original path is uncertain or occupied. On failure keep the trashed copy usable. Verify restored bytes, tree, search and backlinks after reopening. Keep Trash out of ordinary search and leave permanent deletion unchanged.
+
+  </details>
+
+- ⬜ **Show why a search result matched and jump to the passage**: `src/workspace/Sidebar.tsx` lists names and paths, so similar notes are hard to distinguish. Show one short excerpt for a content match and identify name, tag and approximate matches.
+
+  <details>
+  <summary>Search to editor acceptance</summary>
+
+  Reuse the search read and its matching rules, retaining only bounded excerpts for the current results. Preserve original spelling and render note text as text. Test accented words, a one-letter typo, a content filter and two notes with identical names. Keyboard and touch should open the correct passage, rechecking after an external edit. Clear excerpts on workspace switch and perform no extra full-folder read.
 
   </details>
 

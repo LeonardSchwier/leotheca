@@ -1941,26 +1941,43 @@ describe("runSearch: search result sort order", () => {
     expect(searchResults.value).toHaveLength(20);
   });
 
-  it("stays fast with typo tolerance on a large tree", async () => {
+  it("looks at each note the same number of times with typo tolerance on a large tree", async () => {
     const ws = "/workspace";
-    const entries = Array.from({ length: 20000 }, (_, i) => ({
-      name: `note number ${i} about gardening.md`,
-      path: `${ws}/folder${i % 50}/note number ${i} about gardening.md`,
-      isDir: false,
-    }));
-    findAllFiles.mockResolvedValue(entries);
-    mockFileContents(
-      Object.fromEntries(
-        entries.map((e) => [
-          e.path,
-          "Plants need water and light. Soil, seeds and compost help the garden grow every season.",
-        ]),
-      ),
-    );
-    const start = performance.now();
-    await runSearch(ws, "compots");
-    expect(performance.now() - start).toBeLessThan(3000);
-    expect(searchResults.value).toHaveLength(20);
+    let reads = 0;
+    const readsPerEntry: number[] = [];
+    for (const size of [500, 4000]) {
+      const names = Array.from(
+        { length: size },
+        (_, i) => `note number ${i} about gardening.md`,
+      );
+      findAllFiles.mockResolvedValue(
+        names.map((name) => ({
+          get name() {
+            reads += 1;
+            return name;
+          },
+          get path() {
+            reads += 1;
+            return `${ws}/${name}`;
+          },
+          isDir: false,
+        })),
+      );
+      mockFileContents(
+        Object.fromEntries(
+          names.map((name) => [
+            `${ws}/${name}`,
+            "Soil, seeds and compost help the garden grow every season.",
+          ]),
+        ),
+      );
+      reads = 0;
+      await runSearch(ws, "compots");
+      expect(searchResults.value).toHaveLength(20);
+      readsPerEntry.push(reads / size);
+    }
+    expect(readsPerEntry[1]).toBeLessThanOrEqual(readsPerEntry[0] * 1.1);
+    expect(readsPerEntry[1]).toBeLessThan(20);
   });
 
   it("sorts by name A→Z regardless of discovery order when mode is name", async () => {

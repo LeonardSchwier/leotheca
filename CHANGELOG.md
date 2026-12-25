@@ -10,6 +10,8 @@
 
 ### Changed
 
+- **Linux AppImage opens links and files**: The desktop entry in the AppImage now passes the clicked `leotheca://` link or note to the app. Before, the app started without it.
+- **PDF images use the matching decoders**: The bundled decoders for JPEG 2000 and JBIG2 images in PDF files now have the same version as the PDF viewer, and their licence texts are complete.
 - **Safer file handling on desktop**: A crafted path with `..` behind a folder that does not exist can no longer write outside the workspace. Renaming, trashing or deleting a symlinked note now affects the link and not the note it points to, and the workspace folder itself can no longer be deleted or renamed this way. Moving to the trash is refused when `.trash` points outside the workspace. Saving flushes to disk before it replaces a note, keeps the file's permissions, writes through a symlinked note, leaves no temporary file behind after a failure and works for very long file names. Search, statistics and file lists no longer follow symlinked folders (the link is still listed) and no longer fail because of one unreadable subfolder. The export and open-file dialogs no longer block the app.
 - **A capture can no longer wipe the inbox**: When the inbox note exists but cannot be read, the capture now fails with an error instead of replacing the whole note with the new capture.
 - **Custom CSS loads again**: The custom CSS file set in the workspace settings is now read from the workspace. Before, the path was resolved the wrong way round and the file never loaded.

@@ -135,13 +135,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           # The ownership ledger lives on its own branch (documentation/BRANCH_MODEL.md).
+          # It holds data; the checks that read it come from main.
           ref: agent-ledger
+          path: ledger
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Validate the repository ledger
-        run: python3 scripts/agent_ledger.py --root . list > /dev/null
+        run: python3 scripts/agent_ledger.py --root ledger list > /dev/null
       - name: Audit finished items for hosted CI evidence
-        run: python3 scripts/check_ledger_evidence.py --root . --since 2026-11-08
+        run: python3 scripts/check_ledger_evidence.py --root ledger --since 2026-11-08

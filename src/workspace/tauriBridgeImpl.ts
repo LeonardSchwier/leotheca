@@ -248,6 +248,7 @@ export interface PendingShareData {
 export interface ShareDataResult {
   data: PendingShareData | null;
   timestamp: number;
+  remaining?: number;
 }
 
 export interface HasShareDataResult {
@@ -256,6 +257,16 @@ export interface HasShareDataResult {
 
 export async function getPendingShareData(): Promise<ShareDataResult> {
   return { data: null, timestamp: 0 };
+}
+
+export function onShareReceived(listener: () => void): () => void {
+  void listener;
+  return () => {};
+}
+
+export async function consumeTrustedLaunch(url: string): Promise<boolean> {
+  void url;
+  return false;
 }
 
 export async function hasPendingShareData(): Promise<HasShareDataResult> {

@@ -34,6 +34,10 @@ public class WorkspaceMutationPlugin extends FolderAccessPlugin {
             rejectMutation(call, INVALID_NAME, "parentUri is required");
             return null;
         }
+        if (!isGranted(Uri.parse(parentUri))) {
+            rejectMutation(call, PERMISSION_DENIED, "parentUri is outside the granted folder");
+            return null;
+        }
         DocumentFile parent = DocumentFile.fromTreeUri(getContext(), Uri.parse(parentUri));
         if (parent == null || !parent.isDirectory()) {
             rejectMutation(call, IO_FAILURE, "parentUri does not resolve to a directory");
@@ -167,6 +171,10 @@ public class WorkspaceMutationPlugin extends FolderAccessPlugin {
         String name = requireMutationName(call, "newName");
         if (uri == null || parentUri == null || name == null) {
             if (name != null) rejectMutation(call, INVALID_NAME, "uri and parentUri are required");
+            return;
+        }
+        if (!isGranted(Uri.parse(uri)) || !isGranted(Uri.parse(parentUri))) {
+            rejectMutation(call, PERMISSION_DENIED, "uri is outside the granted folder");
             return;
         }
         try {

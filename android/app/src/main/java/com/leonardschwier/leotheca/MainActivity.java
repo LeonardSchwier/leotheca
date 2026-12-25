@@ -18,6 +18,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import androidx.documentfile.provider.DocumentFile;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.PluginHandle;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -37,6 +38,8 @@ public class MainActivity extends BridgeActivity {
     private View newNoteProgressOverlay;
 
     private CaptureIntentHandler captureIntentHandler;
+    private boolean insideOnCreate;
+    private boolean replayingOldIntent;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -59,31 +62,34 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PrintExportPlugin.class);
 
         // F05: Initialize capture intent handler
-        captureIntentHandler = new CaptureIntentHandler(this);
-
-        NewNoteTarget newNoteTarget = null;
-        if (
-            savedInstanceState == null
-                && getIntent() != null
-                && NewNoteColdStartTracker.isNewNoteUrl(getIntent().getDataString())
-        ) {
-            newNoteTarget = resolveNewNoteTarget();
-        }
+        captureIntentHandler = new CaptureIntentHandler(this, () -> runOnUiThread(this::reportStoredShare));
 
         // F05: Handle Android share intents
         Intent intent = getIntent();
+        boolean fromHistory = intent != null && (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+        replayingOldIntent = savedInstanceState != null || fromHistory;
+
+        String newNoteWorkspace = null;
+        if (
+            !replayingOldIntent
+                && intent != null
+                && isFromOwnEntry(intent)
+                && NewNoteColdStartTracker.isNewNoteUrl(intent.getDataString())
+        ) {
+            newNoteWorkspace = readWorkspaceToken();
+        }
+        if (newNoteWorkspace != null) trackNewNoteCreation(newNoteWorkspace);
         // Only on a fresh launch: after process-death restore the same intent is
         // still attached and would be captured a second time.
-        if (intent != null && NativeBoundaryPolicy.shouldProcessShareAtCreate(savedInstanceState != null, intent.getAction())) {
+        if (intent != null && !fromHistory && NativeBoundaryPolicy.shouldProcessShareAtCreate(savedInstanceState != null, intent.getAction())) {
             captureIntentHandler.processShareIntent(intent);
         }
 
+        insideOnCreate = true;
         super.onCreate(savedInstanceState);
+        insideOnCreate = false;
 
-        if (newNoteTarget != null) {
-            showNewNoteProgress();
-            trackNewNoteCreation(newNoteTarget);
-        }
+        if (newNoteWorkspace != null) showNewNoteProgress();
     }
 
     @Override
@@ -104,12 +110,17 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onNewIntent(Intent intent) {
+        if (intent != null && Intent.ACTION_VIEW.equals(intent.getAction())) {
+            boolean replayed = insideOnCreate && replayingOldIntent;
+            TrustedLaunch.record(!replayed && isFromOwnEntry(intent) ? intent.getDataString() : null);
+            if (replayed) return;
+        }
         super.onNewIntent(intent);
         setIntent(intent);
         
         // F05: Handle Android share intents when app is already running
         // captureIntentHandler is null after onDestroy.
-        if (intent != null && captureIntentHandler != null && NativeBoundaryPolicy.isShareAction(intent.getAction())) {
+        if (!insideOnCreate && intent != null && captureIntentHandler != null && NativeBoundaryPolicy.isShareAction(intent.getAction())) {
             captureIntentHandler.processShareIntent(intent);
         }
     }
@@ -117,22 +128,15 @@ public class MainActivity extends BridgeActivity {
     // F05: Android share target handling is now done by CaptureIntentHandler
     // The old handleShareIntent and storePendingShareData methods have been replaced
 
-    private NewNoteTarget resolveNewNoteTarget() {
-        String workspaceToken = readWorkspaceToken();
-        if (workspaceToken == null) return null;
+    private static boolean isFromOwnEntry(Intent intent) {
+        return intent.getComponent() != null && TrustedLaunch.isOwnEntry(intent.getComponent().getClassName());
+    }
 
-        try {
-            DocumentFile root = DocumentFile.fromTreeUri(this, Uri.parse(workspaceToken));
-            if (root == null || !root.isDirectory()) return null;
-
-            List<String> existingNames = new ArrayList<>();
-            for (DocumentFile child : root.listFiles()) {
-                String name = child.getName();
-                if (name != null) existingNames.add(name);
-            }
-            return new NewNoteTarget(root, NewNoteColdStartTracker.expectedQuickNoteName(existingNames));
-        } catch (Exception ignored) {
-            return null;
+    private void reportStoredShare() {
+        if (getBridge() == null) return;
+        PluginHandle handle = getBridge().getPlugin("FolderAccess");
+        if (handle != null && handle.getInstance() instanceof FolderAccessPlugin) {
+            ((FolderAccessPlugin) handle.getInstance()).notifyShareReceived();
         }
     }
 
@@ -203,25 +207,28 @@ public class MainActivity extends BridgeActivity {
         return value.data;
     }
 
-    private void trackNewNoteCreation(NewNoteTarget target) {
+    private void trackNewNoteCreation(String workspaceToken) {
         newNoteTrackerExecutor = Executors.newSingleThreadExecutor();
         newNoteTrackerExecutor.execute(() -> {
             long deadline = SystemClock.elapsedRealtime() + NEW_NOTE_TIMEOUT_MS;
             boolean created = false;
-            while (!Thread.currentThread().isInterrupted() && SystemClock.elapsedRealtime() < deadline) {
-                try {
-                    DocumentFile file = target.root.findFile(target.expectedName);
-                    if (file != null && file.isFile()) {
-                        created = true;
-                        break;
+            try {
+                Uri root = DocumentFile.fromTreeUri(this, Uri.parse(workspaceToken)).getUri();
+                List<String> existingNames = new ArrayList<>();
+                for (SafChildren child : SafChildren.list(this, root)) existingNames.add(child.name);
+                String expectedName = NewNoteColdStartTracker.expectedQuickNoteName(existingNames);
+                while (!Thread.currentThread().isInterrupted() && SystemClock.elapsedRealtime() < deadline) {
+                    for (SafChildren child : SafChildren.list(this, root)) {
+                        if (!child.isDirectory && expectedName.equals(child.name)) created = true;
                     }
+                    if (created) break;
                     Thread.sleep(NEW_NOTE_POLL_INTERVAL_MS);
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                    return;
-                } catch (Exception ignored) {
-                    break;
                 }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (Exception e) {
+                Log.w("Leotheca", "Could not watch for the new note (" + e.getClass().getSimpleName() + ")");
             }
 
             if (isFinishing() || isDestroyed()) return;
@@ -239,15 +246,5 @@ public class MainActivity extends BridgeActivity {
         ViewGroup parent = (ViewGroup) overlay.getParent();
         if (parent != null) parent.removeView(overlay);
         newNoteProgressOverlay = null;
-    }
-
-    private static final class NewNoteTarget {
-        final DocumentFile root;
-        final String expectedName;
-
-        NewNoteTarget(DocumentFile root, String expectedName) {
-            this.root = root;
-            this.expectedName = expectedName;
-        }
     }
 }

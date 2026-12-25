@@ -49,7 +49,7 @@ import {
 import {
   PendingCapturesPanel,
   initPendingCaptures,
-  processAndroidPendingShareData,
+  watchAndroidShares,
 } from "../capture";
 import { classifyWorkspaceResource } from "../workspace/types";
 import { CanvasView } from "../canvas/CanvasView";
@@ -200,6 +200,7 @@ import {
   type NoteTemplate,
 } from "../workspace/fileTreeStore";
 import { confirmAction } from "./confirmDialog";
+import { t } from "../i18n";
 import { MarkdownImportDialog } from "../markdownImport/MarkdownImportDialog";
 import { startMarkdownImport } from "../markdownImport/importStore";
 import { isMarkdownImportOffered } from "../markdownImport/markdownImport";
@@ -209,6 +210,13 @@ import { renameWithOpenTabs } from "../workspace/renameWithOpenTabs";
 import { RenamePreviewDialog } from "../refactor/RenamePreviewDialog";
 import { TemplatePicker } from "../workspace/TemplatePicker";
 import { parseAutomationUrl } from "./automationCommands";
+import {
+  automationPreview,
+  confirmOutsideLink,
+  isTrustedLaunch,
+} from "./automationCommandsGate";
+import { insertUnderHeading } from "../headingInsert";
+import { headingInsertCommit } from "../capture/headingInsertCommit";
 import { createAndOpen } from "./quickCreate";
 import { useResizableSidebar } from "./useResizableSidebar";
 import "./resizable-sidebar.css";
@@ -405,7 +413,7 @@ export function App() {
   useEffect(() => {
     const p = initSettings();
     initPendingCaptures();
-    void processAndroidPendingShareData();
+    const stopWatchingShares = watchAndroidShares();
     if (p) {
       p.catch(() => {
         settingsLoaded.value = true;
@@ -413,6 +421,7 @@ export function App() {
     } else {
       settingsLoaded.value = true;
     }
+    return stopWatchingShares;
   }, []);
 
   useEffect(() => {
@@ -537,7 +546,13 @@ export function App() {
       if (!command) return;
       if (command.kind === "read-current-note") {
         const activeNote = activeTab();
-        if (activeNote?.kind === "text")
+        if (activeNote?.kind !== "text") return;
+        if (
+          (await isTrustedLaunch(url)) ||
+          (await confirmOutsideLink(
+            t("automation.readNote", { name: activeNote.name }),
+          ))
+        )
           void writeClipboardText(activeNote.content);
         return;
       }
@@ -605,6 +620,15 @@ export function App() {
       if (command.kind === "new-note") {
         await waitForSettingsLoaded();
         if (!workspacePath.value) return;
+        if (
+          !(await isTrustedLaunch(url)) &&
+          !(await confirmOutsideLink(
+            t("automation.newNote", {
+              text: automationPreview(command.content),
+            }),
+          ))
+        )
+          return;
         const targetDir = selectedDir.value ?? workspacePath.value;
         await createAndOpen(
           "note",
@@ -614,16 +638,60 @@ export function App() {
         );
         return;
       }
+      if (command.kind === "insert-heading") {
+        await waitForSettingsLoaded();
+        const root = workspacePath.value;
+        const { path, heading, content, position, exactLevel } = command;
+        if (
+          !root ||
+          !isPathWithinWorkspace(root, path) ||
+          path.includes("/.leotheca/") ||
+          !path.toLowerCase().endsWith(".md")
+        )
+          return;
+        if (
+          !(await confirmOutsideLink(
+            t("automation.insertHeading", {
+              path: relativePath(root, path),
+              heading,
+              text: automationPreview(content),
+            }),
+          ))
+        )
+          return;
+        try {
+          const open = openDocuments.value.find((d) => d.path === path);
+          if (open) {
+            const next = insertUnderHeading({
+              document: open.content,
+              heading,
+              content,
+              position,
+              exactLevel,
+            }).content;
+            updateTabContent(path, next);
+            save.change(workspaceSession.value, path, next);
+          } else {
+            await headingInsertCommit({
+              path,
+              heading,
+              content,
+              position,
+              exactLevel,
+              workspaceRoot: root,
+            });
+          }
+        } catch {
+          reportToUser(t("automation.insertFailed", { heading }));
+        }
+      }
     },
-    [handleOpenFile],
+    [handleOpenFile, save],
   );
 
   useEffect(() => {
     if (Capacitor.isNativePlatform()) {
       let listener: { remove: () => Promise<void> } | undefined;
-      void CapacitorApp.getLaunchUrl().then(
-        (result) => result?.url && void runAutomationUrl(result.url),
-      );
       void CapacitorApp.addListener(
         "appUrlOpen",
         ({ url }) => void runAutomationUrl(url),

@@ -260,6 +260,17 @@ export const en = {
   "vault.noNotes": "No notes yet",
   "vault.notAvailable": "Not available on this platform",
   "common.cancel": "Cancel",
+  "automation.confirmTitle": "Allow this link?",
+  "automation.allow": "Allow",
+  "automation.newNote":
+    "A link from outside the app wants to create a new note with this text: {text}",
+  "automation.readNote":
+    'A link from outside the app wants to copy the content of "{name}" to the clipboard.',
+  "automation.insertHeading":
+    'A link from outside the app wants to add text to "{path}" under the heading "{heading}": {text}',
+  "automation.insertFailed":
+    'Could not add the text under the heading "{heading}".',
+  "capture.attachmentsFailed": "These attachments were not saved: {names}",
   "common.confirm": "Confirm",
   "shortcut.newNote": "New note",
   "shortcut.commandPalette": "Command palette",

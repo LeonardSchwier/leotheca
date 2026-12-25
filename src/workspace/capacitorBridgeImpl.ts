@@ -60,6 +60,7 @@ export interface PendingShareData {
 export interface ShareDataResult {
   data: PendingShareData | null;
   timestamp: number;
+  remaining?: number;
 }
 
 export interface HasShareDataResult {
@@ -139,7 +140,13 @@ interface FolderAccessPlugin {
   getPendingShareData(): Promise<{
     data: PendingShareData | null;
     timestamp: number;
+    remaining?: number;
   }>;
+  addListener(
+    event: "shareReceived",
+    listener: () => void,
+  ): Promise<{ remove: () => Promise<void> }>;
+  consumeTrustedLaunch(options: { url: string }): Promise<{ trusted: boolean }>;
   hasPendingShareData(): Promise<{ hasData: boolean }>;
   updateFavoritesWidget(options: {
     entries: FavoritesWidgetEntry[];
@@ -147,7 +154,6 @@ interface FolderAccessPlugin {
   updateRecentNotesWidget(options: {
     entries: RecentNotesWidgetEntry[];
   }): Promise<void>;
-  setViewNote(options: { path: string; title: string }): Promise<void>;
 }
 
 const FolderAccess = registerPlugin<FolderAccessPlugin>("FolderAccess");
@@ -863,6 +869,7 @@ export async function getPendingShareData(): Promise<ShareDataResult> {
           }
         : null,
       timestamp: result.timestamp ?? 0,
+      remaining: result.remaining ?? 0,
     };
   } catch {
     return { data: null, timestamp: 0 };
@@ -894,13 +901,17 @@ export async function updateRecentNotesWidget(
   } catch {}
 }
 
-export async function setViewNoteWidget(
-  path: string,
-  title: string,
-): Promise<void> {
+export function onShareReceived(listener: () => void): () => void {
+  const handle = FolderAccess.addListener("shareReceived", listener);
+  return () => void handle.then((registered) => registered.remove());
+}
+
+export async function consumeTrustedLaunch(url: string): Promise<boolean> {
   try {
-    await FolderAccess.setViewNote({ path, title });
-  } catch {}
+    return (await FolderAccess.consumeTrustedLaunch({ url })).trusted === true;
+  } catch {
+    return false;
+  }
 }
 
 export async function printNote(

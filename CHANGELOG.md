@@ -10,6 +10,16 @@
 
 ### Changed
 
+- **Images shared to the Android app are saved**: The image goes into the attachments folder and the note links to it. If one image cannot be saved, it stays in the list of pending captures.
+- **Sharing works while the app is open**: Leotheca now receives a share when it already runs, and several shares in a row are all kept.
+- **Pending captures survive a restart**: The list of pending captures was emptied each time the app started.
+- **Interrupted saves on Android are repaired**: If the app stops in the middle of a save, the note is completed at the next start.
+- **Links ask first**: A link from outside the app can create a note, copy the open note or add text only after you allow it. The new-note widget still works directly.
+- **Text under a heading by link**: `leotheca://insert-heading` now adds the text. Before, the link did nothing.
+- **App data stays on the device**: Android no longer copies the app settings and pending captures to a cloud backup or a new device. Your notes are in your own folder and are not affected.
+- **Only your folders**: The Android app refuses access to files outside the folders that you selected.
+- **Faster folder lists on Android**: The app reads a folder with one request instead of several for each file.
+- **"View note" widget removed**: No note could be chosen for this Android widget, so it never showed one.
 - **Safer file handling on desktop**: A crafted path with `..` behind a folder that does not exist can no longer write outside the workspace. Renaming, trashing or deleting a symlinked note now affects the link and not the note it points to, and the workspace folder itself can no longer be deleted or renamed this way. Moving to the trash is refused when `.trash` points outside the workspace. Saving flushes to disk before it replaces a note, keeps the file's permissions, writes through a symlinked note, leaves no temporary file behind after a failure and works for very long file names. Search, statistics and file lists no longer follow symlinked folders (the link is still listed) and no longer fail because of one unreadable subfolder. The export and open-file dialogs no longer block the app.
 - **A capture can no longer wipe the inbox**: When the inbox note exists but cannot be read, the capture now fails with an error instead of replacing the whole note with the new capture.
 - **Custom CSS loads again**: The custom CSS file set in the workspace settings is now read from the workspace. Before, the path was resolved the wrong way round and the file never loaded.

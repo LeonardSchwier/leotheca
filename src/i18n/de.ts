@@ -273,6 +273,18 @@ export const de: Record<MessageKey, string> = {
   "vault.noNotes": "Noch keine Notizen",
   "vault.notAvailable": "Auf dieser Plattform nicht verfügbar",
   "common.cancel": "Abbrechen",
+  "automation.confirmTitle": "Diesen Link zulassen?",
+  "automation.allow": "Zulassen",
+  "automation.newNote":
+    "Ein Link von außerhalb der App möchte eine neue Notiz mit diesem Text anlegen: {text}",
+  "automation.readNote":
+    "Ein Link von außerhalb der App möchte den Inhalt von „{name}“ in die Zwischenablage kopieren.",
+  "automation.insertHeading":
+    "Ein Link von außerhalb der App möchte in „{path}“ unter der Überschrift „{heading}“ Text einfügen: {text}",
+  "automation.insertFailed":
+    "Der Text konnte nicht unter der Überschrift „{heading}“ eingefügt werden.",
+  "capture.attachmentsFailed":
+    "Diese Anhänge wurden nicht gespeichert: {names}",
   "common.confirm": "Bestätigen",
   "shortcut.newNote": "Neue Notiz",
   "shortcut.commandPalette": "Befehlspalette",

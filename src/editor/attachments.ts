@@ -33,7 +33,7 @@ function withSuffix(name: string, suffix: string): string {
     : `${name}-${suffix}`;
 }
 
-function encodeLinkDestination(path: string): string {
+export function encodeLinkDestination(path: string): string {
   return path.replace(UNSAFE_DESTINATION_CHARS, (char) => {
     if (char === "(") return "%28";
     if (char === ")") return "%29";

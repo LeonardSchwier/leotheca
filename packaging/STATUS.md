@@ -12,7 +12,7 @@ Current as of 2026-11-07 (`VERSION` is 1.0.0). No package has been submitted to 
 | F-Droid  | Metadata for 1.0.0 (version code 10000) plus a verification workflow                    | `packaging/f-droid/`  | Not submitted       |
 | macOS    | App and Quick Look `Info.plist` and source; the Quick Look generator is not built by CI | `packaging/macos/`    | Not applicable      |
 
-The CI workflows that check the packaging inputs are in `.github/workflows/`: `release.yml` on every push to `main`, `snap-build.yml` for pull requests that change `snap/`, and `flathub-submission-verify.yml` and `fdroid-submission-verify.yml`, which are started by hand (Actions, Run workflow) before a store submission.
+The CI workflows that check the packaging inputs are in `.github/workflows/`: `release.yml` on every push to `main`, `snap-build.yml` for pull requests that change `snap/`, and `flathub-submission-verify.yml` and `fdroid-submission-verify.yml` for pull requests that change the manifest or recipe of that store.
 
 ## Release channel today
 

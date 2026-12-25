@@ -151,13 +151,11 @@ export function Sidebar({
     if (!renamePrompt) return;
     try {
       const { path, isDir } = renamePrompt;
-      if (isDir || path.toLowerCase().endsWith(".md")) {
-        await ensureFreshLinkIndex(
-          rootPath,
-          workspaceSettings.value.frontmatterAliasesEnabled,
-          workspaceSettings.value.tagsEnabled,
-        );
-      }
+      await ensureFreshLinkIndex(
+        rootPath,
+        workspaceSettings.value.frontmatterAliasesEnabled,
+        workspaceSettings.value.tagsEnabled,
+      );
       if (!(await renamePreview.confirmRenameWithPreview(path, name, isDir)))
         return;
       await flushPendingAutosave(renamePrompt.path);

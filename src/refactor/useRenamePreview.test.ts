@@ -65,7 +65,7 @@ afterEach(() => {
 });
 
 describe("useRenamePreview", () => {
-  it("resolves true immediately, with no preview, for a non-note path", async () => {
+  it("resolves true immediately, with no preview, for an image that no note links to", async () => {
     linkIndex.value = indexWithBacklink(
       "/vault/referrer.md",
       "See [[target]].",

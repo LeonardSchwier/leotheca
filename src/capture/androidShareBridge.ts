@@ -2,6 +2,7 @@ import { Capacitor } from "@capacitor/core";
 import { getPendingShareData, onShareReceived } from "../workspace/tauriBridge";
 import {
   addPendingCapture,
+  hasRoomForCapture,
   MAX_PENDING_CAPTURES,
   type PendingAttachment,
 } from "./pendingCaptures";
@@ -65,10 +66,21 @@ async function takeOnePendingShare(): Promise<number> {
   return result.remaining ?? 0;
 }
 
-export async function processAndroidPendingShareData(): Promise<void> {
+let draining: Promise<void> = Promise.resolve();
+
+export function processAndroidPendingShareData(): Promise<void> {
+  draining = draining.then(drainPendingShares);
+  return draining;
+}
+
+async function drainPendingShares(): Promise<void> {
   try {
     let remaining = 1;
-    for (let taken = 0; remaining > 0 && taken < MAX_DRAINED_SHARES; taken++) {
+    for (
+      let taken = 0;
+      remaining > 0 && taken < MAX_DRAINED_SHARES && hasRoomForCapture();
+      taken++
+    ) {
       remaining = await takeOnePendingShare();
     }
   } catch (error) {

@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildExportDocument, inlineLocalImages } from "./exportNoteHtml";
 
+const readBinaryFile = vi.hoisted(() => vi.fn());
+vi.mock("../workspace/tauriBridgeImpl", () => ({ readBinaryFile }));
+
 function fakeImageResponse(bytes: number[], type = "image/png"): Response {
   return {
     ok: true,
@@ -243,6 +246,49 @@ describe("inlineLocalImages — faithful fragment pass-through (regression)", ()
       '<img src="data:image/png;base64,AAAA"><img src="data:image/png;base64,AQID">',
     );
     expect(calls).toEqual(["asset://image/12"]);
+  });
+});
+
+describe("inlineLocalImages: workspace files", () => {
+  it.each([
+    ["asset://localhost/", "/home/me/My notes", "/home/me/My notes/ü.png"],
+    ["http://asset.localhost/", "C:\\notes", "C:\\notes/ü.png"],
+  ])(
+    "reads an image behind %s without a page request",
+    async (base, workspaceRoot, path) => {
+      const pageFetch = vi.spyOn(globalThis, "fetch");
+      readBinaryFile.mockReset().mockResolvedValue(new Uint8Array([1, 2, 3]));
+
+      const out = await inlineLocalImages(
+        `<img src="${base}${encodeURIComponent(path)}">`,
+        { workspaceRoot },
+      );
+
+      expect(readBinaryFile).toHaveBeenCalledWith(path);
+      expect(out).toBe('<img src="data:image/png;base64,AQID">');
+      expect(pageFetch).not.toHaveBeenCalled();
+      pageFetch.mockRestore();
+    },
+  );
+
+  it("keeps the address of an image that cannot be read", async () => {
+    readBinaryFile.mockReset().mockRejectedValue(new Error("gone"));
+    const html = '<img src="asset://localhost/%2Fv%2Fa.svg">';
+    expect(await inlineLocalImages(html, { workspaceRoot: "/v" })).toBe(html);
+    expect(readBinaryFile).toHaveBeenCalled();
+  });
+
+  it.each([
+    "/v/.env",
+    "/v/.git/a.png",
+    "/v/key.txt",
+    "/v2/a.png",
+    "/v/../a.png",
+  ])("never embeds %s", async (path) => {
+    readBinaryFile.mockReset();
+    const html = `<img src="asset://localhost/${encodeURIComponent(path)}">`;
+    expect(await inlineLocalImages(html, { workspaceRoot: "/v" })).toBe(html);
+    expect(readBinaryFile).not.toHaveBeenCalled();
   });
 });
 

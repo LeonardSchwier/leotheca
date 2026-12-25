@@ -28,9 +28,9 @@ export interface PendingCapture {
 
 export const MAX_PENDING_CAPTURES = 50;
 
-export const MAX_PENDING_TEXT_SIZE = 5 * 1024 * 1024;
+export const MAX_PENDING_TEXT_SIZE = 2.5 * 1024 * 1024;
 
-export const MAX_INDIVIDUAL_CAPTURE_SIZE = 32 * 1024;
+export const MAX_INDIVIDUAL_CAPTURE_SIZE = 512 * 1024;
 
 export const MAX_ATTACHMENTS_PER_CAPTURE = 10;
 export const MAX_ATTACHMENT_SIZE = 25 * 1024 * 1024;
@@ -90,6 +90,20 @@ export function getPendingCaptures(): PendingCapture[] {
   return [...pendingCapturesStore.value];
 }
 
+export function hasRoomForCapture(): boolean {
+  const captures = pendingCapturesStore.value;
+  const text = captures.reduce((sum, c) => sum + c.text.length, 0);
+  const attachments = captures
+    .flatMap((c) => c.attachments ?? [])
+    .reduce((sum, a) => sum + a.fileSize, 0);
+  return (
+    captures.length < MAX_PENDING_CAPTURES &&
+    attachments + MAX_CAPTURE_ATTACHMENTS_SIZE <=
+      MAX_TOTAL_PENDING_ATTACHMENT_SIZE &&
+    text + MAX_INDIVIDUAL_CAPTURE_SIZE <= MAX_PENDING_TEXT_SIZE
+  );
+}
+
 export function addPendingCapture(
   capture: Omit<PendingCapture, "id" | "receivedAt" | "status">,
 ): PendingCapture {
@@ -105,10 +119,10 @@ export function addPendingCapture(
 
   if (capture.text.length > MAX_INDIVIDUAL_CAPTURE_SIZE) {
     console.warn(
-      `F05: Individual capture text size (${capture.text.length}) exceeds ${MAX_INDIVIDUAL_CAPTURE_SIZE} byte limit`,
+      `F05: Individual capture text size (${capture.text.length}) exceeds ${MAX_INDIVIDUAL_CAPTURE_SIZE} character limit`,
     );
     throw new Error(
-      `Capture text exceeds maximum size of ${MAX_INDIVIDUAL_CAPTURE_SIZE} bytes`,
+      `Capture text exceeds maximum size of ${MAX_INDIVIDUAL_CAPTURE_SIZE} characters`,
     );
   }
 

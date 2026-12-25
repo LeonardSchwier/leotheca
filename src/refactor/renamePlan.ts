@@ -92,6 +92,10 @@ interface LinkingNote {
   movedTo: string;
 }
 
+function isNote(path: string): boolean {
+  return /\.md$/i.test(path);
+}
+
 function noteKey(path: string): string {
   return path.replace(/\.md$/i, "").toLocaleLowerCase();
 }
@@ -106,7 +110,10 @@ function isIndexedNote(path: string, index: LinkIndex): boolean {
 function movedTarget(resolved: string, context: PlanContext): string | null {
   const { oldPath, newPath, isFolder } = context.move;
   if (!isFolder) {
-    return noteKey(resolved) === noteKey(oldPath) ? newPath : null;
+    const isTarget = isNote(oldPath)
+      ? noteKey(resolved) === noteKey(oldPath)
+      : resolved === oldPath;
+    return isTarget ? newPath : null;
   }
   const exact = movedPath(resolved, oldPath, newPath);
   if (exact !== null || isIndexedNote(resolved, context.index)) return exact;
@@ -238,6 +245,7 @@ async function planRename(
   );
   const namesRenamedNote = (record: WikiLinkRecord) =>
     !isFolder &&
+    isNote(oldPath) &&
     record.noteTarget.trim().toLocaleLowerCase() === oldBasenameKey;
 
   const candidates = new Set([

@@ -74,8 +74,6 @@ export function useRenamePreview(): RenamePreviewController {
       isDirectory = false,
     ): Promise<boolean> => {
       resetRenameExecutor();
-      if (!isDirectory && !oldPath.toLowerCase().endsWith(".md")) return true;
-
       const newPath = `${dirname(oldPath)}/${newName}`;
       const planRename = isDirectory ? planFolderRename : planNoteRename;
       const plan = await planRename(

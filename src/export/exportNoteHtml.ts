@@ -1,6 +1,51 @@
+import { readBinaryFile } from "../workspace/tauriBridgeImpl";
+import { isPathWithinWorkspace } from "../workspace/paths";
 import { buildPrintDocument } from "./printNote";
 
-async function responseToDataUrl(response: Response): Promise<string> {
+const ASSET_URL =
+  /^(?:asset:\/\/localhost|https?:\/\/asset\.localhost)\/([^?#]*)/i;
+
+const IMAGE_TYPES: Record<string, string> = {
+  avif: "image/avif",
+  bmp: "image/bmp",
+  gif: "image/gif",
+  ico: "image/x-icon",
+  jpeg: "image/jpeg",
+  jpg: "image/jpeg",
+  png: "image/png",
+  svg: "image/svg+xml",
+  webp: "image/webp",
+};
+
+type ImageResponse = Pick<Response, "ok" | "blob">;
+
+function isVisibleWorkspaceFile(root: string | null, path: string): boolean {
+  return (
+    !!root &&
+    isPathWithinWorkspace(root, path) &&
+    !path
+      .slice(root.length)
+      .split(/[\\/]/)
+      .some((segment) => segment.startsWith("."))
+  );
+}
+
+async function loadImage(
+  src: string,
+  workspaceRoot: string | null,
+): Promise<ImageResponse> {
+  const encodedPath = ASSET_URL.exec(src)?.[1];
+  if (!encodedPath) return fetch(src);
+  const path = decodeURIComponent(encodedPath);
+  const extension = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
+  const type = IMAGE_TYPES[extension];
+  if (!type || !isVisibleWorkspaceFile(workspaceRoot, path))
+    throw new Error("Not an image of the workspace");
+  const bytes = new Uint8Array(await readBinaryFile(path));
+  return { ok: true, blob: async () => new Blob([bytes], { type }) };
+}
+
+async function responseToDataUrl(response: ImageResponse): Promise<string> {
   const blob = await response.blob();
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -12,7 +57,8 @@ async function responseToDataUrl(response: Response): Promise<string> {
 }
 
 export interface InlineLocalImagesDeps {
-  fetchImpl?: typeof fetch;
+  workspaceRoot?: string | null;
+  fetchImpl?: (src: string) => Promise<ImageResponse>;
   parser?: DOMParser;
 }
 
@@ -20,13 +66,17 @@ export async function inlineLocalImages(
   html: string,
   deps: InlineLocalImagesDeps = {},
 ): Promise<string> {
-  const { fetchImpl = fetch, parser = new DOMParser() } = deps;
+  const {
+    workspaceRoot = null,
+    fetchImpl = (src) => loadImage(src, workspaceRoot),
+    parser = new DOMParser(),
+  } = deps;
 
   const parsed = parser.parseFromString(html, "text/html");
 
   function isAllowedSrc(src: string): boolean {
     if (src.startsWith("data:")) return false;
-    if (src.startsWith("asset://")) return true;
+    if (src.startsWith("asset://") || ASSET_URL.test(src)) return true;
     if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(src)) return false;
     return true;
   }

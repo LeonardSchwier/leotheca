@@ -93,6 +93,7 @@ export function waitForPrintAssets(
 }
 
 export interface ExportNotePdfDeps {
+  workspaceRoot?: string | null;
   inline?: (html: string) => Promise<string>;
   print?: typeof printNoteHtml;
 }
@@ -102,8 +103,11 @@ export async function exportNotePdf(
   bodyHtml: string,
   deps: ExportNotePdfDeps = {},
 ): Promise<void> {
-  const { inline = (html) => inlineLocalImages(html), print = printNoteHtml } =
-    deps;
+  const {
+    workspaceRoot,
+    inline = (html) => inlineLocalImages(html, { workspaceRoot }),
+    print = printNoteHtml,
+  } = deps;
   let html = bodyHtml;
   try {
     html = await inline(bodyHtml);

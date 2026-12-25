@@ -1,21 +1,23 @@
 mod commands;
-mod default_handler;
+mod external_links;
 mod external_open;
 mod markdown_import;
 mod quick_capture_launch;
+mod workspace_files;
 mod workspace_grants;
 mod workspace_mutations;
 
-use external_open::{ExternalMarkdownFile, PendingOpenFile};
-use tauri::Emitter;
+use external_open::{ExternalMarkdownFile, HandedOutFiles, PendingOpenFile};
+use std::path::Path;
+use tauri::{Emitter, Manager};
 
 fn emit_open_external_file(app: &tauri::AppHandle, file: ExternalMarkdownFile) {
+    let file = app.state::<HandedOutFiles>().hand_out(file);
     let _ = app.emit("open-external-file", file);
 }
 
 #[cfg(desktop)]
 fn raise_main_window(app: &tauri::AppHandle) {
-    use tauri::Manager;
     if let Some(window) = app.webview_windows().into_values().next() {
         let _ = window.unminimize();
         let _ = window.show();
@@ -28,9 +30,9 @@ pub fn run() {
     let mut builder = tauri::Builder::default();
     #[cfg(desktop)]
     {
-        builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
             let relaunch_args = argv.get(1..).unwrap_or(&[]);
-            if let Some(file) = external_open::extract_markdown_path(relaunch_args)
+            if let Some(file) = external_open::extract_markdown_path(relaunch_args, Path::new(&cwd))
                 .and_then(external_open::read_markdown_file)
             {
                 emit_open_external_file(app, file);
@@ -46,15 +48,20 @@ pub fn run() {
     builder = builder.manage(markdown_import::MarkdownImportState::default());
 
     let cold_start_args: Vec<String> = std::env::args().skip(1).collect();
-    let initial_pending_open_file = external_open::extract_markdown_path(&cold_start_args)
-        .and_then(external_open::read_markdown_file);
+    let handed_out_files = HandedOutFiles::default();
+    let initial_pending_open_file = external_open::extract_markdown_path(
+        &cold_start_args,
+        &std::env::current_dir().unwrap_or_default(),
+    )
+    .and_then(external_open::read_markdown_file)
+    .map(|file| handed_out_files.hand_out(file));
+    builder = builder.manage(handed_out_files);
     builder = builder.manage(PendingOpenFile::new(initial_pending_open_file));
     builder = builder.manage(quick_capture_launch::PendingQuickCapture::new(
         quick_capture_launch::requests_quick_capture(&cold_start_args),
     ));
 
     builder = builder.setup(|app| {
-        use tauri::Manager;
         let data_dir = app.path().app_data_dir()?;
         let legacy_config = app
             .path()
@@ -69,6 +76,7 @@ pub fn run() {
     });
 
     builder
+        .register_asynchronous_uri_scheme_protocol(workspace_files::SCHEME, workspace_files::handle)
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -104,8 +112,8 @@ pub fn run() {
             external_open::take_pending_open_file,
             quick_capture_launch::take_pending_quick_capture,
             external_open::pick_and_read_external_markdown_file,
-            default_handler::detect_platform,
-            default_handler::default_handler_for_platform,
+            external_open::grant_external_file_folder,
+            external_links::open_external_link,
         ])
         .build(tauri::generate_context!())
         .expect("error while building the Leotheca application")

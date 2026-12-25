@@ -10,6 +10,11 @@
 
 ### Changed
 
+- **No lost text when the window closes**: Leotheca saves pending changes before the window closes. If a save fails or hangs, it asks you first. It also asks before it closes a tab that could not be saved.
+- **Images after a workspace switch**: Images show again when you return to a workspace that you opened before.
+- **Web and mail links open on the desktop**: A click on such a link in the preview opens your browser or mail program.
+- **Open the folder of a single note**: "Open containing folder as a workspace" works for a note that you opened from outside. Relative paths and `file://` addresses are accepted when you open a note from a terminal or file manager.
+- **Smoother file operations**: Large file operations on the desktop no longer block the window, and the app refuses to rename or delete the workspace folder itself.
 - **Safer file handling on desktop**: A crafted path with `..` behind a folder that does not exist can no longer write outside the workspace. Renaming, trashing or deleting a symlinked note now affects the link and not the note it points to, and the workspace folder itself can no longer be deleted or renamed this way. Moving to the trash is refused when `.trash` points outside the workspace. Saving flushes to disk before it replaces a note, keeps the file's permissions, writes through a symlinked note, leaves no temporary file behind after a failure and works for very long file names. Search, statistics and file lists no longer follow symlinked folders (the link is still listed) and no longer fail because of one unreadable subfolder. The export and open-file dialogs no longer block the app.
 - **A capture can no longer wipe the inbox**: When the inbox note exists but cannot be read, the capture now fails with an error instead of replacing the whole note with the new capture.
 - **Custom CSS loads again**: The custom CSS file set in the workspace settings is now read from the workspace. Before, the path was resolved the wrong way round and the file never loaded.

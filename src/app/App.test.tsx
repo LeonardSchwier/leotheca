@@ -183,7 +183,10 @@ vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
   writeText: writeClipboardText,
 }));
 
-const { pickMarkdownFileToOpen } = vi.hoisted(() => ({
+const { pickMarkdownFileToOpen, openExternalFileFolder } = vi.hoisted(() => ({
+  openExternalFileFolder: vi.fn<(path: string) => Promise<string>>(
+    async (path) => path.slice(0, path.lastIndexOf("/")),
+  ),
   pickMarkdownFileToOpen: vi.fn<
     () => Promise<{ path: string; content: string } | null>
   >(async () => null),
@@ -192,6 +195,7 @@ const { pickMarkdownFileToOpen } = vi.hoisted(() => ({
 vi.mock("../workspace/tauriBridgeImpl", () => ({
   exportTextFileViaDialog: vi.fn(),
   pickMarkdownFileToOpen,
+  openExternalFileFolder,
 }));
 
 vi.mock("../workspace/Sidebar", () => ({
@@ -1681,6 +1685,9 @@ describe("App: OS file-association external file open (ROADMAP.md desktop-only f
       await Promise.resolve();
     });
 
+    expect(openExternalFileFolder).toHaveBeenCalledWith(
+      "/elsewhere/notes/other.md",
+    );
     expect(addWorkspaceFromPathSpy).toHaveBeenCalledWith("/elsewhere/notes");
     expect(queryByText("external content")).toBeNull();
   });
@@ -3061,5 +3068,52 @@ describe("App: a failing quick new note, canvas or drawing is reported, not left
       "Couldn't create the new note: disk full",
     );
     expect(unhandled).not.toHaveBeenCalled();
+  });
+});
+
+describe("App: closing a tab whose last save failed", () => {
+  const openNote = (path: string, saveError: string | null) => {
+    openOrFocusTab(
+      path,
+      path.slice(path.lastIndexOf("/") + 1),
+      "typed",
+      "text",
+    );
+    openDocuments.value = openDocuments.value.map((d) =>
+      d.path === path ? { ...d, dirty: saveError !== null, saveError } : d,
+    );
+  };
+  const openPaths = () => openTabs.value.map((tab) => tab.path);
+
+  it("asks first and keeps the tab when the user wants to keep it", async () => {
+    workspacePath.value = "/vault";
+    openNote("/vault/a.md", "disk full");
+    const { findByText } = render(<App />);
+
+    fireEvent.keyDown(window, { key: "w", ctrlKey: true });
+    expect(openPaths()).toEqual(["/vault/a.md"]);
+
+    fireEvent.click(await findByText("Keep open"));
+    await act(async () => {});
+    expect(openPaths()).toEqual(["/vault/a.md"]);
+  });
+
+  it("closes the tab after the user confirms", async () => {
+    workspacePath.value = "/vault";
+    openNote("/vault/a.md", "disk full");
+    const { findByText } = render(<App />);
+
+    fireEvent.keyDown(window, { key: "w", ctrlKey: true });
+    fireEvent.click(await findByText("Close without saving"));
+    await waitFor(() => expect(openPaths()).toEqual([]));
+  });
+
+  it("closes a tab without a save error at once", () => {
+    workspacePath.value = "/vault";
+    openNote("/vault/a.md", null);
+    render(<App />);
+
+    fireEvent.keyDown(window, { key: "w", ctrlKey: true });
+    expect(openPaths()).toEqual([]);
   });
 });

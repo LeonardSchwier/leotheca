@@ -1965,19 +1965,6 @@
   {
     "type": "archive",
     "archive-type": "tar-gzip",
-    "url": "https://static.crates.io/crates/global-hotkey/global-hotkey-0.8.0.crate",
-    "sha256": "8c386b0a4a70cb2d39fffd74480f985b6f0bfbcb934b6a6b6b7e630e448f242e",
-    "dest": "cargo/vendor/global-hotkey-0.8.0"
-  },
-  {
-    "type": "inline",
-    "contents": "{\"package\": \"8c386b0a4a70cb2d39fffd74480f985b6f0bfbcb934b6a6b6b7e630e448f242e\", \"files\": {}}",
-    "dest": "cargo/vendor/global-hotkey-0.8.0",
-    "dest-filename": ".cargo-checksum.json"
-  },
-  {
-    "type": "archive",
-    "archive-type": "tar-gzip",
     "url": "https://static.crates.io/crates/gobject-sys/gobject-sys-0.18.0.crate",
     "sha256": "0850127b514d1c4a4654ead6dedadb18198999985908e6ffe4436f53c785ce44",
     "dest": "cargo/vendor/gobject-sys-0.18.0"
@@ -2194,19 +2181,6 @@
     "type": "inline",
     "contents": "{\"package\": \"23169fe34a5fbcdd3f3862e78fb9b6fccd5f02a6dc6f732547005d45631ce71c\", \"files\": {}}",
     "dest": "cargo/vendor/http-body-util-0.1.5",
-    "dest-filename": ".cargo-checksum.json"
-  },
-  {
-    "type": "archive",
-    "archive-type": "tar-gzip",
-    "url": "https://static.crates.io/crates/http-range/http-range-0.1.5.crate",
-    "sha256": "21dec9db110f5f872ed9699c3ecf50cf16f423502706ba5c72462e28d3157573",
-    "dest": "cargo/vendor/http-range-0.1.5"
-  },
-  {
-    "type": "inline",
-    "contents": "{\"package\": \"21dec9db110f5f872ed9699c3ecf50cf16f423502706ba5c72462e28d3157573\", \"files\": {}}",
-    "dest": "cargo/vendor/http-range-0.1.5",
     "dest-filename": ".cargo-checksum.json"
   },
   {
@@ -2480,6 +2454,32 @@
     "type": "inline",
     "contents": "{\"package\": \"6a756c3fac73139e83f14c2d742155dd2b78d3ee56597b419a0579b7bdd6dd78\", \"files\": {}}",
     "dest": "cargo/vendor/ipnet-2.12.1",
+    "dest-filename": ".cargo-checksum.json"
+  },
+  {
+    "type": "archive",
+    "archive-type": "tar-gzip",
+    "url": "https://static.crates.io/crates/is-docker/is-docker-0.2.0.crate",
+    "sha256": "928bae27f42bc99b60d9ac7334e3a21d10ad8f1835a4e12ec3ec0464765ed1b3",
+    "dest": "cargo/vendor/is-docker-0.2.0"
+  },
+  {
+    "type": "inline",
+    "contents": "{\"package\": \"928bae27f42bc99b60d9ac7334e3a21d10ad8f1835a4e12ec3ec0464765ed1b3\", \"files\": {}}",
+    "dest": "cargo/vendor/is-docker-0.2.0",
+    "dest-filename": ".cargo-checksum.json"
+  },
+  {
+    "type": "archive",
+    "archive-type": "tar-gzip",
+    "url": "https://static.crates.io/crates/is-wsl/is-wsl-0.4.0.crate",
+    "sha256": "173609498df190136aa7dea1a91db051746d339e18476eed5ca40521f02d7aa5",
+    "dest": "cargo/vendor/is-wsl-0.4.0"
+  },
+  {
+    "type": "inline",
+    "contents": "{\"package\": \"173609498df190136aa7dea1a91db051746d339e18476eed5ca40521f02d7aa5\", \"files\": {}}",
+    "dest": "cargo/vendor/is-wsl-0.4.0",
     "dest-filename": ".cargo-checksum.json"
   },
   {
@@ -3273,6 +3273,19 @@
     "type": "inline",
     "contents": "{\"package\": \"9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50\", \"files\": {}}",
     "dest": "cargo/vendor/once_cell-1.21.4",
+    "dest-filename": ".cargo-checksum.json"
+  },
+  {
+    "type": "archive",
+    "archive-type": "tar-gzip",
+    "url": "https://static.crates.io/crates/open/open-5.4.5.crate",
+    "sha256": "8d8c8b8e725ad26404d6896eb2f064294a0a7b4f1d9120210d85544684c4ca95",
+    "dest": "cargo/vendor/open-5.4.5"
+  },
+  {
+    "type": "inline",
+    "contents": "{\"package\": \"8d8c8b8e725ad26404d6896eb2f064294a0a7b4f1d9120210d85544684c4ca95\", \"files\": {}}",
+    "dest": "cargo/vendor/open-5.4.5",
     "dest-filename": ".cargo-checksum.json"
   },
   {
@@ -4799,14 +4812,14 @@
   {
     "type": "archive",
     "archive-type": "tar-gzip",
-    "url": "https://static.crates.io/crates/tauri-plugin-global-shortcut/tauri-plugin-global-shortcut-2.3.2.crate",
-    "sha256": "b4dd9f4c5136c09cd962da0c86dc4accd4666db2ea591cf16e6597435843bd2b",
-    "dest": "cargo/vendor/tauri-plugin-global-shortcut-2.3.2"
+    "url": "https://static.crates.io/crates/tauri-plugin-opener/tauri-plugin-opener-2.5.5.crate",
+    "sha256": "60d60366174b745b4ef5824b8bbc1c457fd08f0ce101ff643c0a49181a9f4e91",
+    "dest": "cargo/vendor/tauri-plugin-opener-2.5.5"
   },
   {
     "type": "inline",
-    "contents": "{\"package\": \"b4dd9f4c5136c09cd962da0c86dc4accd4666db2ea591cf16e6597435843bd2b\", \"files\": {}}",
-    "dest": "cargo/vendor/tauri-plugin-global-shortcut-2.3.2",
+    "contents": "{\"package\": \"60d60366174b745b4ef5824b8bbc1c457fd08f0ce101ff643c0a49181a9f4e91\", \"files\": {}}",
+    "dest": "cargo/vendor/tauri-plugin-opener-2.5.5",
     "dest-filename": ".cargo-checksum.json"
   },
   {
@@ -6744,19 +6757,6 @@
     "type": "inline",
     "contents": "{\"package\": \"ea6fc2961e4ef194dcbfe56bb845534d0dc8098940c7e5c012a258bfec6701bd\", \"files\": {}}",
     "dest": "cargo/vendor/x11rb-protocol-0.13.2",
-    "dest-filename": ".cargo-checksum.json"
-  },
-  {
-    "type": "archive",
-    "archive-type": "tar-gzip",
-    "url": "https://static.crates.io/crates/xkeysym/xkeysym-0.2.1.crate",
-    "sha256": "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56",
-    "dest": "cargo/vendor/xkeysym-0.2.1"
-  },
-  {
-    "type": "inline",
-    "contents": "{\"package\": \"b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56\", \"files\": {}}",
-    "dest": "cargo/vendor/xkeysym-0.2.1",
     "dest-filename": ".cargo-checksum.json"
   },
   {

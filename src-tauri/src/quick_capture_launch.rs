@@ -52,12 +52,18 @@ mod tests {
     #[test]
     fn the_flag_does_not_disturb_markdown_file_extraction() {
         assert_eq!(
-            crate::external_open::extract_markdown_path(&args(&["--capture"])),
+            crate::external_open::extract_markdown_path(
+                &args(&["--capture"]),
+                std::path::Path::new("/cwd")
+            ),
             None
         );
         assert_eq!(
-            crate::external_open::extract_markdown_path(&args(&["--capture", "a.md"])),
-            Some("a.md".to_string())
+            crate::external_open::extract_markdown_path(
+                &args(&["--capture", "a.md"]),
+                std::path::Path::new("/cwd")
+            ),
+            Some("/cwd/a.md".to_string())
         );
     }
 

@@ -33,10 +33,10 @@
   },
   {
     "type": "file",
-    "url": "https://codeload.github.com/LeonardSchwier/agentic-pdlc/tar.gz/2c09ee3ac56c93870a5b5723c15d81c99528e2fa",
-    "sha512": "8d24bb1ba2f48dbcb48d3c4ddaef459d4b72039e022662cef60a3a8ba8fadad6cef879c16f7766a00e42f96b8ce3698415da0d7c7a4dc62bf85787b492a62e1c",
-    "dest-filename": "bb1ba2f48dbcb48d3c4ddaef459d4b72039e022662cef60a3a8ba8fadad6cef879c16f7766a00e42f96b8ce3698415da0d7c7a4dc62bf85787b492a62e1c",
-    "dest": "flatpak-node/npm-cache/_cacache/content-v2/sha512/8d/24"
+    "url": "https://github.com/LeonardSchwier/agentic-pdlc/releases/download/v1.4.0/agentic-pdlc-1.4.0.tgz",
+    "sha512": "88c793a48b966dafc97f00bb5bd14316aba418dcb897f9bd1df6d335b8cf362f7458016edf2883e22bc0e0ae216529a975408a3223accc08e6d66adb7daaefc0",
+    "dest-filename": "93a48b966dafc97f00bb5bd14316aba418dcb897f9bd1df6d335b8cf362f7458016edf2883e22bc0e0ae216529a975408a3223accc08e6d66adb7daaefc0",
+    "dest": "flatpak-node/npm-cache/_cacache/content-v2/sha512/88/c7"
   },
   {
     "type": "file",
@@ -4190,12 +4190,6 @@
     "dest": "flatpak-node/npm-cache/_cacache/content-v2/sha512/83/c5"
   },
   {
-    "type": "git",
-    "url": "https://git@github.com/LeonardSchwier/agentic-pdlc.git",
-    "commit": "2c09ee3ac56c93870a5b5723c15d81c99528e2fa",
-    "dest": "flatpak-node/git-packages/agentic-pdlc-2c09ee3ac56c93870a5b5723c15d81c99528e2fa"
-  },
-  {
     "type": "inline",
     "contents": "008880a56d62af570a431d84e15a2c14e10999b7\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/@codemirror/lang-php/-/lang-php-6.0.2.tgz\", \"integrity\": \"sha512-ZKy2v1n8Fc8oEXj0Th0PUMXzQJ0AIR6TaZU+PbDHExFwdu+guzOA4jmCHS1Nz4vbFezwD7LyBdDnddSJeScMCA==\", \"time\": 0, \"size\": 4078, \"metadata\": {\"url\": \"https://registry.npmjs.org/@codemirror/lang-php/-/lang-php-6.0.2.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
     "dest-filename": "01d6e7ab5e8d4e1cefe2780736a0baa02c49dadcd07777679d668ced6f88",
@@ -4767,12 +4761,6 @@
   },
   {
     "type": "inline",
-    "contents": "2407f03bd1e265f12d22c187fa9204e3b388bf0f\t{\"key\": \"make-fetch-happen:request-cache:https://codeload.github.com/LeonardSchwier/agentic-pdlc/tar.gz/2c09ee3ac56c93870a5b5723c15d81c99528e2fa\", \"integrity\": \"sha512-jSS7G6L0jby0jTxN2u9FnUtyA54CJmLO9go6i6j62tbO+HnBb3dmoA5C+WuM42mEFdoNfHpNxiv4V4e0kqYuHA==\", \"time\": 0, \"size\": 37864, \"metadata\": {\"url\": \"https://codeload.github.com/LeonardSchwier/agentic-pdlc/tar.gz/2c09ee3ac56c93870a5b5723c15d81c99528e2fa\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
-    "dest-filename": "f64da67be533cb7a4e1df087898946a882975261a0ab0993d2b4b729650b",
-    "dest": "flatpak-node/npm-cache/_cacache/index-v5/0e/95"
-  },
-  {
-    "type": "inline",
     "contents": "241efa24721cdb89baecd10ce5f71a06aedc564d\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/stackback/-/stackback-0.0.2.tgz\", \"integrity\": \"sha512-1XMJE5fQo1jGH6Y/7ebnwPOBEkIEnT4QF32d5R1+VXdXveM0IBMJt8zfaxX1P3QhVwrYe+576+jkANtSS2mBbw==\", \"time\": 0, \"size\": 3165, \"metadata\": {\"url\": \"https://registry.npmjs.org/stackback/-/stackback-0.0.2.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
     "dest-filename": "7e2f7ad9dbe684c39fe2dcdc0b17715b6cacde8589f358591df2d12e911c",
     "dest": "flatpak-node/npm-cache/_cacache/index-v5/86/bb"
@@ -5274,6 +5262,12 @@
     "contents": "4cd57b7e6ffc7ded4caa6ce49b3e18f44423aa0e\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/@types/d3-hierarchy/-/d3-hierarchy-3.1.7.tgz\", \"integrity\": \"sha512-tJFtNoYBtRtkNysX1Xq4sxtjK8YgoWUNpIiUee0/jHGRwqvzYxkq0hGVbbOGSz+JgFxxRu4K8nb3YpG3CMARtg==\", \"time\": 0, \"size\": 7853, \"metadata\": {\"url\": \"https://registry.npmjs.org/@types/d3-hierarchy/-/d3-hierarchy-3.1.7.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
     "dest-filename": "4603aac1de9bca214ddd9290a151701f9e8105bb0c0473040e28226bb539",
     "dest": "flatpak-node/npm-cache/_cacache/index-v5/e6/53"
+  },
+  {
+    "type": "inline",
+    "contents": "4d1d97c3d76fd1f87b7669b2203ecbb70626180e\t{\"key\": \"make-fetch-happen:request-cache:https://github.com/LeonardSchwier/agentic-pdlc/releases/download/v1.4.0/agentic-pdlc-1.4.0.tgz\", \"integrity\": \"sha512-iMeTpIuWba/JfwC7W9FDFqukGNy4l/m9HfbTNbjPNi90WAFu3yiD4ivA4K4hZSmpdUCKMiOszAjm1mrbfarvwA==\", \"time\": 0, \"size\": 29972, \"metadata\": {\"url\": \"https://github.com/LeonardSchwier/agentic-pdlc/releases/download/v1.4.0/agentic-pdlc-1.4.0.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
+    "dest-filename": "31930059425fc94f350ab7b9b25e8742a9955628ae1a018dc4e6fa1f1646",
+    "dest": "flatpak-node/npm-cache/_cacache/index-v5/20/6d"
   },
   {
     "type": "inline",

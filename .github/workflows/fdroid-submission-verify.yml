@@ -1,12 +1,12 @@
 name: Mobile Distribution Submission Verify
 
 on:
-  push:
-    branches:
-      - agent/f-droid-submission
+  pull_request:
     paths:
       - packaging/f-droid/com.leonardschwier.leotheca.yml
-      - .github/workflows/fdroid-submission-verify.yml
+
+permissions:
+  contents: read
 
 jobs:
   branch-quality:

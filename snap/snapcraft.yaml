@@ -11,30 +11,37 @@ confinement: strict
 grade: stable
 version: "1.0.0"
 icon: assets/icons/leotheca.svg
+platforms:
+  amd64:
+  arm64:
 apps:
   leotheca:
     command: usr/bin/leotheca
+    desktop: usr/share/applications/leotheca.desktop
+    extensions: [gnome]
     plugs:
       - home
-      - desktop
-      - x11
-      - wayland
-      - desktop-legacy
-      - unity7
-    desktop: leotheca.desktop
-slots:
-  desktop:
-    extensions: [core24]
 parts:
   leotheca:
     plugin: nil
     source: .
-    build-attributes: [no-patchelf, no-parallel]
     # The Rust toolchain comes from the rustup snap in the Snap Store. rustup
     # verifies the toolchain it downloads against the signed channel manifest;
-    # nothing is piped into a shell. This snap is never built by CI.
+    # nothing is piped into a shell.
     build-snaps: [rustup]
+    build-packages:
+      - build-essential
+      - curl
+      - libssl-dev
+      - pkg-config
+      - xz-utils
     override-build: |
+      # The gnome extension points LD_LIBRARY_PATH at its SDK, whose C library
+      # breaks every program of the build host. Only the linker needs the paths.
+      sdk_libs="$LD_LIBRARY_PATH"
+      unset LD_LIBRARY_PATH
+      export RUSTFLAGS="-C link-arg=-Wl,-rpath-link,$sdk_libs"
+
       # Install Rust toolchain
       rustup toolchain install stable --profile minimal
       rustup default stable
@@ -59,22 +66,17 @@ parts:
       NODE_TARBALL="node-$NODE_VERSION-linux-$NODE_ARCH.tar.xz"
       curl -fsSLo "/tmp/$NODE_TARBALL" "https://nodejs.org/download/release/$NODE_VERSION/$NODE_TARBALL"
       echo "$NODE_SHA256  /tmp/$NODE_TARBALL" | sha256sum -c -
-      mkdir -p "$SNAPCRAFT_PART_BUILD/node"
-      tar -xJf "/tmp/$NODE_TARBALL" -C "$SNAPCRAFT_PART_BUILD/node" --strip-components=1
-      export PATH="$SNAPCRAFT_PART_BUILD/node/bin:$PATH"
+      mkdir -p "$CRAFT_PART_BUILD/node"
+      tar -xJf "/tmp/$NODE_TARBALL" -C "$CRAFT_PART_BUILD/node" --strip-components=1
+      export PATH="$CRAFT_PART_BUILD/node/bin:$PATH"
 
-      # Build Tauri app
-      cd src-tauri
-      cargo build --release --features tauri/custom-protocol
+      # Build the frontend, then the app that embeds it
+      npm ci --ignore-scripts
+      npm run build
+      cargo build --release --features tauri/custom-protocol --manifest-path src-tauri/Cargo.toml
 
-      # Copy binary
-      install -Dm755 target/release/leotheca $CRAFT_PART_INSTALL/usr/bin/leotheca
-      # Copy desktop file
-      install -Dm644 $CRAFT_PART_SRC/flatpak/com.leonardschwier.leotheca.desktop $CRAFT_PART_INSTALL/usr/share/applications/leotheca.desktop
-      # Copy icons
-      mkdir -p $CRAFT_PART_INSTALL/usr/share/icons/hicolor/128x128/apps/
-      install -Dm644 $CRAFT_PART_SRC/assets/icons/leotheca.svg $CRAFT_PART_INSTALL/usr/share/icons/hicolor/128x128/apps/leotheca.svg
-    prime:
-      - -usr/lib/rustlib/**
-    organize:
-      src-tauri/target/release/leotheca: usr/bin/leotheca
+      install -Dm755 src-tauri/target/release/leotheca "$CRAFT_PART_INSTALL/usr/bin/leotheca"
+      install -Dm644 assets/icons/leotheca.svg "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/scalable/apps/leotheca.svg"
+      sed 's|^Icon=.*|Icon=${SNAP}/usr/share/icons/hicolor/scalable/apps/leotheca.svg|' \
+        flatpak/com.leonardschwier.leotheca.desktop > leotheca.desktop
+      install -Dm644 leotheca.desktop "$CRAFT_PART_INSTALL/usr/share/applications/leotheca.desktop"

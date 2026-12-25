@@ -41,8 +41,11 @@ const PENDING_CAPTURES_STORAGE_KEY = "leotheca-pending-captures";
 
 export const pendingCapturesStore = signal<PendingCapture[]>([]);
 
+let storeChanged = false;
+
 pendingCapturesStore.subscribe(() => {
-  savePendingCapturesToStorage();
+  if (storeChanged) savePendingCapturesToStorage();
+  storeChanged = true;
 });
 
 export function initPendingCaptures(): void {
@@ -244,6 +247,25 @@ export function updatePendingCaptureStatus(
   }
 
   return false;
+}
+
+export function keepFailedAttachments(
+  captureId: string,
+  attachments: PendingAttachment[],
+  error: string,
+): void {
+  pendingCapturesStore.value = pendingCapturesStore.value.map((capture) =>
+    capture.id === captureId
+      ? {
+          ...capture,
+          text: "",
+          sourceUrl: undefined,
+          attachments,
+          status: "failed",
+          lastError: error,
+        }
+      : capture,
+  );
 }
 
 export function getPendingCaptureCount(): number {

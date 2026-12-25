@@ -30,4 +30,7 @@ export {
   queueCaptureIfNoWorkspace,
   type CaptureRequest,
 } from "./captureProcessor";
-export { processAndroidPendingShareData } from "./androidShareBridge";
+export {
+  processAndroidPendingShareData,
+  watchAndroidShares,
+} from "./androidShareBridge";

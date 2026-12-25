@@ -8,8 +8,17 @@ import {
   deleteWorkspacePathPermanent,
 } from "../workspace/tauriBridge";
 import { trimTrailingNewlines } from "../lib/trimTrailingNewlines";
-import { resolvePathWithinWorkspace } from "../workspace/paths";
-import { PendingAttachment } from "./pendingCaptures";
+import {
+  dirname,
+  relativePathBetween,
+  resolvePathWithinWorkspace,
+} from "../workspace/paths";
+import {
+  PendingAttachment,
+  sanitizeAttachmentFilename,
+} from "./pendingCaptures";
+import { stagedReadPath } from "./stagedFiles";
+import { encodeLinkDestination } from "../editor/attachments";
 import { rebuildLinkIndex } from "../linking/store";
 import { isMissingFileError } from "../settings/globalConfig";
 
@@ -41,9 +50,17 @@ export interface CaptureAppendOptions {
   verbatim?: boolean;
 }
 
+export interface CaptureCommitResult {
+  path: string;
+  name: string;
+  failedAttachments?: PendingAttachment[];
+}
+
+export class NothingAttachedError extends Error {}
+
 export async function appendToInboxNote(
   options: CaptureAppendOptions,
-): Promise<{ path: string; name: string }> {
+): Promise<CaptureCommitResult> {
   const {
     inboxNotePath,
     content,
@@ -61,15 +78,17 @@ export async function appendToInboxNote(
 
   const existingContent = await readNoteUnlessMissing(inboxNotePath);
 
-  const attachmentPaths = await copyAttachmentsToWorkspace(
+  const { links: attachmentLinks, failed } = await copyAttachmentsToWorkspace(
     attachments,
-    workspaceRoot || inboxNotePath.split("/").slice(0, -1).join("/"),
+    workspaceRoot || dirname(inboxNotePath),
+    dirname(inboxNotePath),
     attachmentsFolder,
   );
+  requireSomethingToWrite(content, attachments, attachmentLinks);
 
   const formattedContent = verbatim
-    ? formatVerbatimContent(content, attachmentPaths)
-    : formatCaptureContent(content, title, sourceUrl, attachmentPaths);
+    ? formatVerbatimContent(content, attachmentLinks)
+    : formatCaptureContent(content, title, sourceUrl, attachmentLinks);
   let newContent: string;
   if (existingContent !== null) {
     const hasCRLF = existingContent.includes("\r\n");
@@ -98,7 +117,21 @@ export async function appendToInboxNote(
     }
   }
 
-  return { path: inboxNotePath, name: inboxNotePath.split("/").pop() || "" };
+  return {
+    path: inboxNotePath,
+    name: inboxNotePath.split("/").pop() || "",
+    ...(failed.length > 0 && { failedAttachments: failed }),
+  };
+}
+
+function requireSomethingToWrite(
+  content: string,
+  attachments: PendingAttachment[],
+  links: string[],
+): void {
+  if (content.trim() === "" && attachments.length > 0 && links.length === 0) {
+    throw new NothingAttachedError("No attachment could be saved");
+  }
 }
 
 async function readNoteUnlessMissing(path: string): Promise<string | null> {
@@ -116,25 +149,31 @@ function relativePath(rootPath: string, path: string): string {
     : path;
 }
 
+function splitAttachmentName(safeName: string): [string, string] {
+  const lastDot = safeName.lastIndexOf(".");
+  return lastDot > 0
+    ? [safeName.substring(0, lastDot), safeName.substring(lastDot)]
+    : [safeName, ".jpg"];
+}
+
 function generateAttachmentFilename(safeName: string): string {
   const now = new Date();
   const pad = (n: number) => n.toString().padStart(2, "0");
   const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
   const randomId = Math.random().toString(36).substring(2, 8);
 
-  const lastDot = safeName.lastIndexOf(".");
-  const baseName = lastDot > 0 ? safeName.substring(0, lastDot) : safeName;
-  const extension = lastDot > 0 ? safeName.substring(lastDot) : ".jpg";
-
+  const [baseName, extension] = splitAttachmentName(safeName);
   return `capture-${date}-${randomId}-${baseName}${extension}`;
 }
 
 async function copyAttachmentsToWorkspace(
   attachments: PendingAttachment[],
   workspaceRoot: string,
+  noteDir: string,
   attachmentsFolder?: string,
-): Promise<string[]> {
-  const attachmentPaths: string[] = [];
+): Promise<{ links: string[]; failed: PendingAttachment[] }> {
+  const links: string[] = [];
+  const failed: PendingAttachment[] = [];
 
   const attachmentFolder = attachmentsFolder
     ? resolvePathWithinWorkspace(
@@ -146,105 +185,116 @@ async function copyAttachmentsToWorkspace(
 
   for (const attachment of attachments) {
     try {
+      const sourcePath = stagedReadPath(attachment.filePath);
+      const source = await readBinaryFile(sourcePath);
       const uniqueFilename = generateAttachmentFilename(attachment.fileName);
       const destinationPath = `${attachmentFolder}/${uniqueFilename}`;
-
-      let finalPath = destinationPath;
-
-      try {
-        const sourceFingerprint = await generateFingerprintForFile(
-          attachment.filePath,
-        );
-        const existingFiles = await listDir(workspaceRoot, attachmentFolder);
-
-        let existingMatch: { path: string } | undefined;
-
-        for (const f of existingFiles) {
-          if (f.path === destinationPath) continue;
-
-          try {
-            const existingFingerprint = await generateFingerprintForFile(
-              f.path,
-            );
-            if (existingFingerprint === sourceFingerprint) {
-              existingMatch = f;
-              break;
-            }
-          } catch {
-            continue;
-          }
-        }
-
-        if (existingMatch) {
-          finalPath = existingMatch.path;
-        }
-      } catch (fingerprintError) {
-        void fingerprintError;
-        console.warn(
-          "F05-FR-17: Could not check for existing fingerprint match",
-        );
-      }
-
-      try {
-        const existingFiles = await listDir(workspaceRoot, attachmentFolder);
-        const destinationExists = existingFiles.some(
-          (f) => f.path === destinationPath,
-        );
-
-        if (destinationExists) {
-          let collisionSuffix = 2;
-          let newPath: string;
-          do {
-            const lastDot = uniqueFilename.lastIndexOf(".");
-            const base =
-              lastDot > 0
-                ? uniqueFilename.substring(0, lastDot)
-                : uniqueFilename;
-            const ext = lastDot > 0 ? uniqueFilename.substring(lastDot) : "";
-            newPath = `${attachmentFolder}/${base}-${collisionSuffix}${ext}`;
-            collisionSuffix++;
-          } while (existingFiles.some((f) => f.path === newPath));
-          finalPath = newPath;
-        }
-      } catch (error) {
-        void error;
-        console.warn("F05: Could not check for existing attachments");
-      }
-
-      await copyFile(
-        attachment.filePath,
+      const existingFiles = await listAttachmentFolder(
         workspaceRoot,
-        relativePath(workspaceRoot, finalPath),
+        attachmentFolder,
       );
 
-      const sourceFingerprint = await generateFingerprintForFile(
-        attachment.filePath,
+      let finalPath = await findIdenticalFile(
+        existingFiles,
+        `-${splitAttachmentName(attachment.fileName).join("")}`,
+        source,
       );
-      const destFingerprint = await generateFingerprintForFile(finalPath);
 
-      if (sourceFingerprint !== destFingerprint) {
-        console.warn("F05: Attachment fingerprint mismatch after copy");
-        try {
-          await deleteWorkspacePathPermanent(
-            workspaceRoot,
-            relativePath(workspaceRoot, finalPath),
-          );
-        } catch (cleanupError) {
-          void cleanupError;
-          console.error("F05: Failed to cleanup mismatched attachment");
+      if (!finalPath) {
+        finalPath = destinationPath;
+        let collisionSuffix = 2;
+        while (existingFiles.some((f) => f.path === finalPath)) {
+          const lastDot = uniqueFilename.lastIndexOf(".");
+          const base =
+            lastDot > 0 ? uniqueFilename.substring(0, lastDot) : uniqueFilename;
+          const ext = lastDot > 0 ? uniqueFilename.substring(lastDot) : "";
+          finalPath = `${attachmentFolder}/${base}-${collisionSuffix}${ext}`;
+          collisionSuffix++;
         }
-        continue;
+
+        await copyFile(
+          sourcePath,
+          workspaceRoot,
+          relativePath(workspaceRoot, finalPath),
+        );
+
+        const written = await readBackIfPossible(finalPath);
+        if (written && !sameBytes(source, written)) {
+          console.warn("F05: Attachment fingerprint mismatch after copy");
+          try {
+            await deleteWorkspacePathPermanent(
+              workspaceRoot,
+              relativePath(workspaceRoot, finalPath),
+            );
+          } catch (cleanupError) {
+            void cleanupError;
+            console.error("F05: Failed to cleanup mismatched attachment");
+          }
+          failed.push(attachment);
+          continue;
+        }
       }
 
-      const relativeFromNote = relativePath(workspaceRoot, finalPath);
-      attachmentPaths.push(relativeFromNote);
+      links.push(attachmentLink(attachment, workspaceRoot, noteDir, finalPath));
     } catch (error) {
       void error;
       console.error("F05: Failed to copy attachment to workspace");
+      failed.push(attachment);
     }
   }
 
-  return attachmentPaths;
+  return { links, failed };
+}
+
+function attachmentLink(
+  attachment: PendingAttachment,
+  workspaceRoot: string,
+  noteDir: string,
+  path: string,
+): string {
+  if (attachment.mimeType?.startsWith("image/")) {
+    return `![](${encodeLinkDestination(relativePathBetween(noteDir, path))})`;
+  }
+  return `![[${relativePath(workspaceRoot, path)}]]`;
+}
+
+async function listAttachmentFolder(
+  workspaceRoot: string,
+  folder: string,
+): Promise<{ path: string; isDir?: boolean }[]> {
+  try {
+    return await listDir(workspaceRoot, folder);
+  } catch {
+    return [];
+  }
+}
+
+async function findIdenticalFile(
+  files: { path: string; isDir?: boolean }[],
+  nameEnd: string,
+  source: Uint8Array,
+): Promise<string | null> {
+  for (const file of files) {
+    if (file.isDir || !file.path.endsWith(nameEnd)) continue;
+    const bytes = await readBackIfPossible(file.path);
+    if (bytes && sameBytes(source, bytes)) return file.path;
+  }
+  return null;
+}
+
+async function readBackIfPossible(path: string): Promise<Uint8Array | null> {
+  try {
+    return await readBinaryFile(path);
+  } catch {
+    return null;
+  }
+}
+
+function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
+  return (
+    left.length === right.length &&
+    left.every((byte, index) => byte === right[index])
+  );
 }
 
 async function copyFile(
@@ -261,22 +311,6 @@ async function copyFile(
   }
 }
 
-async function generateFingerprintForFile(filePath: string): Promise<string> {
-  try {
-    const bytes = await readBinaryFile(filePath);
-    const size = bytes.length;
-    const header = bytes.subarray(0, 16);
-    const headerHex = Array.from(header)
-      .map((byte) => byte.toString(16).padStart(2, "0"))
-      .join("");
-    return `${size}-${headerHex}`;
-  } catch (error) {
-    void error;
-    console.warn("F05: Failed to generate fingerprint");
-    return `unknown-${Date.now()}`;
-  }
-}
-
 export async function createNoteWithTitle(
   dirPath: string,
   content: string,
@@ -285,7 +319,7 @@ export async function createNoteWithTitle(
   attachments?: PendingAttachment[],
   attachmentsFolder?: string,
   options: { verbatim?: boolean } = {},
-): Promise<{ path: string; name: string }> {
+): Promise<CaptureCommitResult> {
   const root = workspaceRoot;
   if (!root) {
     throw new Error("No workspace is open.");
@@ -306,7 +340,7 @@ export async function createNoteWithTitle(
     baseName = timestamp;
   }
 
-  baseName = baseName.replace(/\.md$/i, "");
+  baseName = sanitizeAttachmentFilename(baseName.replace(/\.md$/i, ""));
 
   let name = `${baseName}.md`;
   let n = 2;
@@ -318,29 +352,32 @@ export async function createNoteWithTitle(
   const path = `${dirPath}/${name}`;
   const relative = relativePath(root, path);
 
-  const attachmentPaths =
-    attachments && attachments.length > 0
-      ? await copyAttachmentsToWorkspace(
-          attachments,
-          root || dirPath,
-          attachmentsFolder,
-        )
-      : [];
+  const { links: attachmentLinks, failed } = await copyAttachmentsToWorkspace(
+    attachments ?? [],
+    root,
+    dirname(path),
+    attachmentsFolder,
+  );
+  requireSomethingToWrite(content, attachments ?? [], attachmentLinks);
 
   const formattedContent = options.verbatim
-    ? formatVerbatimContent(content, attachmentPaths)
-    : formatNewNoteContent(content, title, attachmentPaths);
+    ? formatVerbatimContent(content, attachmentLinks)
+    : formatNewNoteContent(content, title, attachmentLinks);
 
   await createWorkspaceTextFileNew(root, relative, formattedContent);
 
-  return { path, name };
+  return {
+    path,
+    name,
+    ...(failed.length > 0 && { failedAttachments: failed }),
+  };
 }
 
 function formatCaptureContent(
   content: string,
   title?: string,
   sourceUrl?: string,
-  attachmentPaths?: string[],
+  attachmentLinks?: string[],
 ): string {
   const timestamp = new Date().toISOString().replace("T", " ").slice(0, 19);
   const datePart = timestamp.split(" ")[0];
@@ -358,10 +395,10 @@ function formatCaptureContent(
 
   contentLines.push(content.trim());
 
-  if (attachmentPaths && attachmentPaths.length > 0) {
+  if (attachmentLinks && attachmentLinks.length > 0) {
     contentLines.push("");
-    for (const attachmentPath of attachmentPaths) {
-      contentLines.push(`![[${attachmentPath}]]`);
+    for (const link of attachmentLinks) {
+      contentLines.push(link);
     }
   }
 
@@ -376,7 +413,7 @@ function formatCaptureContent(
 function formatNewNoteContent(
   content: string,
   title?: string,
-  attachmentPaths?: string[],
+  attachmentLinks?: string[],
 ): string {
   const contentLines = [];
 
@@ -387,10 +424,10 @@ function formatNewNoteContent(
 
   contentLines.push(content.trim());
 
-  if (attachmentPaths && attachmentPaths.length > 0) {
+  if (attachmentLinks && attachmentLinks.length > 0) {
     contentLines.push("");
-    for (const attachmentPath of attachmentPaths) {
-      contentLines.push(`![[${attachmentPath}]]`);
+    for (const link of attachmentLinks) {
+      contentLines.push(link);
     }
   }
 
@@ -399,13 +436,13 @@ function formatNewNoteContent(
 
 function formatVerbatimContent(
   content: string,
-  attachmentPaths?: string[],
+  attachmentLinks?: string[],
 ): string {
   const lines = [trimTrailingNewlines(content)];
-  if (attachmentPaths && attachmentPaths.length > 0) {
+  if (attachmentLinks && attachmentLinks.length > 0) {
     lines.push("");
-    for (const attachmentPath of attachmentPaths) {
-      lines.push(`![[${attachmentPath}]]`);
+    for (const link of attachmentLinks) {
+      lines.push(link);
     }
   }
   return lines.join("\n");

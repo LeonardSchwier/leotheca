@@ -10,6 +10,7 @@ import { effect, signal } from "@preact/signals";
 import { DEFAULT_WORKSPACE_SETTINGS } from "../settings/workspaceSettings";
 import { scanTasks, type TaskRecord } from "../markdown/tasks";
 import { captureSheetOpen } from "./CaptureSheet";
+import { confirmRequest } from "./confirmDialog";
 import {
   pendingCapturesStore,
   addPendingCapture,
@@ -66,6 +67,7 @@ vi.mock("../settings/store", () => {
 });
 
 const {
+  writeWorkspaceTextFile,
   readTextFile,
   writeTextFile,
   takePendingExternalFile,
@@ -73,6 +75,7 @@ const {
   takePendingQuickCapture,
   quickCaptureLaunchListeners,
 } = vi.hoisted(() => ({
+  writeWorkspaceTextFile: vi.fn(async () => {}),
   readTextFile: vi.fn<(path: string) => Promise<string>>(() =>
     Promise.resolve(""),
   ),
@@ -94,6 +97,7 @@ vi.mock("../workspace/tauriBridge", () => ({
   readTextFile,
   isNativePlatform: () => false,
   writeTextFile,
+  writeWorkspaceTextFile,
   pickWorkspaceFolder: vi.fn(),
   restoreWorkspaceAccess: vi.fn(),
   listDir: vi.fn(async () => []),
@@ -1396,6 +1400,14 @@ describe("App: open-note automation command (Android favorites-list widget cold 
   });
 });
 
+async function answerConfirm(confirmed: boolean): Promise<void> {
+  await act(async () => {
+    confirmRequest.value?.resolve(confirmed);
+    confirmRequest.value = null;
+    for (let i = 0; i < 6; i++) await Promise.resolve();
+  });
+}
+
 describe("App: new-note automation command (Android home-screen widget cold start)", () => {
   it("creates the note once settings finish loading, instead of silently dropping a command that raced ahead of them", async () => {
     initSettings.mockReturnValueOnce(new Promise<void>(() => {}));
@@ -1418,6 +1430,7 @@ describe("App: new-note automation command (Android home-screen widget cold star
       settingsLoaded.value = true;
       for (let i = 0; i < 6; i++) await Promise.resolve();
     });
+    await answerConfirm(true);
 
     expect(createNoteQuick).toHaveBeenCalledWith("/vault", "");
     expect(readTextFile).toHaveBeenCalledWith("/vault/Untitled.md");
@@ -2900,6 +2913,7 @@ describe("App: read-current-note automation command (leotheca://read-current-not
       openUrlListeners.at(-1)?.(["leotheca://read-current-note"]);
       await Promise.resolve();
     });
+    await answerConfirm(true);
 
     expect(writeClipboardText).toHaveBeenCalledTimes(1);
     expect(writeClipboardText).toHaveBeenCalledWith("hello world");
@@ -3062,12 +3076,86 @@ describe("App: a failing quick new note, canvas or drawing is reported, not left
       ]);
     });
     await flush();
+    await answerConfirm(true);
+    await flush();
 
     expect(createNoteQuick).toHaveBeenCalledWith("/vault", "remember this");
     expect(alertSpy).toHaveBeenCalledWith(
       "Couldn't create the new note: disk full",
     );
     expect(unhandled).not.toHaveBeenCalled();
+  });
+});
+
+describe("App: links from outside need a confirmation", () => {
+  const link = (url: string) =>
+    act(async () => {
+      openUrlListeners.at(-1)?.([url]);
+      for (let i = 0; i < 6; i++) await Promise.resolve();
+    });
+
+  beforeEach(() => {
+    workspacePath.value = "/vault";
+    settingsLoaded.value = true;
+    confirmRequest.value = null;
+    createNoteQuick.mockReset();
+    writeClipboardText.mockClear();
+    writeTextFile.mockClear();
+    writeWorkspaceTextFile.mockClear();
+  });
+
+  it("writes no new note until the user confirms", async () => {
+    render(<App />);
+    await link("leotheca://new-note?content=from%20a%20web%20page");
+
+    expect(createNoteQuick).not.toHaveBeenCalled();
+    expect(confirmRequest.value?.message).toContain("from a web page");
+
+    await answerConfirm(false);
+    expect(createNoteQuick).not.toHaveBeenCalled();
+  });
+
+  it("reveals no note content until the user confirms", async () => {
+    openOrFocusTab("/vault/note.md", "note.md", "secret", "text");
+    render(<App />);
+    await link("leotheca://read-current-note");
+
+    expect(writeClipboardText).not.toHaveBeenCalled();
+
+    await answerConfirm(false);
+    expect(writeClipboardText).not.toHaveBeenCalled();
+  });
+
+  it("inserts under a heading only after the user confirms", async () => {
+    readTextFile.mockResolvedValue("# Tasks\n\nold");
+    render(<App />);
+    await link(
+      "leotheca://insert-heading?path=%2Fvault%2Fn.md&heading=Tasks&content=new",
+    );
+
+    expect(writeWorkspaceTextFile).not.toHaveBeenCalledWith(
+      "/vault",
+      "n.md",
+      expect.anything(),
+    );
+
+    await answerConfirm(true);
+    await waitFor(() =>
+      expect(writeWorkspaceTextFile).toHaveBeenCalledWith(
+        "/vault",
+        "n.md",
+        "# Tasks\n\nold\n\nnew",
+      ),
+    );
+  });
+
+  it("refuses to insert outside the workspace without asking", async () => {
+    render(<App />);
+    await link(
+      "leotheca://insert-heading?path=%2Fother%2Fn.md&heading=Tasks&content=new",
+    );
+
+    expect(confirmRequest.value).toBeNull();
   });
 });
 

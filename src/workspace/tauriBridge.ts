@@ -255,6 +255,12 @@ export type {
 } from "./tauriBridgeImpl";
 export const getPendingShareData = impl.getPendingShareData;
 export const hasPendingShareData = impl.hasPendingShareData;
+export const onShareReceived: typeof impl.onShareReceived = (
+  listener: () => void,
+) => impl.onShareReceived(listener);
+export const consumeTrustedLaunch: typeof impl.consumeTrustedLaunch = (
+  url: string,
+) => impl.consumeTrustedLaunch(url);
 
 export type { FavoritesWidgetEntry } from "./tauriBridgeImpl";
 export const updateFavoritesWidget = impl.updateFavoritesWidget;

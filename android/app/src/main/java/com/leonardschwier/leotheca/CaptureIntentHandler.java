@@ -36,8 +36,11 @@ public class CaptureIntentHandler {
     private final Context context;
     private final ExecutorService executorService;
     
-    public CaptureIntentHandler(Context context) {
+    private final Runnable onShareStored;
+
+    public CaptureIntentHandler(Context context, Runnable onShareStored) {
         this.context = context;
+        this.onShareStored = onShareStored;
         this.executorService = Executors.newSingleThreadExecutor();
     }
     
@@ -259,17 +262,11 @@ public class CaptureIntentHandler {
                 return null;
             }
             
-            // Generate safe filename
-            String originalName = getFileNameFromUri(uri);
-            String safeName = sanitizeFileName(originalName);
-            String extension = getFileExtension(safeName);
-            String baseName = safeName.replace("." + extension, "");
-            
-            // Generate unique filename with timestamp and random component
-            String timestamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
+            String displayName = ShareFileNames.displayName(getFileNameFromUri(uri), mimeType);
+            String timestamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.ROOT));
             String randomId = java.util.UUID.randomUUID().toString().substring(0, 8);
-            String stagedName = "capture-" + timestamp + "-" + randomId + "-" + baseName + "." + extension;
-            
+            String stagedName = ShareFileNames.stagedName(displayName, timestamp, randomId);
+
             File outputFile = new File(stagingDir, stagedName);
             
             // Stream content to file (bounded)
@@ -304,7 +301,7 @@ public class CaptureIntentHandler {
                 outputFile.getAbsolutePath(),
                 bytesCopied,
                 fingerprint,
-                safeName + "." + extension,
+                displayName,
                 mimeType
             );
             
@@ -358,59 +355,6 @@ public class CaptureIntentHandler {
     }
     
     /**
-     * Get file extension from filename
-     */
-    private String getFileExtension(String filename) {
-        if (filename == null) return "jpg"; // Default
-        int lastDot = filename.lastIndexOf('.');
-        if (lastDot > 0 && lastDot < filename.length() - 1) {
-            return filename.substring(lastDot + 1).toLowerCase(Locale.ROOT);
-        }
-        return "jpg"; // Default for images
-    }
-    
-    /**
-     * Sanitize filename to be safe for filesystem
-     * F05-FR-15: Attachment filenames shall be sanitized
-     */
-    private String sanitizeFileName(String filename) {
-        if (filename == null || filename.isEmpty()) {
-            return "capture";
-        }
-        
-        // Remove path separators and control characters
-        String sanitized = filename
-            .replaceAll("[/\\\\:" + java.util.regex.Pattern.quote("*") + "?\"<>|]", "_")
-            .replaceAll("\\p{Cntrl}", ""); // Remove control characters
-        
-        // Remove bidirectional control characters
-        sanitized = sanitized.replaceAll("[\\u202A-\\u202E\\u2066-\\u2069]", "");
-        
-        // Remove reserved names on Windows
-        String[] reservedNames = {"CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"};
-        for (String reserved : reservedNames) {
-            if (sanitized.equalsIgnoreCase(reserved)) {
-                sanitized = "_" + sanitized;
-            }
-        }
-        
-        // Remove leading/trailing dots and spaces
-        sanitized = sanitized.replaceAll("^[.\\s]+", "").replaceAll("[.\\s]+$", "");
-        
-        // If empty after sanitization, use default
-        if (sanitized.isEmpty()) {
-            sanitized = "capture";
-        }
-        
-        // Truncate to reasonable length (max 128 chars)
-        if (sanitized.length() > 128) {
-            sanitized = sanitized.substring(0, 128);
-        }
-        
-        return sanitized;
-    }
-    
-    /**
      * Generate a simple file fingerprint for retry matching
      * F05-FR-17: Attachment retry shall reuse an existing planned file only when its fingerprint matches
      */
@@ -461,7 +405,7 @@ public class CaptureIntentHandler {
     private void queueTextCapture(String text, String title) {
         Log.i(TAG, "F05: Queueing text capture");
         // Store for TypeScript layer to pick up
-        storePendingShareData(text, title, null, null);
+        storePendingShareData(text, title, null);
     }
     
     /**
@@ -480,13 +424,6 @@ public class CaptureIntentHandler {
         }
     }
     
-    /**
-     * Store share data in app preferences so TypeScript layer can access it
-     */
-    private void storePendingShareData(String text, String title, Uri singleUri, ArrayList<Uri> multipleUris) {
-        storePendingShareData(text, title, null);
-    }
-
     /**
      * Store share data with attachments in app preferences so TypeScript layer can access it
      * F05: Handle staged attachments for Android share intent
@@ -512,11 +449,13 @@ public class CaptureIntentHandler {
                 data.put("attachments", attachmentsArray);
             }
             
-            android.content.SharedPreferences prefs = context.getSharedPreferences("LeothecaShareData", Context.MODE_PRIVATE);
-            prefs.edit()
-                .putString("pendingShare", data.toString())
-                .putLong("shareTimestamp", System.currentTimeMillis())
+            long now = System.currentTimeMillis();
+            data.put("timestamp", now);
+            context.getSharedPreferences(ShareQueue.PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(ShareQueue.newKey(now, java.util.UUID.randomUUID().toString()), data.toString())
                 .apply();
+            onShareStored.run();
             
             Log.i(TAG, "F05: Stored pending share data with " + (attachments != null ? attachments.size() : 0) + " attachments");
         } catch (Exception e) {
@@ -529,7 +468,7 @@ public class CaptureIntentHandler {
      */
     public void shutdown() {
         if (executorService != null) {
-            executorService.shutdownNow();
+            executorService.shutdown();
         }
     }
     

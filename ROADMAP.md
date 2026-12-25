@@ -132,7 +132,7 @@ Items that wait for access or a decision outside the repository.
   <details>
   <summary>Details</summary>
 
-  Leotheca's existing widget family (New note, Favorites, Recent notes, Quick Capture, View note) already reads plain markdown files locally. Replacing the "type the note name" step with a small picker that lists the vault's notes is an offline, plain-file extension of the existing widget UX with no new convention and no proprietary store.
+  Leotheca's existing widget family (New note, Favorites, Recent notes, Quick Capture) already reads plain markdown files locally. Replacing the "type the note name" step with a small picker that lists the vault's notes is an offline, plain-file extension of the existing widget UX with no new convention and no proprietary store.
 
   </details>
 
@@ -487,6 +487,7 @@ Leotheca 1.0.0 shipped a complete local-first note-taking experience across desk
   - ✅ Completed 2026-11-06 — commit a614245. `scoreSearchResult()` and `queryNeedsContentForScoring()` in searchQuery.ts; `toggleSearchSortMode()` in fileTreeStore.ts; Sidebar toggle button (≣/A/⏱); `searchSortMode` in workspaceSettings.ts (default "relevance"). Tests: 17 new (searchQuery 7, fileTreeStore 5, Sidebar 2, workspaceSettings 3). tsc clean; vitest 3221/3221 (171 files); vite build OK.
 - ✅ **Android home-screen "View note" widget (shows note content)**: Market Solution #2 1.15.1 Mobile (Nov 3, 2026) added a "View note" home-screen widget that displays the contents of a chosen note (replacing its "Open note" widget). Leotheca already ships home-screen widgets (New note, Favorites, Recent notes, Quick Capture); adding a content-display widget that reads one plain markdown file locally is a plain-file, offline extension of the existing widget family with no proprietary convention. (Competitor scan, Market Solution #2 changelog 1.15.1 Mobile, 2026-11-03)
   - ✅ Completed 2026-11-06 — commit c137d45. New sixth widget in the family that DISPLAYS one chosen note's title + markdown-stripped content preview on the home screen. `LeothecaViewNoteWidgetProvider.java` (renders stored `{title, path}`, capped dependency-free `stripMarkdownForWidget` preview, deep-links a tap to `leotheca://select-widget-note`, degrades to a "tap to choose a note" prompt when nothing chosen/unreadable); `FolderAccessPlugin.setViewNote` (stores the note + nudges all placed instances, same division of labour as the favorites/recent widgets); `capacitorBridgeImpl.setViewNoteWidget` (best-effort TS wrapper); new `leotheca_widget_view_note` layout + `leotheca_widget_view_note_info` (110×90 content widget); receiver registered in AndroidManifest. Tests (TDD, written first): 5 new resource-contract tests in WidgetResourcesUnitTest. Gates: Android `:app:testDebugUnitTest` green, `npx tsc --noEmit` clean, `npx vitest run` 3221/3221 (171 files), `npx vite build` OK.
+  - Removed 2026-12-25: nothing in the app could choose the note, so the widget never showed one.
 - ✅ **Recent-notes widget performance**: Done 2026-10-11 (`579d804`).
   Fixed two bugs in `syncRecentNotesWidget` (fileTreeStore.ts):
   1. **Burst-coalescing bug**: `pendingRecentNotesSync` held a single `resolve` ref; when

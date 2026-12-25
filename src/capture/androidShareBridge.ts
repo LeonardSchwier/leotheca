@@ -1,5 +1,10 @@
-import { getPendingShareData } from "../workspace/tauriBridge";
-import { addPendingCapture, type PendingAttachment } from "./pendingCaptures";
+import { Capacitor } from "@capacitor/core";
+import { getPendingShareData, onShareReceived } from "../workspace/tauriBridge";
+import {
+  addPendingCapture,
+  MAX_PENDING_CAPTURES,
+  type PendingAttachment,
+} from "./pendingCaptures";
 import type { AndroidStagedAttachment } from "../workspace/capacitorBridgeImpl";
 
 function mapAndroidAttachment(
@@ -30,18 +35,20 @@ function mapAndroidAttachment(
   };
 }
 
-export async function processAndroidPendingShareData(): Promise<void> {
-  try {
-    const result = await getPendingShareData();
+const MAX_DRAINED_SHARES = MAX_PENDING_CAPTURES;
 
-    if (result.data && result.timestamp > 0) {
-      const attachments =
-        result.data.attachments && result.data.attachments.length > 0
-          ? result.data.attachments
-              .map(mapAndroidAttachment)
-              .filter((a): a is PendingAttachment => a !== null)
-          : undefined;
+async function takeOnePendingShare(): Promise<number> {
+  const result = await getPendingShareData();
 
+  if (result.data && result.timestamp > 0) {
+    const attachments =
+      result.data.attachments && result.data.attachments.length > 0
+        ? result.data.attachments
+            .map(mapAndroidAttachment)
+            .filter((a): a is PendingAttachment => a !== null)
+        : undefined;
+
+    try {
       addPendingCapture({
         source: "android-share",
         text: result.data.text || "",
@@ -51,10 +58,28 @@ export async function processAndroidPendingShareData(): Promise<void> {
         openAfterCommit: true,
         attachments,
       });
+    } catch (error) {
+      console.warn("F05: Error processing Android pending share data:", error);
+    }
+  }
+  return result.remaining ?? 0;
+}
+
+export async function processAndroidPendingShareData(): Promise<void> {
+  try {
+    let remaining = 1;
+    for (let taken = 0; remaining > 0 && taken < MAX_DRAINED_SHARES; taken++) {
+      remaining = await takeOnePendingShare();
     }
   } catch (error) {
     if (!String(error).includes("getPendingShareData is not a function")) {
       console.warn("F05: Error processing Android pending share data:", error);
     }
   }
+}
+
+export function watchAndroidShares(): () => void {
+  void processAndroidPendingShareData();
+  if (!Capacitor.isNativePlatform()) return () => {};
+  return onShareReceived(() => void processAndroidPendingShareData());
 }

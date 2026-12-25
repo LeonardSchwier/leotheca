@@ -10,6 +10,16 @@
 
 ### Changed
 
+- **Images shared to the Android app are saved**: The image goes into the attachments folder and the note links to it. If one image cannot be saved, it stays in the list of pending captures.
+- **Sharing works while the app is open**: Leotheca now receives a share when it already runs, and several shares in a row are all kept.
+- **Pending captures survive a restart**: The list of pending captures was emptied each time the app started.
+- **Interrupted saves on Android are repaired**: If the app stops in the middle of a save, the note is completed at the next start.
+- **Links ask first**: A link from outside the app can create a note, copy the open note or add text only after you allow it. The new-note widget still works directly.
+- **Text under a heading by link**: `leotheca://insert-heading` now adds the text. Before, the link did nothing.
+- **App data stays on the device**: Android no longer copies the app settings and pending captures to a cloud backup or a new device. Your notes are in your own folder and are not affected.
+- **Only your folders**: The Android app refuses access to files outside the folders that you selected.
+- **Faster folder lists on Android**: The app reads a folder with one request instead of several for each file.
+- **"View note" widget removed**: No note could be chosen for this Android widget, so it never showed one.
 - **No lost text when the window closes**: Leotheca saves pending changes before the window closes. If a save fails or hangs, it asks you first. It also asks before it closes a tab that could not be saved.
 - **Images after a workspace switch**: Images show again when you return to a workspace that you opened before.
 - **Web and mail links open on the desktop**: A click on such a link in the preview opens your browser or mail program.

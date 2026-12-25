@@ -4,15 +4,24 @@ import {
   pendingCapturesStore,
   removePendingCapture,
   updatePendingCaptureStatus,
+  keepFailedAttachments,
   type PendingCapture,
 } from "./pendingCaptures";
 import { openCaptureSheetWithData } from "../app/CaptureSheet";
 import { DestinationMode, resolveDatePattern } from "./captureDestinations";
-import { appendToInboxNote, createNoteWithTitle } from "./captureCommit";
+import {
+  appendToInboxNote,
+  createNoteWithTitle,
+  NothingAttachedError,
+  type CaptureCommitResult,
+} from "./captureCommit";
+import { removeStagedFiles } from "./stagedFiles";
+import { t } from "../i18n";
 import { workspacePath, workspaceSettings } from "../settings/store";
 import { resolvePathWithinWorkspace } from "../workspace/paths";
 
 const pendingCapturesAnnouncement = signal("");
+const committing = new Set<string>();
 
 function announcePendingCapturesMessage(message: string) {
   pendingCapturesAnnouncement.value = message;
@@ -36,9 +45,11 @@ export function PendingCapturesPanel() {
 
   const commitPendingCapture = useCallback(async (capture: PendingCapture) => {
     if (!workspacePath.value) {
-      return false;
+      return null;
     }
 
+    const attachmentsFolder = workspaceSettings.value.attachmentsFolder;
+    let committed: CaptureCommitResult | null = null;
     try {
       if (capture.mode === "append") {
         const inboxNote =
@@ -49,14 +60,15 @@ export function PendingCapturesPanel() {
           inboxNote,
         );
         if (notePath) {
-          await appendToInboxNote({
+          committed = await appendToInboxNote({
+            attachments: capture.attachments,
+            attachmentsFolder,
             inboxNotePath: notePath,
             content: capture.text,
             title: capture.title,
             sourceUrl: capture.sourceUrl,
             workspaceRoot: workspacePath.value,
           });
-          return true;
         }
       } else if (capture.mode === "date") {
         const datePattern =
@@ -67,20 +79,21 @@ export function PendingCapturesPanel() {
         const lastSlashIndex = resolvedPattern.path.lastIndexOf("/");
         const targetDir =
           lastSlashIndex > 0
-            ? resolvedPattern.path.substring(0, lastSlashIndex)
+            ? `${workspacePath.value}/${resolvedPattern.path.substring(0, lastSlashIndex)}`
             : workspacePath.value;
         const fileName =
           lastSlashIndex > 0
             ? resolvedPattern.path.substring(lastSlashIndex + 1)
             : resolvedPattern.path;
 
-        await createNoteWithTitle(
+        committed = await createNoteWithTitle(
           targetDir,
           capture.text,
           capture.title || fileName.replace(".md", ""),
           workspacePath.value,
+          capture.attachments,
+          attachmentsFolder,
         );
-        return true;
       } else {
         let targetDir = workspaceSettings.value.captureInboxFolder;
         if (!targetDir) {
@@ -96,18 +109,22 @@ export function PendingCapturesPanel() {
           }
         }
 
-        await createNoteWithTitle(
+        committed = await createNoteWithTitle(
           targetDir,
           capture.text,
           capture.title,
           workspacePath.value,
+          capture.attachments,
+          attachmentsFolder,
         );
-        return true;
       }
     } catch (err) {
+      if (err instanceof NothingAttachedError) {
+        return { path: "", name: "", failedAttachments: capture.attachments };
+      }
       console.error("Failed to commit pending capture:", err);
-      return false;
     }
+    return committed;
   }, []);
 
   if (pendingCaptures.length === 0) {
@@ -116,19 +133,40 @@ export function PendingCapturesPanel() {
 
   const handleRetry = (captureId: string) => {
     const capture = pendingCaptures.find((c) => c.id === captureId);
-    if (capture) {
-      commitPendingCapture(capture).then((success) => {
-        if (success) {
-          removePendingCapture(captureId);
-        } else {
-          updatePendingCaptureStatus(
-            captureId,
-            "failed",
-            "Commit failed - check console for details",
-          );
-        }
-      });
+    if (capture && !committing.has(captureId)) {
+      committing.add(captureId);
+      void commitPendingCapture(capture)
+        .then((committed) => finishCommit(capture, committed))
+        .finally(() => committing.delete(captureId));
     }
+  };
+
+  const finishCommit = async (
+    capture: PendingCapture,
+    committed: CaptureCommitResult | null,
+  ) => {
+    if (!committed) {
+      updatePendingCaptureStatus(
+        capture.id,
+        "failed",
+        "Commit failed - check console for details",
+      );
+      return;
+    }
+    const failed = committed.failedAttachments ?? [];
+    if (failed.length > 0) {
+      const names = failed.map((a) => a.fileName).join(", ");
+      keepFailedAttachments(
+        capture.id,
+        failed,
+        t("capture.attachmentsFailed", { names }),
+      );
+    } else {
+      removePendingCapture(capture.id);
+    }
+    await removeStagedFiles(
+      (capture.attachments ?? []).filter((a) => !failed.includes(a)),
+    );
   };
 
   const handleDiscard = (captureId: string) => {
@@ -143,6 +181,7 @@ export function PendingCapturesPanel() {
       )
     ) {
       removePendingCapture(captureId);
+      void removeStagedFiles(capture?.attachments ?? []);
       announcePendingCapturesMessage(`Pending capture discarded`);
     }
   };

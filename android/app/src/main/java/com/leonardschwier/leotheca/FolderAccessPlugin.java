@@ -1,9 +1,11 @@
 package com.leonardschwier.leotheca;
 
 import android.content.Intent;
+import android.content.UriPermission;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.util.Base64;
+import android.util.Log;
 import androidx.activity.result.ActivityResult;
 import androidx.documentfile.provider.DocumentFile;
 import com.getcapacitor.JSArray;
@@ -13,11 +15,15 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -34,6 +40,117 @@ import org.json.JSONObject;
  */
 @CapacitorPlugin(name = "FolderAccess")
 public class FolderAccessPlugin extends Plugin {
+    private static final String TAG = "LeothecaFolderAccess";
+
+    private SaveJournal saveJournal;
+
+    @Override
+    public void load() {
+        getBridge().execute(() -> {
+            for (String uri : journal().keys()) recoverInterruptedSave(Uri.parse(uri));
+        });
+    }
+
+    private synchronized SaveJournal journal() {
+        if (saveJournal == null) saveJournal = new SaveJournal(new File(getContext().getFilesDir(), "save-journal"));
+        return saveJournal;
+    }
+
+    void notifyShareReceived() {
+        notifyListeners("shareReceived", new JSObject(), true);
+    }
+
+    boolean isGranted(Uri uri) {
+        for (UriPermission permission : getContext().getContentResolver().getPersistedUriPermissions()) {
+            Uri granted = permission.getUri();
+            if (GrantedTrees.isInside(
+                    uri.getScheme(), uri.getAuthority(), uri.getPathSegments(),
+                    granted.getAuthority(), granted.getPathSegments())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean rejectUnlessGranted(PluginCall call, String... uris) {
+        for (String uri : uris) {
+            if (!isGranted(Uri.parse(uri))) {
+                call.reject("permission_denied: uri is outside the granted folder");
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void writeDocument(Uri target, byte[] bytes) throws IOException {
+        String key = target.toString();
+        boolean journaled = false;
+        try {
+            journal().record(key, bytes);
+            journaled = true;
+        } catch (IOException e) {
+            Log.w(TAG, "Saving without a journal (" + e.getClass().getSimpleName() + ")");
+        }
+        OutputStream opened = null;
+        try {
+            opened = getContext().getContentResolver().openOutputStream(target, "wt");
+        } finally {
+            if (opened == null && journaled) journal().clear(key);
+        }
+        if (opened == null) throw new IOException("Could not open " + target + " for writing");
+        try (OutputStream out = opened) {
+            out.write(bytes);
+            out.flush();
+            syncIfPossible(out);
+        }
+        journal().clear(key);
+    }
+
+    private static void syncIfPossible(OutputStream out) {
+        if (!(out instanceof FileOutputStream)) return;
+        try {
+            ((FileOutputStream) out).getFD().sync();
+        } catch (IOException e) {
+            Log.w(TAG, "This provider cannot sync (" + e.getClass().getSimpleName() + ")");
+        }
+    }
+
+    private void recoverInterruptedSave(Uri uri) {
+        String key = uri.toString();
+        byte[] intended = journal().find(key, System.currentTimeMillis());
+        if (intended == null || !isGranted(uri)) return;
+        try {
+            byte[] current;
+            try (InputStream input = getContext().getContentResolver().openInputStream(uri)) {
+                if (input == null) return;
+                current = readAtMost(input, intended.length);
+            }
+            if (SaveJournal.wasCutShort(current, intended)) {
+                writeDocument(uri, intended);
+            } else {
+                journal().clear(key);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Could not recover an interrupted save (" + e.getClass().getSimpleName() + ")");
+        }
+    }
+
+    private static byte[] readAtMost(InputStream input, int limit) throws IOException {
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        byte[] chunk = new byte[8192];
+        int read;
+        while (buffer.size() <= limit && (read = input.read(chunk)) != -1) {
+            buffer.write(chunk, 0, read);
+        }
+        return buffer.toByteArray();
+    }
+
+    @PluginMethod
+    public void consumeTrustedLaunch(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("trusted", TrustedLaunch.consume(call.getString("url")));
+        call.resolve(ret);
+    }
 
     @PluginMethod
     public void pickFolder(PluginCall call) {
@@ -105,6 +222,7 @@ public class FolderAccessPlugin extends Plugin {
             call.reject("uri is required");
             return;
         }
+        if (rejectUnlessGranted(call, uriStr)) return;
         try {
             DocumentFile dir = DocumentFile.fromTreeUri(getContext(), Uri.parse(uriStr));
             if (dir == null || !dir.isDirectory()) {
@@ -115,20 +233,18 @@ public class FolderAccessPlugin extends Plugin {
                 return;
             }
             JSArray entries = new JSArray();
-            for (DocumentFile child : dir.listFiles()) {
-                String name = child.getName();
-                if (name == null) continue;
+            for (SafChildren child : SafChildren.list(getContext(), dir.getUri())) {
                 JSObject entry = new JSObject();
-                entry.put("name", name);
-                entry.put("uri", child.getUri().toString());
-                boolean isDir = child.isDirectory();
+                entry.put("name", child.name);
+                entry.put("uri", child.uri.toString());
+                boolean isDir = child.isDirectory;
                 entry.put("isDir", isDir);
                 if (!isDir) {
                     // 0 means "not supported by this provider" per
                     // DocumentFile's own contract, not a real timestamp;
                     // only include a value the mtime-cache logic in
                     // linking/store.ts can actually trust.
-                    long mtime = child.lastModified();
+                    long mtime = child.lastModified;
                     if (mtime > 0) {
                         entry.put("mtime", mtime);
                     }
@@ -178,22 +294,22 @@ public class FolderAccessPlugin extends Plugin {
     }
 
     private void walkForMarkdownFiles(
-        DocumentFile dir,
+        List<SafChildren> children,
         String relativePrefix,
         int depth,
         JSArray markdownFiles,
         int[] folderCount,
         int[] imageCount
     ) {
-        for (DocumentFile child : dir.listFiles()) {
-            String name = child.getName();
-            if (name == null || name.startsWith(".")) continue;
+        for (SafChildren child : children) {
+            String name = child.name;
+            if (name.startsWith(".")) continue;
 
-            if (child.isDirectory()) {
+            if (child.isDirectory) {
                 folderCount[0]++;
                 if (depth < MAX_WALK_DEPTH) {
                     walkForMarkdownFiles(
-                        child,
+                        SafChildren.listOrEmpty(getContext(), child.uri),
                         relativePrefix.isEmpty() ? name : relativePrefix + "/" + name,
                         depth + 1,
                         markdownFiles,
@@ -204,18 +320,18 @@ public class FolderAccessPlugin extends Plugin {
             } else if (name.toLowerCase(Locale.ROOT).endsWith(".md")) {
                 JSObject entry = new JSObject();
                 entry.put("relativePath", relativePrefix.isEmpty() ? name : relativePrefix + "/" + name);
-                entry.put("uri", child.getUri().toString());
-                long mtime = child.lastModified();
+                entry.put("uri", child.uri.toString());
+                long mtime = child.lastModified;
                 if (mtime > 0) {
                     entry.put("mtime", mtime);
                 }
                 // For the link index's mtime-plus-size cache identity check
                 // (audit follow-up F-012): a coarse or colliding mtime alone
                 // can hide changed content, so linking/store.ts's
-                // rebuildLinkIndex also compares size. child.length() is
+                // rebuildLinkIndex also compares size. child.size is
                 // already a cheap DocumentFile field, not an extra query,
                 // the same as walkForAllFiles's own size below.
-                entry.put("size", child.length());
+                entry.put("size", child.size);
                 markdownFiles.put(entry);
             } else if (isImageName(name)) {
                 imageCount[0]++;
@@ -242,6 +358,7 @@ public class FolderAccessPlugin extends Plugin {
             call.reject("uri is required");
             return;
         }
+        if (rejectUnlessGranted(call, uriStr)) return;
         try {
             DocumentFile dir = DocumentFile.fromTreeUri(getContext(), Uri.parse(uriStr));
             if (dir == null || !dir.isDirectory()) {
@@ -254,7 +371,7 @@ public class FolderAccessPlugin extends Plugin {
             JSArray markdownFiles = new JSArray();
             int[] folderCount = { 0 };
             int[] imageCount = { 0 };
-            walkForMarkdownFiles(dir, "", 0, markdownFiles, folderCount, imageCount);
+            walkForMarkdownFiles(SafChildren.list(getContext(), dir.getUri()), "", 0, markdownFiles, folderCount, imageCount);
 
             JSObject ret = new JSObject();
             ret.put("markdownFiles", markdownFiles);
@@ -267,19 +384,19 @@ public class FolderAccessPlugin extends Plugin {
     }
 
     private void walkForAllFiles(
-        DocumentFile dir,
+        List<SafChildren> children,
         String relativePrefix,
         int depth,
         JSArray files
     ) {
-        for (DocumentFile child : dir.listFiles()) {
-            String name = child.getName();
-            if (name == null || name.startsWith(".")) continue;
+        for (SafChildren child : children) {
+            String name = child.name;
+            if (name.startsWith(".")) continue;
 
-            if (child.isDirectory()) {
+            if (child.isDirectory) {
                 if (depth < MAX_WALK_DEPTH) {
                     walkForAllFiles(
-                        child,
+                        SafChildren.listOrEmpty(getContext(), child.uri),
                         relativePrefix.isEmpty() ? name : relativePrefix + "/" + name,
                         depth + 1,
                         files
@@ -288,8 +405,8 @@ public class FolderAccessPlugin extends Plugin {
             } else {
                 JSObject entry = new JSObject();
                 entry.put("relativePath", relativePrefix.isEmpty() ? name : relativePrefix + "/" + name);
-                entry.put("uri", child.getUri().toString());
-                long mtime = child.lastModified();
+                entry.put("uri", child.uri.toString());
+                long mtime = child.lastModified;
                 if (mtime > 0) {
                     entry.put("mtime", mtime);
                 }
@@ -298,9 +415,9 @@ public class FolderAccessPlugin extends Plugin {
                 // only by file count still let a handful of unusually large
                 // files produce one native call's JSON response too large to
                 // allocate, confirmed by a real on-device OutOfMemoryError,
-                // 2026-08-28. child.length() is already a cheap DocumentFile
+                // 2026-08-28. child.size is already a cheap DocumentFile
                 // field, not an extra query.
-                entry.put("size", child.length());
+                entry.put("size", child.size);
                 files.put(entry);
             }
         }
@@ -326,6 +443,7 @@ public class FolderAccessPlugin extends Plugin {
             call.reject("uri is required");
             return;
         }
+        if (rejectUnlessGranted(call, uriStr)) return;
         try {
             DocumentFile dir = DocumentFile.fromTreeUri(getContext(), Uri.parse(uriStr));
             if (dir == null || !dir.isDirectory()) {
@@ -336,7 +454,7 @@ public class FolderAccessPlugin extends Plugin {
                 return;
             }
             JSArray files = new JSArray();
-            walkForAllFiles(dir, "", 0, files);
+            walkForAllFiles(SafChildren.list(getContext(), dir.getUri()), "", 0, files);
 
             JSObject ret = new JSObject();
             ret.put("files", files);
@@ -358,23 +476,23 @@ public class FolderAccessPlugin extends Plugin {
      * too, not just ones containing a file somewhere in their subtree.
      */
     private void walkForAllEntries(
-        DocumentFile dir,
+        List<SafChildren> children,
         String relativePrefix,
         int depth,
         JSArray entries
     ) {
-        for (DocumentFile child : dir.listFiles()) {
-            String name = child.getName();
-            if (name == null || name.startsWith(".")) continue;
+        for (SafChildren child : children) {
+            String name = child.name;
+            if (name.startsWith(".")) continue;
 
             String childRelativePath = relativePrefix.isEmpty() ? name : relativePrefix + "/" + name;
-            boolean isDir = child.isDirectory();
+            boolean isDir = child.isDirectory;
             JSObject entry = new JSObject();
             entry.put("relativePath", childRelativePath);
-            entry.put("uri", child.getUri().toString());
+            entry.put("uri", child.uri.toString());
             entry.put("isDir", isDir);
             if (!isDir) {
-                long mtime = child.lastModified();
+                long mtime = child.lastModified;
                 if (mtime > 0) {
                     entry.put("mtime", mtime);
                 }
@@ -382,7 +500,7 @@ public class FolderAccessPlugin extends Plugin {
             entries.put(entry);
 
             if (isDir && depth < MAX_WALK_DEPTH) {
-                walkForAllEntries(child, childRelativePath, depth + 1, entries);
+                walkForAllEntries(SafChildren.listOrEmpty(getContext(), child.uri), childRelativePath, depth + 1, entries);
             }
         }
     }
@@ -400,6 +518,7 @@ public class FolderAccessPlugin extends Plugin {
             call.reject("uri is required");
             return;
         }
+        if (rejectUnlessGranted(call, uriStr)) return;
         try {
             DocumentFile dir = DocumentFile.fromTreeUri(getContext(), Uri.parse(uriStr));
             if (dir == null || !dir.isDirectory()) {
@@ -410,7 +529,7 @@ public class FolderAccessPlugin extends Plugin {
                 return;
             }
             JSArray entries = new JSArray();
-            walkForAllEntries(dir, "", 0, entries);
+            walkForAllEntries(SafChildren.list(getContext(), dir.getUri()), "", 0, entries);
 
             JSObject ret = new JSObject();
             ret.put("entries", entries);
@@ -431,7 +550,10 @@ public class FolderAccessPlugin extends Plugin {
      * already-bounded readTextFilesBatch.
      */
     private byte[] readBoundedBytes(String uriStr) throws Exception {
-        try (InputStream input = getContext().getContentResolver().openInputStream(Uri.parse(uriStr))) {
+        Uri uri = Uri.parse(uriStr);
+        if (!isGranted(uri)) throw new SecurityException("uri is outside the granted folder");
+        recoverInterruptedSave(uri);
+        try (InputStream input = getContext().getContentResolver().openInputStream(uri)) {
             if (input == null) {
                 throw new IllegalStateException("Could not open file");
             }
@@ -515,6 +637,12 @@ public class FolderAccessPlugin extends Plugin {
         }
     }
 
+    private Uri requireGrantedUri(String uriStr) {
+        Uri uri = Uri.parse(uriStr);
+        if (!isGranted(uri)) throw new SecurityException("uri is outside the granted folder");
+        return uri;
+    }
+
     /**
      * Resolves the target URI for a write call: either the `uri` param
      * directly (an existing file already known to the caller), or, given
@@ -525,14 +653,14 @@ public class FolderAccessPlugin extends Plugin {
     private Uri resolveOrCreateTargetUri(PluginCall call) throws Exception {
         String uriStr = call.getString("uri");
         if (uriStr != null) {
-            return Uri.parse(uriStr);
+            return requireGrantedUri(uriStr);
         }
         String parentUriStr = call.getString("parentUri");
         String name = call.getString("name");
         if (parentUriStr == null || name == null) {
             throw new IllegalArgumentException("uri, or parentUri and name, is required");
         }
-        DocumentFile parent = DocumentFile.fromTreeUri(getContext(), Uri.parse(parentUriStr));
+        DocumentFile parent = DocumentFile.fromTreeUri(getContext(), requireGrantedUri(parentUriStr));
         if (parent == null) {
             throw new IllegalArgumentException("Invalid parentUri: " + parentUriStr);
         }
@@ -563,13 +691,7 @@ public class FolderAccessPlugin extends Plugin {
         }
         try {
             Uri targetUri = resolveOrCreateTargetUri(call);
-            try (OutputStream out = getContext().getContentResolver().openOutputStream(targetUri, "wt")) {
-                if (out == null) {
-                    call.reject("Could not open " + targetUri + " for writing");
-                    return;
-                }
-                out.write(contents.getBytes(StandardCharsets.UTF_8));
-            }
+            writeDocument(targetUri, contents.getBytes(StandardCharsets.UTF_8));
             JSObject ret = new JSObject();
             ret.put("uri", targetUri.toString());
             call.resolve(ret);
@@ -596,13 +718,7 @@ public class FolderAccessPlugin extends Plugin {
         try {
             byte[] bytes = Base64.decode(base64Data, Base64.DEFAULT);
             Uri targetUri = resolveOrCreateTargetUri(call);
-            try (OutputStream out = getContext().getContentResolver().openOutputStream(targetUri, "wt")) {
-                if (out == null) {
-                    call.reject("Could not open " + targetUri + " for writing");
-                    return;
-                }
-                out.write(bytes);
-            }
+            writeDocument(targetUri, bytes);
             JSObject ret = new JSObject();
             ret.put("uri", targetUri.toString());
             call.resolve(ret);
@@ -619,6 +735,7 @@ public class FolderAccessPlugin extends Plugin {
             call.reject("parentUri and name are required");
             return;
         }
+        if (rejectUnlessGranted(call, parentUriStr)) return;
         try {
             DocumentFile parent = DocumentFile.fromTreeUri(getContext(), Uri.parse(parentUriStr));
             if (parent == null) {
@@ -647,7 +764,10 @@ public class FolderAccessPlugin extends Plugin {
             call.reject("uri and newName are required");
             return;
         }
+        if (rejectUnlessGranted(call, uriStr)) return;
         try {
+            recoverInterruptedSave(Uri.parse(uriStr));
+            journal().clear(uriStr);
             Uri newUri = DocumentsContract.renameDocument(getContext().getContentResolver(), Uri.parse(uriStr), newName);
             if (newUri == null) {
                 call.reject("Rename failed for " + uriStr);
@@ -670,7 +790,10 @@ public class FolderAccessPlugin extends Plugin {
             call.reject("uri, fromParentUri, and toParentUri are required");
             return;
         }
+        if (rejectUnlessGranted(call, uriStr, fromParentUriStr, toParentUriStr)) return;
         try {
+            recoverInterruptedSave(Uri.parse(uriStr));
+            journal().clear(uriStr);
             Uri newUri = DocumentsContract.moveDocument(
                 getContext().getContentResolver(),
                 Uri.parse(uriStr),
@@ -696,7 +819,9 @@ public class FolderAccessPlugin extends Plugin {
             call.reject("uri is required");
             return;
         }
+        if (rejectUnlessGranted(call, uriStr)) return;
         try {
+            journal().clear(uriStr);
             boolean deleted = DocumentsContract.deleteDocument(getContext().getContentResolver(), Uri.parse(uriStr));
             if (!deleted) {
                 call.reject("Delete failed for " + uriStr);
@@ -737,20 +862,21 @@ public class FolderAccessPlugin extends Plugin {
     @PluginMethod
     public void getPendingShareData(PluginCall call) {
         try {
-            android.content.SharedPreferences prefs = getContext().getSharedPreferences("LeothecaShareData", android.content.Context.MODE_PRIVATE);
-            String pendingShare = prefs.getString("pendingShare", null);
-            long shareTimestamp = prefs.getLong("shareTimestamp", 0);
-            
+            android.content.SharedPreferences prefs = getContext().getSharedPreferences(ShareQueue.PREFS_NAME, android.content.Context.MODE_PRIVATE);
+            String key = ShareQueue.oldestKey(prefs.getAll().keySet());
             JSObject ret = new JSObject();
-            if (pendingShare != null && !pendingShare.isEmpty()) {
-                ret.put("data", new JSONObject(pendingShare));
-                ret.put("timestamp", shareTimestamp);
-                
-                // Clear the data after retrieving it (one-time read)
-                prefs.edit().remove("pendingShare").remove("shareTimestamp").apply();
-            } else {
+            if (key == null) {
                 ret.put("data", JSONObject.NULL);
                 ret.put("timestamp", 0);
+                ret.put("remaining", 0);
+            } else {
+                String stored = prefs.getString(key, "");
+                long legacyTimestamp = prefs.getLong("shareTimestamp", 1);
+                prefs.edit().remove(key).apply();
+                JSONObject data = new JSONObject(stored);
+                ret.put("data", data);
+                ret.put("timestamp", data.optLong("timestamp", legacyTimestamp));
+                ret.put("remaining", ShareQueue.size(prefs.getAll().keySet()));
             }
             call.resolve(ret);
         } catch (Exception e) {
@@ -764,11 +890,10 @@ public class FolderAccessPlugin extends Plugin {
     @PluginMethod
     public void hasPendingShareData(PluginCall call) {
         try {
-            android.content.SharedPreferences prefs = getContext().getSharedPreferences("LeothecaShareData", android.content.Context.MODE_PRIVATE);
-            String pendingShare = prefs.getString("pendingShare", null);
+            android.content.SharedPreferences prefs = getContext().getSharedPreferences(ShareQueue.PREFS_NAME, android.content.Context.MODE_PRIVATE);
 
             JSObject ret = new JSObject();
-            ret.put("hasData", pendingShare != null && !pendingShare.isEmpty());
+            ret.put("hasData", ShareQueue.oldestKey(prefs.getAll().keySet()) != null);
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("Failed to check pending share data", e);
@@ -908,53 +1033,6 @@ public class FolderAccessPlugin extends Plugin {
         );
         if (ids.length > 0) {
             manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_recent_notes_list);
-        }
-    }
-
-    /**
-     * Android home-screen "View note" widget: stores the single user-chosen
-     * note's title + workspace-absolute path (computed on the TypeScript side)
-     * for LeothecaViewNoteWidgetProvider to render as a home-screen preview,
-     * then nudges every placed instance of that widget to re-read it. Same
-     * "TypeScript side resolves onto plain values, this file is a thin native
-     * boundary" division as updateFavoritesWidget/updateRecentNotesWidget
-     * above, but for one note instead of a list.
-     */
-    @PluginMethod
-    public void setViewNote(PluginCall call) {
-        String path = call.getString("path");
-        if (path == null || path.isEmpty()) {
-            call.reject("path is required");
-            return;
-        }
-        try {
-            JSONObject stored = new JSONObject();
-            stored.put("path", path);
-            String title = call.getString("title");
-            stored.put("title", title == null ? "" : title);
-            getContext()
-                .getSharedPreferences(
-                    LeothecaViewNoteWidgetProvider.PREFS_NAME,
-                    android.content.Context.MODE_PRIVATE
-                )
-                .edit()
-                .putString(LeothecaViewNoteWidgetProvider.VIEW_NOTE_KEY, stored.toString())
-                .apply();
-            refreshViewNoteWidgets();
-            call.resolve();
-        } catch (Exception e) {
-            call.reject(e.getMessage(), e);
-        }
-    }
-
-    private void refreshViewNoteWidgets() {
-        android.content.Context context = getContext();
-        android.appwidget.AppWidgetManager manager = android.appwidget.AppWidgetManager.getInstance(context);
-        int[] ids = manager.getAppWidgetIds(
-            new android.content.ComponentName(context, LeothecaViewNoteWidgetProvider.class)
-        );
-        if (ids.length > 0) {
-            manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_view_note);
         }
     }
 }

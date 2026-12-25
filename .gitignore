@@ -13,6 +13,7 @@
 
 # Rust / Tauri
 /src-tauri/target/
+/src-tauri/native/*/target/
 
 # Android (Gradle/Capacitor build output and machine-local SDK path)
 /android/local.properties

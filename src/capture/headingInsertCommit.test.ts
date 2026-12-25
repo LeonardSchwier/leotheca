@@ -42,7 +42,9 @@ describe("headingInsertCommit", () => {
   });
 
   it("throws a clear error when the note does not exist", async () => {
-    mockReadTextFile.mockRejectedValue(new Error("not found"));
+    mockReadTextFile.mockRejectedValue(
+      new Error("No such file or directory (os error 2)"),
+    );
 
     vi.doMock("../workspace/tauriBridge", () => ({
       readTextFile: mockReadTextFile,
@@ -59,6 +61,32 @@ describe("headingInsertCommit", () => {
         content: "X",
       }),
     ).rejects.toThrow(/note not found/);
+  });
+
+  it("propagates a read error other than a missing note and writes nothing", async () => {
+    mockReadTextFile.mockRejectedValue(
+      new Error("Permission denied (os error 13)"),
+    );
+
+    vi.doMock("../workspace/tauriBridge", () => ({
+      readTextFile: mockReadTextFile,
+      writeWorkspaceTextFile: mockWriteWorkspaceTextFile,
+      writeTextFile: mockWriteTextFile,
+    }));
+
+    const { headingInsertCommit } = await import("./headingInsertCommit");
+
+    await expect(
+      headingInsertCommit({
+        path: "/ws/n.md",
+        heading: "H",
+        content: "X",
+        workspaceRoot: "/ws",
+      }),
+    ).rejects.toThrow("Permission denied");
+
+    expect(mockWriteWorkspaceTextFile).not.toHaveBeenCalled();
+    expect(mockWriteTextFile).not.toHaveBeenCalled();
   });
 
   it("propagates the 'no heading' error from insertUnderHeading", async () => {

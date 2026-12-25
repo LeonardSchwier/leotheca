@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { folderAccess, printExport } = vi.hoisted(() => ({
   folderAccess: {
+    createBinaryFileNew: vi.fn(),
     createDir: vi.fn(),
+    createDirNew: vi.fn(),
+    createTextFileNew: vi.fn(),
     deletePath: vi.fn(),
     findAllEntries: vi.fn(),
     findAllFiles: vi.fn(),
@@ -14,6 +17,7 @@ const { folderAccess, printExport } = vi.hoisted(() => ({
     readTextFile: vi.fn(),
     readTextFilesBatch: vi.fn(),
     renamePath: vi.fn(),
+    renamePathNoReplace: vi.fn(),
     writeBinaryFile: vi.fn(),
     writeTextFile: vi.fn(),
     getPendingShareData: vi.fn(),
@@ -34,7 +38,11 @@ import {
   WORKSPACE_ROOT,
   bytesToBase64,
   base64ToBytes as realBase64ToBytes,
+  createDir,
+  createWorkspaceBinaryFileNew,
   createWorkspaceDir,
+  createWorkspaceDirNew,
+  createWorkspaceTextFileNew,
   deletePathPermanent,
   deleteWorkspacePathPermanent,
   exportNoteHtml,
@@ -48,8 +56,11 @@ import {
   readTextFile,
   renamePath,
   renameWorkspacePath,
+  renameWorkspacePathNoReplace,
   restoreWorkspaceAccess,
   trashPath,
+  writeBinaryFile,
+  writeTextFile,
   writeWorkspaceBinaryFile,
   writeWorkspaceTextFile,
 } from "./capacitorBridgeImpl";
@@ -97,6 +108,7 @@ interface NativeMarkdownFile {
   relativePath: string;
   uri: string;
   mtime?: number;
+  size?: number;
 }
 
 function walkResult(
@@ -213,81 +225,117 @@ describe("findAllEntries (Android)", () => {
 
 describe("getWorkspaceStats (Android)", () => {
   it("counts folders, notes, and images from a single native walk", async () => {
-    const walk = vi.fn(async () =>
+    folderAccess.findMarkdownFiles.mockResolvedValue(
       walkResult({
         markdownFiles: [
-          { relativePath: "a.md", uri: "content://a" },
-          { relativePath: "notes/b.md", uri: "content://b" },
+          { relativePath: "a.md", uri: "content://a", size: 10 },
+          { relativePath: "notes/b.md", uri: "content://b", size: 10 },
         ],
         folderCount: 1,
         imageCount: 1,
       }),
     );
-    const readTextFile = vi.fn(async () => "one\ntwo\nthree");
+    folderAccess.readTextFilesBatch.mockResolvedValue({
+      contents: ["one", "two"],
+    });
 
-    const stats = await getWorkspaceStats("/vault", { walk, readTextFile });
+    const stats = await getWorkspaceStats(WORKSPACE_ROOT);
 
+    expect(folderAccess.findMarkdownFiles).toHaveBeenCalledTimes(1);
     expect(stats.folderCount).toBe(1);
     expect(stats.noteCount).toBe(2);
     expect(stats.imageCount).toBe(1);
   });
 
-  it("reads each note's content by its full workspace-relative path", async () => {
-    const walk = vi.fn(async () =>
-      walkResult({ markdownFiles: [{ relativePath: "notes/a.md", uri: "x" }] }),
+  it("reads note contents through the batch reader by each walked URI", async () => {
+    folderAccess.findMarkdownFiles.mockResolvedValue(
+      walkResult({
+        markdownFiles: [{ relativePath: "notes/a.md", uri: "content://a" }],
+      }),
     );
-    const readTextFile = vi.fn(async () => "one\ntwo");
+    folderAccess.readTextFilesBatch.mockResolvedValue({
+      contents: ["one\ntwo"],
+    });
 
-    await getWorkspaceStats("/vault", { walk, readTextFile });
+    const stats = await getWorkspaceStats(WORKSPACE_ROOT);
 
-    expect(readTextFile).toHaveBeenCalledWith("/vault/notes/a.md");
+    expect(folderAccess.readTextFilesBatch).toHaveBeenCalledWith({
+      uris: ["content://a"],
+    });
+    expect(folderAccess.readTextFile).not.toHaveBeenCalled();
+    expect(folderAccess.listDir).not.toHaveBeenCalled();
+    expect(stats.averageLinesPerNote).toBe(2);
   });
 
-  it("computes the average lines per note, and 0 with no notes at all", async () => {
-    const readTextFile = vi.fn(async (path: string) =>
-      path.endsWith("a.md") ? "one\ntwo" : "one\ntwo\nthree\nfour",
-    );
-    const walk = vi.fn(async () =>
+  it("counts an unreadable note as a note with no lines instead of failing", async () => {
+    folderAccess.findMarkdownFiles.mockResolvedValue(
       walkResult({
         markdownFiles: [
-          { relativePath: "a.md", uri: "1" },
-          { relativePath: "b.md", uri: "2" },
+          { relativePath: "good.md", uri: "content://good", size: 10 },
+          { relativePath: "bad.md", uri: "content://bad", size: 10 },
         ],
       }),
     );
-
-    const stats = await getWorkspaceStats("/vault", { walk, readTextFile });
-    expect(stats.averageLinesPerNote).toBe(3);
-
-    const emptyStats = await getWorkspaceStats("/empty", {
-      walk: vi.fn(async () => walkResult()),
-      readTextFile: vi.fn(),
+    folderAccess.readTextFile.mockRejectedValue(new Error("unreadable"));
+    folderAccess.readTextFilesBatch.mockResolvedValue({
+      contents: ["one\ntwo\nthree", null],
     });
-    expect(emptyStats.averageLinesPerNote).toBe(0);
-    expect(emptyStats.noteCount).toBe(0);
+
+    const stats = await getWorkspaceStats(WORKSPACE_ROOT);
+
+    expect(stats.noteCount).toBe(2);
+    expect(stats.averageLinesPerNote).toBe(1.5);
   });
 
-  it("never has more than a bounded number of note reads in flight at once", async () => {
-    const markdownFiles = Array.from({ length: 20 }, (_, i) => ({
-      relativePath: `note-${i}.md`,
-      uri: `${i}`,
+  it("splits reads into batches bounded by file count and total size", async () => {
+    const small = Array.from({ length: 90 }, (_, i) => ({
+      relativePath: `small-${i}.md`,
+      uri: `content://small-${i}`,
+      size: 10,
     }));
-    const walk = vi.fn(async () => walkResult({ markdownFiles }));
+    const large = Array.from({ length: 3 }, (_, i) => ({
+      relativePath: `large-${i}.md`,
+      uri: `content://large-${i}`,
+      size: 5 * 1024 * 1024,
+    }));
+    folderAccess.findMarkdownFiles.mockResolvedValue(
+      walkResult({ markdownFiles: [...small, ...large] }),
+    );
+    folderAccess.readTextFilesBatch.mockImplementation(
+      async ({ uris }: { uris: string[] }) => ({
+        contents: uris.map(() => "line"),
+      }),
+    );
 
-    let inFlight = 0;
-    let maxInFlight = 0;
-    const readTextFile = vi.fn(async () => {
-      inFlight++;
-      maxInFlight = Math.max(maxInFlight, inFlight);
-      await new Promise((resolve) => setTimeout(resolve, 1));
-      inFlight--;
-      return "";
+    const stats = await getWorkspaceStats(WORKSPACE_ROOT);
+
+    const sizes = folderAccess.readTextFilesBatch.mock.calls.map(
+      ([options]) => (options as { uris: string[] }).uris.length,
+    );
+    expect(sizes).toEqual([40, 40, 11, 1, 1]);
+    expect(stats.averageLinesPerNote).toBe(1);
+  });
+
+  it("averages lines per note, and reports 0 with no notes at all", async () => {
+    folderAccess.findMarkdownFiles.mockResolvedValueOnce(
+      walkResult({
+        markdownFiles: [
+          { relativePath: "a.md", uri: "content://a", size: 10 },
+          { relativePath: "b.md", uri: "content://b", size: 10 },
+        ],
+      }),
+    );
+    folderAccess.readTextFilesBatch.mockResolvedValue({
+      contents: ["one\ntwo", "one\ntwo\nthree\nfour"],
     });
 
-    await getWorkspaceStats("/vault", { walk, readTextFile });
+    const stats = await getWorkspaceStats(WORKSPACE_ROOT);
+    expect(stats.averageLinesPerNote).toBe(3);
 
-    expect(maxInFlight).toBeLessThanOrEqual(8);
-    expect(maxInFlight).toBeGreaterThan(1);
+    folderAccess.findMarkdownFiles.mockResolvedValueOnce(walkResult());
+    const emptyStats = await getWorkspaceStats(WORKSPACE_ROOT);
+    expect(emptyStats.averageLinesPerNote).toBe(0);
+    expect(emptyStats.noteCount).toBe(0);
   });
 });
 
@@ -637,5 +685,214 @@ describe("exportNoteHtml (Android)", () => {
 
     const { html } = printExport.exportHtml.mock.calls[0][0];
     expect(html).toContain('<img src="data:image/png;base64,AAAA">');
+  });
+});
+
+const noteFile = { relativePath: "a.md", uri: "content://a" };
+const imageFile = { relativePath: "photo.png", uri: "content://photo" };
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+describe("Android walk cache", () => {
+  it("does not serve a Markdown-only walk as the all-files list", async () => {
+    await findMarkdownFiles("/vault", {
+      walk: vi.fn(async () => walkResult({ markdownFiles: [noteFile] })),
+    });
+    const walk = vi.fn(async () => ({ files: [noteFile, imageFile] }));
+
+    const files = await findAllFiles("/vault", { walk });
+
+    expect(files.map((f) => f.name)).toEqual(["a.md", "photo.png"]);
+  });
+
+  it("derives the Markdown list from a cached full walk, any extension case", async () => {
+    await findAllFiles("/vault", {
+      walk: vi.fn(async () => ({
+        files: [{ relativePath: "B.MD", uri: "content://b" }, imageFile],
+      })),
+    });
+    const walk = vi.fn(async () => walkResult());
+
+    const files = await findMarkdownFiles("/vault", { walk });
+
+    expect(files.map((f) => f.name)).toEqual(["B.MD"]);
+    expect(walk).not.toHaveBeenCalled();
+  });
+
+  const root = WORKSPACE_ROOT;
+  const mutations: [string, () => Promise<void>][] = [
+    ["text write", () => writeTextFile(`${root}/new.md`, "x")],
+    ["existing text write", () => writeTextFile(`${root}/a.md`, "x")],
+    ["binary write", () => writeBinaryFile(`${root}/n.png`, new Uint8Array(1))],
+    [
+      "existing binary write",
+      () => writeBinaryFile(`${root}/a.md`, new Uint8Array(1)),
+    ],
+    ["directory creation", () => createDir(`${root}/dir`)],
+    ["text creation", () => createWorkspaceTextFileNew(root, "t.md", "x")],
+    [
+      "binary creation",
+      () => createWorkspaceBinaryFileNew(root, "b.png", new Uint8Array(1)),
+    ],
+    ["exclusive directory creation", () => createWorkspaceDirNew(root, "d")],
+    ["rename", () => renamePath(`${root}/a.md`, `${root}/c.md`)],
+    ["exclusive rename", () => renameWorkspacePathNoReplace(root, "a.md", "c")],
+    ["trash", () => trashPath(root, `${root}/a.md`)],
+    ["permanent delete", () => deletePathPermanent(`${root}/a.md`)],
+  ];
+
+  function mockSuccessfulMutations() {
+    for (const method of [
+      "writeTextFile",
+      "writeBinaryFile",
+      "createDir",
+      "createTextFileNew",
+      "createBinaryFileNew",
+      "createDirNew",
+      "renamePath",
+      "renamePathNoReplace",
+      "movePath",
+    ] as const) {
+      folderAccess[method].mockResolvedValue({ uri: "content://result" });
+    }
+    folderAccess.deletePath.mockResolvedValue(undefined);
+    folderAccess.listDir.mockResolvedValue({ entries: [] });
+  }
+
+  it.each(mutations)("walks again after a %s", async (_name, mutate) => {
+    mockSuccessfulMutations();
+    const allFiles = vi.fn(async () => ({ files: [noteFile] }));
+    const markdown = vi.fn(async () =>
+      walkResult({ markdownFiles: [noteFile] }),
+    );
+    const entries = vi.fn(async () => ({
+      entries: [{ ...noteFile, isDir: false }],
+    }));
+    const walkEverything = async () => {
+      await findMarkdownFiles(root, { walk: markdown });
+      await findAllFiles(root, { walk: allFiles });
+      await findAllEntries(root, { walk: entries });
+    };
+    await walkEverything();
+
+    await mutate();
+    await walkEverything();
+
+    expect(markdown).toHaveBeenCalledTimes(2);
+    expect(allFiles).toHaveBeenCalledTimes(2);
+    expect(entries).toHaveBeenCalledTimes(2);
+  });
+
+  it("walks again after a rejected mutation", async () => {
+    folderAccess.writeTextFile.mockRejectedValue(new Error("disk full"));
+    folderAccess.listDir.mockResolvedValue({ entries: [] });
+    const walk = vi.fn(async () => ({ files: [noteFile] }));
+    await findAllFiles(root, { walk });
+
+    await expect(writeTextFile(`${root}/n.md`, "x")).rejects.toThrow(
+      "disk full",
+    );
+    await findAllFiles(root, { walk });
+
+    expect(walk).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not keep a walk that was in flight while a mutation happened", async () => {
+    mockSuccessfulMutations();
+    const slow = deferred<{ files: (typeof noteFile)[] }>();
+    const inFlight = findAllFiles(root, { walk: () => slow.promise });
+
+    await deletePathPermanent(`${root}/a.md`).catch(() => {});
+    await writeTextFile(`${root}/fresh.md`, "x");
+    slow.resolve({ files: [noteFile] });
+    await inFlight;
+
+    const walk = vi.fn(async () => ({ files: [] }));
+    await expect(findAllFiles(root, { walk })).resolves.toEqual([]);
+    expect(walk).toHaveBeenCalledTimes(1);
+    await expect(readTextFile(`${root}/a.md`)).rejects.toThrow(
+      '"a.md" was not found.',
+    );
+  });
+});
+
+describe("trashPath with a name already in the trash (Android)", () => {
+  function mockProvider(moveFailure?: Error) {
+    const source = new Map([["content://note", "note.md"]]);
+    const trash = new Set(["note.md"]);
+    folderAccess.listDir.mockImplementation(
+      async ({ uri }: { uri: string }) => {
+        if (uri === "content://workspace")
+          return {
+            entries: [
+              { name: ".trash", uri: "content://trash", isDir: true },
+              { name: "note.md", uri: "content://note", isDir: false },
+            ],
+          };
+        return {
+          entries: [...trash].map((name) => ({
+            name,
+            uri: `content://trash/${name}`,
+            isDir: false,
+          })),
+        };
+      },
+    );
+    folderAccess.renamePath.mockImplementation(
+      async ({ uri, newName }: { uri: string; newName: string }) => {
+        source.delete(uri);
+        source.set(`content://${newName}`, newName);
+        return { uri: `content://${newName}` };
+      },
+    );
+    folderAccess.movePath.mockImplementation(
+      async ({ uri }: { uri: string }) => {
+        const name = source.get(uri)!;
+        if (moveFailure) throw moveFailure;
+        if (trash.has(name)) throw new Error("Already exists");
+        source.delete(uri);
+        trash.add(name);
+        return { uri: `content://trash/${name}` };
+      },
+    );
+    return { source, trash };
+  }
+
+  it("renames at the source before moving so the move cannot collide", async () => {
+    const { source, trash } = mockProvider();
+
+    await trashPath(WORKSPACE_ROOT, "/workspace/note.md");
+
+    expect([...source.values()]).toEqual([]);
+    expect(trash.size).toBe(2);
+    expect([...trash][1]).toMatch(/^\d+-note\.md$/);
+  });
+
+  it("restores the original name when the move fails", async () => {
+    const { source } = mockProvider(new Error("provider failure"));
+
+    await expect(
+      trashPath(WORKSPACE_ROOT, "/workspace/note.md"),
+    ).rejects.toThrow("provider failure");
+
+    expect([...source.values()]).toEqual(["note.md"]);
+  });
+
+  it("names the leftover file when the name cannot be restored", async () => {
+    mockProvider(new Error("provider failure"));
+    folderAccess.renamePath
+      .mockResolvedValueOnce({ uri: "content://renamed" })
+      .mockRejectedValueOnce(new Error("gone"));
+    folderAccess.movePath.mockRejectedValue(new Error("provider failure"));
+
+    await expect(
+      trashPath(WORKSPACE_ROOT, "/workspace/note.md"),
+    ).rejects.toThrow(/is now named "\d+-note\.md"/);
   });
 });

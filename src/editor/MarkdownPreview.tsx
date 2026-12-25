@@ -391,6 +391,18 @@ function isLocalRelativeTarget(target: string): boolean {
 const QUOTED_TITLE_SUFFIX = /^\s+"[^"]*"$/;
 const IMAGE_MARKDOWN = /!\[([^\]]*)\]\(([^)]+)\)/g;
 
+function decodeLinkDestination(destination: string): string {
+  try {
+    return decodeURIComponent(destination);
+  } catch {
+    return destination;
+  }
+}
+
+function encodeAttachmentSrc(path: string): string {
+  return encodeURIComponent(path).replace(/\(/g, "%28").replace(/\)/g, "%29");
+}
+
 function markLocalImageAttachments(
   source: string,
   noteDir: string | null,
@@ -411,10 +423,10 @@ function markLocalImageAttachments(
       const containedPath = resolvePathWithinWorkspace(
         workspaceRoot,
         noteDir,
-        target,
+        decodeLinkDestination(target),
       );
       if (!containedPath) return match;
-      return `![${alt}](${ATTACHMENT_SRC_PREFIX}${encodeURIComponent(containedPath)}${titleSuffix})`;
+      return `![${alt}](${ATTACHMENT_SRC_PREFIX}${encodeAttachmentSrc(containedPath)}${titleSuffix})`;
     },
   );
 }

@@ -11,6 +11,7 @@ import { trimTrailingNewlines } from "../lib/trimTrailingNewlines";
 import { resolvePathWithinWorkspace } from "../workspace/paths";
 import { PendingAttachment } from "./pendingCaptures";
 import { rebuildLinkIndex } from "../linking/store";
+import { isMissingFileError } from "../settings/globalConfig";
 
 const PROHIBITED_PATH_PREFIX = ".leotheca/";
 
@@ -58,18 +59,13 @@ export async function appendToInboxNote(
     validatePathNotInLeotheca(inboxNotePath, workspaceRoot);
   }
 
+  const existingContent = await readNoteUnlessMissing(inboxNotePath);
+
   const attachmentPaths = await copyAttachmentsToWorkspace(
     attachments,
     workspaceRoot || inboxNotePath.split("/").slice(0, -1).join("/"),
     attachmentsFolder,
   );
-
-  let existingContent: string | null;
-  try {
-    existingContent = await readTextFile(inboxNotePath);
-  } catch {
-    existingContent = null;
-  }
 
   const formattedContent = verbatim
     ? formatVerbatimContent(content, attachmentPaths)
@@ -103,6 +99,15 @@ export async function appendToInboxNote(
   }
 
   return { path: inboxNotePath, name: inboxNotePath.split("/").pop() || "" };
+}
+
+async function readNoteUnlessMissing(path: string): Promise<string | null> {
+  try {
+    return await readTextFile(path);
+  } catch (error) {
+    if (isMissingFileError(error)) return null;
+    throw error;
+  }
 }
 
 function relativePath(rootPath: string, path: string): string {

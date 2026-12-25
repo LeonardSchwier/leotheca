@@ -12,6 +12,7 @@ const EXTENSION_BY_MIME: Record<string, string> = {
 
 const UNSAFE_NAME_CHARS = /[\\/:*?"<>|]/g;
 const GENERIC_IMAGE_EXTENSION = /^\w+$/;
+const UNSAFE_DESTINATION_CHARS = /[\s\p{Cc}()<>%#\\]/gu;
 
 function isGenericImageName(name: string): boolean {
   const lower = name.toLowerCase();
@@ -30,6 +31,14 @@ function withSuffix(name: string, suffix: string): string {
   return dot > 0
     ? `${name.slice(0, dot)}-${suffix}${name.slice(dot)}`
     : `${name}-${suffix}`;
+}
+
+function encodeLinkDestination(path: string): string {
+  return path.replace(UNSAFE_DESTINATION_CHARS, (char) => {
+    if (char === "(") return "%28";
+    if (char === ")") return "%29";
+    return encodeURIComponent(char);
+  });
 }
 
 export function attachmentFileName(
@@ -118,5 +127,7 @@ export async function attachmentsInsertText(
     });
     relativeLinks.push(relative);
   }
-  return relativeLinks.map((link) => `![](${link})`).join("\n");
+  return relativeLinks
+    .map((link) => `![](${encodeLinkDestination(link)})`)
+    .join("\n");
 }

@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, within } from "@testing-library/preact";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  within,
+} from "@testing-library/preact";
 import { signal } from "@preact/signals";
 import { DEFAULT_WORKSPACE_SETTINGS } from "./workspaceSettings";
 import type { ThemePreference } from "./globalConfig";
@@ -79,6 +85,7 @@ import {
   workspaceSettings,
 } from "./store";
 import { languagePreference } from "../i18n";
+import { rebuildLinkIndex } from "../linking/store";
 
 afterEach(() => {
   cleanup();
@@ -152,6 +159,33 @@ describe("SettingsPanel", () => {
     workspacePath.value = "/home/user/vault";
     rerender(<SettingsPanel onOpenFile={vi.fn()} />);
     expect(getByText("/home/user/vault")).toBeTruthy();
+  });
+
+  it("rebuilds the link index once per signal change however often it re-rendered", async () => {
+    workspacePath.value = "/vault";
+    let view!: ReturnType<typeof render>;
+    await act(() => {
+      view = render(<SettingsPanel onOpenFile={vi.fn()} />);
+    });
+    for (let i = 0; i < 4; i++) {
+      await act(() => {
+        view.rerender(<SettingsPanel onOpenFile={vi.fn()} />);
+      });
+    }
+    vi.mocked(rebuildLinkIndex).mockClear();
+
+    await act(() => {
+      workspacePath.value = "/other";
+    });
+
+    expect(rebuildLinkIndex).toHaveBeenCalledTimes(1);
+
+    view.unmount();
+    vi.mocked(rebuildLinkIndex).mockClear();
+    await act(() => {
+      workspacePath.value = "/third";
+    });
+    expect(rebuildLinkIndex).not.toHaveBeenCalled();
   });
 
   it("shows nothing about corrupted settings when the file decoded cleanly", () => {

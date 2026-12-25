@@ -77,7 +77,11 @@ public class WorkspaceMutationPlugin extends FolderAccessPlugin {
 
     @PluginMethod
     public void createTextFileNew(PluginCall call) {
-        String contents = call.getString("contents", "");
+        String contents = call.getString("contents");
+        if (contents == null) {
+            rejectMutation(call, INVALID_NAME, "contents is required");
+            return;
+        }
         DocumentFile created = null;
         try {
             created = createFileNew(call);

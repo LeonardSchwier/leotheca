@@ -987,6 +987,79 @@ describe("App: Collections gated by collectionsEnabled, off by default (2026-09-
   });
 });
 
+describe("App: one signal subscription per mounted App", () => {
+  async function rerenderRepeatedly() {
+    for (let i = 0; i < 6; i++) {
+      await act(() => {
+        linkIndexBuilding.value = !linkIndexBuilding.value;
+      });
+    }
+  }
+
+  function readsOf(path: string): number {
+    return readTextFile.mock.calls.filter(([read]) => read === path).length;
+  }
+
+  it.each([
+    ["Bookmarks", "bookmarks"],
+    ["Open Collections", "collections"],
+  ])(
+    "loads once per workspace change after re-renders: %s",
+    async (label, file) => {
+      Object.defineProperty(window, "innerWidth", {
+        configurable: true,
+        value: 1200,
+      });
+      workspacePath.value = "/vault";
+      workspaceSettings.value = {
+        ...DEFAULT_WORKSPACE_SETTINGS,
+        collectionsEnabled: true,
+      };
+      const view = render(<App />);
+      await act(() => {
+        fireEvent.click(view.getByLabelText(label));
+      });
+      await rerenderRepeatedly();
+      readTextFile.mockClear();
+
+      await act(() => {
+        workspacePath.value = "/other";
+      });
+
+      expect(readsOf(`/other/.leotheca/${file}.json`)).toBe(1);
+      await act(() => {
+        fireEvent.click(view.getByLabelText(label));
+      });
+    },
+  );
+
+  it("applies the accent color once per change and stops after unmount", async () => {
+    workspacePath.value = "/vault";
+    const view = render(<App />);
+    await rerenderRepeatedly();
+    const setAttribute = vi.spyOn(document.documentElement, "setAttribute");
+    const accentWrites = () =>
+      setAttribute.mock.calls.filter(([name]) => name === "data-accent").length;
+
+    await act(() => {
+      workspaceSettings.value = {
+        ...workspaceSettings.value,
+        accentColor: "ocean",
+      };
+    });
+    expect(accentWrites()).toBe(1);
+
+    view.unmount();
+    setAttribute.mockClear();
+    workspaceSettings.value = {
+      ...workspaceSettings.value,
+      accentColor: "warm",
+    };
+    expect(accentWrites()).toBe(0);
+    setAttribute.mockRestore();
+  });
+});
+
 describe("App: accent color applies live (2026-09-04 repro)", () => {
   it("updates document.documentElement's data-accent when workspaceSettings.accentColor changes after mount", () => {
     workspacePath.value = "/vault";

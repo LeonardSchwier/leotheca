@@ -1,21 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { applyCustomCss, removeCustomCss } from "./customCss";
 import { readTextFile } from "../workspace/tauriBridge";
-import { isPathWithinWorkspace, resolvePath } from "../workspace/paths";
 
 vi.mock("../workspace/tauriBridge", () => ({
   readTextFile: vi.fn(),
 }));
 
-vi.mock("../workspace/paths", () => ({
-  isPathWithinWorkspace: vi.fn(),
-  resolvePath: vi.fn(),
-}));
-
 describe("applyCustomCss", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(resolvePath).mockImplementation((p, ws) => ws + "/" + p);
     const existing = document.getElementById("leotheca-custom-css");
     if (existing) {
       existing.remove();
@@ -23,7 +16,6 @@ describe("applyCustomCss", () => {
   });
 
   it("applies custom CSS when the file exists and is within the workspace", async () => {
-    vi.mocked(isPathWithinWorkspace).mockReturnValue(true);
     vi.mocked(readTextFile).mockResolvedValue("body { background: #fff; }");
 
     const result = await applyCustomCss("/workspace", ".leotheca/custom.css");
@@ -37,32 +29,33 @@ describe("applyCustomCss", () => {
     );
   });
 
-  it("returns false when the file is outside the workspace", async () => {
-    vi.mocked(isPathWithinWorkspace).mockReturnValue(false);
+  it.each([
+    "../evil.css",
+    ".leotheca/../../evil.css",
+    "/etc/evil.css",
+    "C:/evil.css",
+  ])("refuses %j and reads nothing", async (path) => {
     vi.mocked(readTextFile).mockResolvedValue("body { background: #fff; }");
 
-    const result = await applyCustomCss("/workspace", "../evil.css");
+    const result = await applyCustomCss("/workspace", path);
 
     expect(result).toBe(false);
-    const style = document.getElementById("leotheca-custom-css");
-    expect(style).toBeNull();
+    expect(document.getElementById("leotheca-custom-css")).toBeNull();
     expect(readTextFile).not.toHaveBeenCalled();
   });
 
-  it("resolves a relative custom.css path to an absolute path before validation", async () => {
-    vi.mocked(isPathWithinWorkspace).mockReturnValue(true);
+  it("reads the CSS file below an absolute desktop workspace, not the workspace itself", async () => {
     vi.mocked(readTextFile).mockResolvedValue("body { background: #fff; }");
 
-    const result = await applyCustomCss("/workspace", ".leotheca/custom.css");
+    const result = await applyCustomCss("/home/me/vault", "theme/custom.css");
 
     expect(result).toBe(true);
     expect(readTextFile).toHaveBeenCalledWith(
-      "/workspace/.leotheca/custom.css",
+      "/home/me/vault/theme/custom.css",
     );
   });
 
   it("returns false when the file is missing", async () => {
-    vi.mocked(isPathWithinWorkspace).mockReturnValue(true);
     vi.mocked(readTextFile).mockRejectedValue(new Error("File not found"));
 
     const result = await applyCustomCss("/workspace", ".leotheca/custom.css");
@@ -73,7 +66,6 @@ describe("applyCustomCss", () => {
   });
 
   it("returns false when the CSS file is empty", async () => {
-    vi.mocked(isPathWithinWorkspace).mockReturnValue(true);
     vi.mocked(readTextFile).mockResolvedValue("   \n  ");
 
     const result = await applyCustomCss("/workspace", ".leotheca/custom.css");
@@ -84,7 +76,6 @@ describe("applyCustomCss", () => {
   });
 
   it("replaces existing custom CSS when called again", async () => {
-    vi.mocked(isPathWithinWorkspace).mockReturnValue(true);
     vi.mocked(readTextFile)
       .mockResolvedValueOnce("body { color: red; }")
       .mockResolvedValueOnce("body { color: blue; }");
@@ -102,11 +93,9 @@ describe("applyCustomCss", () => {
 describe("removeCustomCss", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(resolvePath).mockImplementation((p, ws) => ws + "/" + p);
   });
 
   it("removes the custom CSS style tag", async () => {
-    vi.mocked(isPathWithinWorkspace).mockReturnValue(true);
     vi.mocked(readTextFile).mockResolvedValue("body { color: red; }");
 
     await applyCustomCss("/workspace", ".leotheca/custom.css");

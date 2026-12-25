@@ -57,12 +57,12 @@ export const linkIndex = signal<LinkIndex>(emptyLinkIndex());
 export const linkIndexBuilding = signal(false);
 export const linkIndexUnreadablePaths = signal<string[]>([]);
 
-const WIKILINK_PATTERN = /\[\[([^\]]+)\]\]/g;
+function noteTargets(links: WikiLinkRecord[]): string[] {
+  return links.map((link) => link.noteTarget).filter(Boolean);
+}
 
 export function extractWikilinks(source: string): string[] {
-  return Array.from(source.matchAll(WIKILINK_PATTERN), ([, target]) =>
-    target.trim(),
-  ).filter(Boolean);
+  return noteTargets(parseWikiLinks(source));
 }
 
 function noteNameFromPath(path: string): string {
@@ -324,7 +324,7 @@ interface CachedNote {
   blocks: BlockRecord[];
 }
 
-const LINK_INDEX_CACHE_VERSION = 8;
+const LINK_INDEX_CACHE_VERSION = 9;
 const LINK_INDEX_CACHE_FILENAME = ".leotheca/link-index-cache.json";
 
 let wikilinkCache = new Map<string, CachedNote>();
@@ -493,13 +493,13 @@ export async function rebuildLinkIndex(
             return;
           }
           if (!isCurrentRequest()) return;
-          wikilinks = extractWikilinks(source);
           aliases = extractAliases(source);
           tags = extractTags(source);
           tasks = scanTasks(source);
           hasFrontmatter = hasFrontmatterBlock(source);
           frontmatterProperties = parseFrontmatterProperties(source).properties;
           wikiLinks = parseWikiLinks(source);
+          wikilinks = noteTargets(wikiLinks);
           headings = scanHeadings(source);
           blocks = scanBlockIds(source);
         }

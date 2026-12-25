@@ -16,6 +16,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import org.json.JSONArray;
@@ -458,8 +459,10 @@ public class FolderAccessPlugin extends Plugin {
         try {
             byte[] bytes = readBoundedBytes(uriStr);
             JSObject ret = new JSObject();
-            ret.put("content", new String(bytes, StandardCharsets.UTF_8));
+            ret.put("content", NativeBoundaryPolicy.decodeUtf8Strict(bytes));
             call.resolve(ret);
+        } catch (CharacterCodingException e) {
+            call.reject("File is not valid UTF-8", e);
         } catch (Exception e) {
             call.reject(e.getMessage(), e);
         }
@@ -472,7 +475,7 @@ public class FolderAccessPlugin extends Plugin {
      * callers already apply per-file one call at a time. */
     private String readOneFileOrNull(String uriStr) {
         try {
-            return new String(readBoundedBytes(uriStr), StandardCharsets.UTF_8);
+            return NativeBoundaryPolicy.decodeUtf8Strict(readBoundedBytes(uriStr));
         } catch (Exception e) {
             return null;
         }
@@ -553,7 +556,11 @@ public class FolderAccessPlugin extends Plugin {
 
     @PluginMethod
     public void writeTextFile(PluginCall call) {
-        String contents = call.getString("contents", "");
+        String contents = call.getString("contents");
+        if (contents == null) {
+            call.reject("contents is required");
+            return;
+        }
         try {
             Uri targetUri = resolveOrCreateTargetUri(call);
             try (OutputStream out = getContext().getContentResolver().openOutputStream(targetUri, "wt")) {

@@ -170,7 +170,7 @@ describe("attachmentsInsertText", () => {
       [{ bytes: new Uint8Array(), mimeType: "image/png" }],
       context,
     );
-    expect(text).toBe("![](Pasted image 1-4fzzzx.png)");
+    expect(text).toBe("![](Pasted%20image%201-4fzzzx.png)");
   });
 
   it("joins multiple dropped files, one per line, in the given order", async () => {

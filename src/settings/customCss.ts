@@ -1,5 +1,5 @@
 import { readTextFile } from "../workspace/tauriBridge";
-import { isPathWithinWorkspace, resolvePath } from "../workspace/paths";
+import { resolvePathWithinWorkspace } from "../workspace/paths";
 
 const CUSTOM_CSS_STYLE_ID = "leotheca-custom-css";
 
@@ -7,12 +7,14 @@ export async function applyCustomCss(
   workspacePath: string,
   customCssPath: string,
 ): Promise<boolean> {
-  const absolutePath = resolvePath(customCssPath, workspacePath);
-  if (!isPathWithinWorkspace(absolutePath, workspacePath)) {
+  const fullPath = resolvePathWithinWorkspace(
+    workspacePath,
+    workspacePath,
+    customCssPath,
+  );
+  if (!fullPath) {
     return false;
   }
-
-  const fullPath = absolutePath;
 
   let css: string;
   try {

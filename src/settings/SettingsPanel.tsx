@@ -1,4 +1,4 @@
-import { effect } from "@preact/signals";
+import { useSignalEffect } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
 import licenseText from "../../LICENSE?raw";
 import { Capacitor } from "@capacitor/core";
@@ -195,7 +195,7 @@ export function SettingsPanel({ onOpenFile }: SettingsPanelProps) {
     if (panelIsOpen) setCompactDetailOpen(false);
   }, [panelIsOpen]);
 
-  effect(() => {
+  useSignalEffect(() => {
     if (settingsPanelOpen.value && workspacePath.value) {
       void rebuildLinkIndex(
         workspacePath.value,

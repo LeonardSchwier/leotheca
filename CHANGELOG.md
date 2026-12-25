@@ -10,6 +10,7 @@
 
 ### Changed
 
+- **Safer file handling on desktop**: A crafted path with `..` behind a folder that does not exist can no longer write outside the workspace. Renaming, trashing or deleting a symlinked note now affects the link and not the note it points to, and the workspace folder itself can no longer be deleted or renamed this way. Moving to the trash is refused when `.trash` points outside the workspace. Saving flushes to disk before it replaces a note, keeps the file's permissions, writes through a symlinked note, leaves no temporary file behind after a failure and works for very long file names. Search, statistics and file lists no longer follow symlinked folders (the link is still listed) and no longer fail because of one unreadable subfolder. The export and open-file dialogs no longer block the app.
 - **A capture can no longer wipe the inbox**: When the inbox note exists but cannot be read, the capture now fails with an error instead of replacing the whole note with the new capture.
 - **Custom CSS loads again**: The custom CSS file set in the workspace settings is now read from the workspace. Before, the path was resolved the wrong way round and the file never loaded.
 - **Pasted images with spaces in their names show in the preview**: Images pasted or dropped into a note are linked in a form that Markdown accepts, also for names with spaces or brackets, and image links written with `%20` resolve to the real file. Image links saved earlier with raw spaces stay as they are.

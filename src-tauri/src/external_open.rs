@@ -23,7 +23,7 @@ impl PendingOpenFile {
 }
 
 #[tauri::command]
-pub fn pick_and_read_external_markdown_file(
+pub async fn pick_and_read_external_markdown_file(
     app: tauri::AppHandle,
 ) -> Result<Option<ExternalMarkdownFile>, String> {
     let picked = app
@@ -79,6 +79,12 @@ pub fn take_pending_open_file(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_external_file_dialog_command_is_async() {
+        fn is_async<R: std::future::Future>(_: fn(tauri::AppHandle) -> R) {}
+        is_async(pick_and_read_external_markdown_file);
+    }
 
     #[test]
     fn extract_finds_a_markdown_path_among_args() {

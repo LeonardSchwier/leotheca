@@ -34,10 +34,15 @@ jobs:
           SNAP_FILE: ${{ steps.build.outputs.snap }}
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb dbus-x11 xdotool
+          sudo apt-get install -y xvfb xdotool
           sudo snap install --dangerous "$SNAP_FILE"
           snap connections leotheca
-          timeout 120s xvfb-run -a dbus-run-session -- bash -c '
+          # snap run asks the systemd user session for a cgroup of its own.
+          sudo loginctl enable-linger "$USER"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          timeout 30s bash -c 'until [ -S "$XDG_RUNTIME_DIR/bus" ]; do sleep 1; done'
+          timeout 120s xvfb-run -a bash -c '
             snap run leotheca > /tmp/leotheca-snap.log 2>&1 &
             app=$!
             for _ in $(seq 60); do

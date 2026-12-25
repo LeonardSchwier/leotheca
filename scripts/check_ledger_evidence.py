@@ -55,12 +55,14 @@ def parse_stamp(value):
         return None
 
 
-def problems_for(items, root=None, now=None):
+def problems_for(items, root=None, now=None, handoff_counts=False):
     now = now or datetime.now(timezone.utc)
     found = []
     for item in items:
         meta = item["metadata"]
         label = f"{meta['id']} ({item['title']})"
+        if handoff_counts and root is not None and handoff_has_run_id(root, meta["id"]):
+            continue
         for problem in evidence_problems(meta.get("note")):
             found.append(f"{label}: {problem}")
             break
@@ -100,12 +102,12 @@ def main(argv=None):
             raise SystemExit("--since must look like YYYY-MM-DD")
         selected = done_since(current, args.since)
         label = f"finished on or after {args.since}"
-    problems = problems_for(selected, root)
+    problems = problems_for(selected, root, handoff_counts=bool(args.since))
     if problems:
         print(f"Finished items without hosted CI evidence ({label}):", file=sys.stderr)
         for problem in problems:
             print(f"  - {problem}", file=sys.stderr)
-        print("Put the hosted run ids in the finish note, or write 'hosted CI pending' (then add the run ids to the handoff file) or 'hosted CI unavailable' with the reason.", file=sys.stderr)
+        print("Put the hosted run ids in the finish note, or write 'hosted CI pending' (then add the run ids to the handoff file) or 'hosted CI unavailable' with the reason. The audit also accepts run ids that were added later to the handoff file.", file=sys.stderr)
         return 1
     print(f"Ledger evidence OK: {len(selected)} item(s) {label}.")
     return 0

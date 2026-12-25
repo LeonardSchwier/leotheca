@@ -1,12 +1,10 @@
 name: Flatpak Submission Verify
 
 on:
-  push:
-    branches:
-      - agent/flathub-submission
-    paths:
-      - flatpak/**
-      - .github/workflows/flathub-submission-verify.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   submission-build:

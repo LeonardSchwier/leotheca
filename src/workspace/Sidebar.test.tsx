@@ -28,6 +28,17 @@ const renameEntry = vi.fn<
   (oldPath: string, newName: string) => Promise<string>
 >(async (_oldPath, newName) => `/workspace/${newName}`);
 
+const ensureFreshLinkIndex = vi.fn<(rootPath: string) => Promise<void>>(
+  async () => {},
+);
+
+vi.mock("../linking/store", async () => ({
+  ...(await vi.importActual<typeof import("../linking/store")>(
+    "../linking/store",
+  )),
+  ensureFreshLinkIndex,
+}));
+
 vi.mock("./fileTreeStore", () => ({
   runSearch,
   clearSearch,
@@ -68,6 +79,7 @@ vi.mock("../settings/store", () => ({
     sortOrder: "name-asc",
   }),
   workspaceSession: signal(0),
+  workspacePath: signal("/workspace"),
 }));
 
 const { Sidebar } = await import("./Sidebar");
@@ -318,6 +330,33 @@ describe("Sidebar rename/delete flush the pending autosave for the affected file
     const flushOrder = flushPendingAutosave.mock.invocationCallOrder[0];
     const renameOrder = renameEntry.mock.invocationCallOrder[0];
     expect(flushOrder).toBeLessThan(renameOrder);
+  });
+
+  it("renaming a note waits for a fresh link index before anything is renamed", async () => {
+    contextMenuTarget.value = note;
+    let release: () => void = () => {};
+    ensureFreshLinkIndex.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (release = resolve)),
+    );
+    const { getByText, getByRole, container } = render(
+      <Sidebar
+        rootPath="/workspace"
+        onOpenFile={vi.fn()}
+        flushPendingAutosave={flushPendingAutosave}
+      />,
+    );
+    fireEvent.click(getByText("Rename"));
+    fireEvent.input(container.querySelector(".name-prompt input")!, {
+      target: { value: "renamed.md" },
+    });
+    fireEvent.click(getByRole("button", { name: "Rename" }));
+
+    await waitFor(() =>
+      expect(ensureFreshLinkIndex.mock.calls[0]?.[0]).toBe("/workspace"),
+    );
+    expect(renameEntry).not.toHaveBeenCalled();
+    release();
+    await waitFor(() => expect(renameEntry).toHaveBeenCalled());
   });
 
   it("deleting a file flushes its pending autosave before deleteEntry runs", async () => {

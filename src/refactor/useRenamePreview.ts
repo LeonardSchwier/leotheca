@@ -1,6 +1,9 @@
 import { useCallback, useRef, useState } from "preact/hooks";
 import { linkIndex } from "../linking/store";
-import { openDocuments } from "../workspace/store";
+import { openDocuments, updateTabContent } from "../workspace/store";
+import { workspacePath, workspaceSession } from "../settings/store";
+import { getActiveSaveCoordinator } from "../workspace/saveCoordinator";
+import { assertRenameAllowed } from "../workspace/entryNames";
 import { dirname } from "../workspace/paths";
 import { readTextFile, writeTextFile } from "../workspace/tauriBridge";
 import { planNoteRename, type RenamePlan } from "./renamePlan";
@@ -29,6 +32,32 @@ function readFreshestNote(path: string): Promise<string> {
   return open ? Promise.resolve(open.content) : readTextFile(path);
 }
 
+async function writeRewrittenNote(
+  path: string,
+  content: string,
+): Promise<void> {
+  const isOpen = openDocuments.value.some((document) => document.path === path);
+  const save = getActiveSaveCoordinator();
+  if (isOpen) updateTabContent(path, content);
+  if (!isOpen || !save) return writeTextFile(path, content);
+
+  const session = workspaceSession.value;
+  save.change(session, path, content);
+  await save.flush(session, path);
+  const error = save.getError(session, path);
+  if (error) throw new Error(error);
+}
+
+async function assertRenameTargetFree(
+  oldPath: string,
+  newPath: string,
+): Promise<void> {
+  const root = workspacePath.value;
+  if (!root) return;
+  const newName = newPath.slice(dirname(oldPath).length + 1);
+  await assertRenameAllowed(root, oldPath, newName);
+}
+
 export function useRenamePreview(): RenamePreviewController {
   const [preview, setPreview] = useState<RenamePreviewState | null>(null);
   const resolverRef = useRef<((proceed: boolean) => void) | null>(null);
@@ -43,6 +72,7 @@ export function useRenamePreview(): RenamePreviewController {
         newPath,
         linkIndex.value,
         readFreshestNote,
+        workspacePath.value ?? "",
       );
       const hasNothingToReview =
         plan.edits.length === 0 &&
@@ -50,6 +80,7 @@ export function useRenamePreview(): RenamePreviewController {
         (plan.markdownEdits?.length ?? 0) === 0 &&
         (plan.markdownBlocked?.length ?? 0) === 0;
       if (hasNothingToReview) return true;
+      await assertRenameTargetFree(oldPath, newPath);
 
       return new Promise<boolean>((resolve) => {
         resolverRef.current = resolve;
@@ -63,21 +94,29 @@ export function useRenamePreview(): RenamePreviewController {
     const current = preview;
     if (current) {
       void (async () => {
-        const result = await applyRenamePlan(current.plan, {
-          readNote: readFreshestNote,
-          writeNote: (path: string, content: string) =>
-            writeTextFile(path, content),
-        });
+        const result = await assertRenameTargetFree(
+          current.oldPath,
+          current.newPath,
+        ).then(
+          () =>
+            applyRenamePlan(current.plan, {
+              readNote: readFreshestNote,
+              writeNote: writeRewrittenNote,
+            }),
+          (error: unknown) => ({
+            success: false,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
         if (result.success) {
           setPreview(null);
           resolverRef.current?.(true);
+          resolverRef.current = null;
         } else {
           setPreview((prev) =>
             prev ? { ...prev, applyError: result.error } : null,
           );
-          resolverRef.current?.(false);
         }
-        resolverRef.current = null;
       })();
     } else {
       resolverRef.current?.(true);

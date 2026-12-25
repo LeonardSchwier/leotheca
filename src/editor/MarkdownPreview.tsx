@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef } from "preact/hooks";
 import { marked, type Tokens } from "marked";
 import { copyTextToClipboard } from "../lib/clipboard";
-import DOMPurify from "dompurify";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import {
@@ -35,13 +34,17 @@ import { frontmatterBodyStart } from "./frontmatterEdits";
 import { requestOutlineReveal } from "../outline/outlineNavigation";
 import { workspacePath } from "../settings/store";
 import { dirname, resolvePathWithinWorkspace } from "../workspace/paths";
-import { fileSrc, readTextFile } from "../workspace/tauriBridge";
+import {
+  fileSrc,
+  isNativePlatform,
+  readTextFile,
+} from "../workspace/tauriBridge";
+import { classifyPreviewLink } from "./previewLinks";
+import { sanitizePreviewHtml } from "./previewSanitizer";
 import { addAutoTextDirection } from "./textDirection";
 import "../linking/linking.css";
 
 marked.setOptions({ gfm: true, breaks: false });
-
-const PREVIEW_SANITIZE_OPTIONS = { ADD_ATTR: ["data-mermaid-source"] };
 
 function wrapCaseInsensitiveMatches(
   text: string,
@@ -1162,7 +1165,7 @@ export function MarkdownPreview({
         );
       } catch {
         if (cancelled) return;
-        body.innerHTML = DOMPurify.sanitize(
+        body.innerHTML = sanitizePreviewHtml(
           '<p class="embed-frame-message">Could not read embedded note</p>',
         );
         return;
@@ -1183,7 +1186,7 @@ export function MarkdownPreview({
         workspaceRoot,
         request.nextRecursion,
       );
-      body.innerHTML = DOMPurify.sanitize(addAutoTextDirection(bodyHtml));
+      body.innerHTML = sanitizePreviewHtml(addAutoTextDirection(bodyHtml));
 
       const newImages = Array.from(
         body.querySelectorAll<HTMLImageElement>(
@@ -1299,24 +1302,53 @@ export function MarkdownPreview({
     };
   }, [html]);
 
+  const followPreviewLink = (event: MouseEvent, href: string | null) => {
+    if (href === null) {
+      event.preventDefault();
+      return;
+    }
+    const link = classifyPreviewLink(href, noteDir, workspaceRoot);
+    if (link.kind === "in-page") return;
+    if (link.kind === "external" && isNativePlatform()) return;
+    event.preventDefault();
+    if (link.kind !== "note") return;
+
+    const options = {
+      ...(link.headingKey ? { headingKey: link.headingKey } : {}),
+      ...(link.blockId ? { blockId: link.blockId } : {}),
+      ...(event.ctrlKey || event.metaKey
+        ? { otherGroup: true as const, sourceNotePath: notePath }
+        : {}),
+    };
+    if (Object.keys(options).length > 0) {
+      onOpenFile?.(link.path, fileNameFromPath(link.path), options);
+    } else {
+      onOpenFile?.(link.path, fileNameFromPath(link.path));
+    }
+  };
+
   return (
     <div
       class="markdown-preview"
       dir="auto"
       ref={containerRef}
       dangerouslySetInnerHTML={{
-        __html: DOMPurify.sanitize(html, PREVIEW_SANITIZE_OPTIONS),
+        __html: sanitizePreviewHtml(html),
       }}
       onClick={(event) => {
         onDirectInteractionRef.current?.();
 
-        const anchor = (event.target as HTMLElement).closest<HTMLAnchorElement>(
-          'a[href^="#leotheca-wikilink="]',
-        );
+        const anchor = (event.target as Element).closest("a, area");
         if (!anchor) return;
+        const href =
+          anchor.getAttribute("href") ?? anchor.getAttribute("xlink:href");
+        if (!href?.startsWith("#leotheca-wikilink=")) {
+          followPreviewLink(event, href);
+          return;
+        }
 
         event.preventDefault();
-        const parsed = parseWikilinkHref(anchor.getAttribute("href") ?? "");
+        const parsed = parseWikilinkHref(href);
 
         if (parsed.target === "") {
           if (parsed.fragmentKind === "heading" && parsed.fragment) {

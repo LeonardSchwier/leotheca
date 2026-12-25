@@ -67,28 +67,77 @@ function wouldBeAmbiguousAfterRename(
   return existing.some((path) => path !== oldPath);
 }
 
-function markdownLinkTargetsPath(target: string, oldPath: string): boolean {
-  const oldBasenameKey = noteBasename(oldPath).toLocaleLowerCase();
-  const targetBasenameKey = noteBasename(target).toLocaleLowerCase();
-  return targetBasenameKey === oldBasenameKey;
+const URI_SCHEME = /^[a-z][a-z\d+.-]*:/i;
+
+interface MarkdownTarget {
+  linkedPath: string;
+  suffix: string;
+  rootRelative: boolean;
+}
+
+function decodeLinkPath(path: string): string {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
+function encodeLinkPath(path: string): string {
+  return path.replace(/[\s()<>#?%]/g, (character) => {
+    if (character === "(") return "%28";
+    if (character === ")") return "%29";
+    return encodeURIComponent(character);
+  });
+}
+
+function joinLinkPath(base: string, relative: string): string {
+  const segments = base.split("/");
+  for (const segment of relative.split("/")) {
+    if (segment === "" || segment === ".") continue;
+    if (segment === "..") segments.pop();
+    else segments.push(segment);
+  }
+  return segments.join("/");
+}
+
+function parseMarkdownTarget(target: string): MarkdownTarget | null {
+  if (URI_SCHEME.test(target) || target.startsWith("//")) return null;
+  const suffixAt = target.search(/[#?]/);
+  const pathEnd = suffixAt === -1 ? target.length : suffixAt;
+  const linkedPath = decodeLinkPath(target.slice(0, pathEnd));
+  if (linkedPath === "") return null;
+  return {
+    linkedPath,
+    suffix: target.slice(pathEnd),
+    rootRelative: linkedPath.startsWith("/"),
+  };
+}
+
+function noteKey(path: string): string {
+  return path.replace(/\.md$/i, "").toLocaleLowerCase();
+}
+
+function markdownTargetResolvesTo(
+  target: MarkdownTarget,
+  linkingPath: string,
+  notePath: string,
+  workspaceRoot: string,
+): boolean {
+  const base = target.rootRelative ? workspaceRoot : dirname(linkingPath);
+  return noteKey(joinLinkPath(base, target.linkedPath)) === noteKey(notePath);
 }
 
 function rewriteMarkdownLinkTarget(
-  fullMatch: string,
+  match: MarkdownLinkMatch,
   newTarget: string,
 ): string {
-  const labelEnd = fullMatch.indexOf("](");
-  const targetStart = fullMatch.indexOf("(", labelEnd) + 1;
-  const targetEnd = fullMatch.indexOf(")", targetStart);
-
-  if (labelEnd === -1 || targetStart === 0 || targetEnd === -1) {
-    return fullMatch;
-  }
-
-  const labelPart = fullMatch.slice(0, labelEnd + 2);
-  const afterTarget = fullMatch.slice(targetEnd);
-
-  return `${labelPart}${newTarget}${afterTarget}`;
+  const targetStart = match.linkPart.length + 1;
+  return (
+    match.text.slice(0, targetStart) +
+    newTarget +
+    match.text.slice(targetStart + match.target.length)
+  );
 }
 
 interface MarkdownLinkMatch {
@@ -136,39 +185,29 @@ function planMarkdownLinks(
   path: string,
   oldPath: string,
   newPath: string,
+  workspaceRoot: string,
   plan: RenamePlan,
 ): void {
   for (const match of findMarkdownLinks(content)) {
-    const fullMatch = match.text;
-    const linkPart = match.linkPart;
-    const target = match.target;
-    const isImage = linkPart.startsWith("!");
-
-    if (!markdownLinkTargetsPath(target, oldPath)) continue;
-
-    const relativeNewPath = computeRelativePath(path, newPath);
-
-    if (relativeNewPath === null) {
-      plan.markdownBlocked!.push({
-        path,
-        from: match.index,
-        to: match.index + fullMatch.length,
-        oldText: fullMatch,
-        reason: "Cannot compute relative path to new location",
-        isImage,
-      });
+    const target = parseMarkdownTarget(match.target);
+    if (!target) continue;
+    if (!markdownTargetResolvesTo(target, path, oldPath, workspaceRoot))
       continue;
-    }
 
-    const newText = rewriteMarkdownLinkTarget(fullMatch, relativeNewPath);
+    const linkedPath = target.rootRelative
+      ? newPath.slice(workspaceRoot.length)
+      : computeRelativePath(path, newPath);
 
     plan.markdownEdits!.push({
       path,
       from: match.index,
-      to: match.index + fullMatch.length,
-      oldText: fullMatch,
-      newText,
-      isImage,
+      to: match.index + match.text.length,
+      oldText: match.text,
+      newText: rewriteMarkdownLinkTarget(
+        match,
+        encodeLinkPath(linkedPath) + target.suffix,
+      ),
+      isImage: match.linkPart.startsWith("!"),
     });
   }
 }
@@ -177,7 +216,7 @@ function pathSegments(dir: string): string[] {
   return dir === "" ? [] : dir.split("/");
 }
 
-function computeRelativePath(fromPath: string, toPath: string): string | null {
+function computeRelativePath(fromPath: string, toPath: string): string {
   const fromParts = pathSegments(dirname(fromPath));
   const toParts = pathSegments(dirname(toPath));
   const toFileName = toPath.split("/").pop() ?? toPath;
@@ -202,6 +241,7 @@ export async function planNoteRename(
   newPath: string,
   index: LinkIndex,
   readNote: (path: string) => Promise<string>,
+  workspaceRoot = "",
 ): Promise<RenamePlan> {
   const plan: RenamePlan = {
     oldPath,
@@ -278,7 +318,14 @@ export async function planNoteRename(
       continue;
     }
 
-    planMarkdownLinks(freshContent, path, oldPath, newPath, plan);
+    planMarkdownLinks(
+      freshContent,
+      path,
+      oldPath,
+      newPath,
+      workspaceRoot,
+      plan,
+    );
   }
 
   return plan;

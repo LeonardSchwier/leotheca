@@ -2,10 +2,14 @@ import { act, renderHook, waitFor } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { linkIndex, type LinkIndex } from "../linking/store";
 import { openDocuments } from "../workspace/store";
+import { createSaveCoordinator } from "../workspace/saveCoordinator";
 import { parseWikiLinks } from "../linking/wikiSyntax";
 import { useRenamePreview } from "./useRenamePreview";
 
-const { readTextFile, writeTextFile } = vi.hoisted(() => ({
+const { readTextFile, writeTextFile, listDir } = vi.hoisted(() => ({
+  listDir: vi.fn<
+    (root: string, path: string) => Promise<{ name: string; path: string }[]>
+  >(async () => []),
   readTextFile: vi.fn<(path: string) => Promise<string>>(async () => {
     throw new Error("unexpected readTextFile call");
   }),
@@ -14,7 +18,16 @@ const { readTextFile, writeTextFile } = vi.hoisted(() => ({
   ),
 }));
 
-vi.mock("../workspace/tauriBridge", () => ({ readTextFile, writeTextFile }));
+vi.mock("../workspace/tauriBridge", () => ({
+  readTextFile,
+  writeTextFile,
+  listDir,
+}));
+
+vi.mock("../settings/store", async () => {
+  const { signal } = await import("@preact/signals");
+  return { workspacePath: signal("/vault"), workspaceSession: signal(0) };
+});
 
 function emptyIndex(): LinkIndex {
   return {
@@ -43,6 +56,8 @@ function indexWithBacklink(
 }
 
 afterEach(() => {
+  listDir.mockReset();
+  listDir.mockResolvedValue([]);
   linkIndex.value = emptyIndex();
   openDocuments.value = [];
   readTextFile.mockClear();
@@ -199,7 +214,7 @@ describe("useRenamePreview", () => {
     expect(writtenContent).toBe("See [[renamed]].");
   });
 
-  it("resolves false and keeps the dialog open when applyRenamePlan fails", async () => {
+  it("keeps the dialog open and allows a retry when applyRenamePlan fails", async () => {
     linkIndex.value = indexWithBacklink(
       "/vault/referrer.md",
       "See [[target]].",
@@ -218,10 +233,14 @@ describe("useRenamePreview", () => {
     await waitFor(() => expect(result.current.preview).not.toBeNull());
 
     act(() => result.current.continueRename());
-    await waitFor(() => expect(proceed).toBe(false));
+    await waitFor(() =>
+      expect(result.current.preview?.applyError).toBe("disk full"),
+    );
+    expect(proceed).toBeUndefined();
 
-    expect(result.current.preview).not.toBeNull();
-    expect(result.current.preview?.applyError).toBe("disk full");
+    act(() => result.current.continueRename());
+    await waitFor(() => expect(proceed).toBe(true));
+    expect(result.current.preview).toBeNull();
   });
 
   it("reads an open tab's live content instead of disk for a candidate note", async () => {
@@ -253,5 +272,99 @@ describe("useRenamePreview", () => {
     await waitFor(() => expect(result.current.preview).not.toBeNull());
     expect(readTextFile).not.toHaveBeenCalled();
     expect(result.current.preview?.plan.edits).toHaveLength(1);
+  });
+
+  function openReferrer(content: string) {
+    openDocuments.value = [
+      {
+        path: "/vault/referrer.md",
+        name: "referrer.md",
+        kind: "text",
+        content,
+        dirty: false,
+        saving: false,
+        saveError: null,
+      },
+    ];
+  }
+
+  it("rejects before any rewrite when the new name is already taken", async () => {
+    linkIndex.value = indexWithBacklink(
+      "/vault/referrer.md",
+      "See [[target]].",
+    );
+    readTextFile.mockResolvedValue("See [[target]].");
+    listDir.mockResolvedValue([
+      { name: "renamed.md", path: "/vault/renamed.md" },
+    ]);
+    const { result } = renderHook(() => useRenamePreview());
+
+    let failure: unknown;
+    act(() => {
+      result.current
+        .confirmRenameWithPreview("/vault/target.md", "renamed.md")
+        .catch((error: unknown) => (failure = error));
+    });
+
+    await waitFor(() => expect(String(failure)).toContain("already exists"));
+    expect(result.current.preview).toBeNull();
+    expect(writeTextFile).not.toHaveBeenCalled();
+  });
+
+  it("does not rewrite links when the new name is taken while the preview is open", async () => {
+    linkIndex.value = indexWithBacklink(
+      "/vault/referrer.md",
+      "See [[target]].",
+    );
+    readTextFile.mockResolvedValue("See [[target]].");
+    const { result } = renderHook(() => useRenamePreview());
+
+    let proceed: boolean | undefined;
+    act(() => {
+      void result.current
+        .confirmRenameWithPreview("/vault/target.md", "renamed.md")
+        .then((value) => (proceed = value));
+    });
+    await waitFor(() => expect(result.current.preview).not.toBeNull());
+    listDir.mockResolvedValue([
+      { name: "renamed.md", path: "/vault/renamed.md" },
+    ]);
+
+    act(() => result.current.continueRename());
+
+    await waitFor(() =>
+      expect(result.current.preview?.applyError).toContain("already exists"),
+    );
+    expect(writeTextFile).not.toHaveBeenCalled();
+    act(() => result.current.cancelRename());
+    await waitFor(() => expect(proceed).toBe(false));
+  });
+
+  it("updates an open tab's content when it rewrites that note", async () => {
+    createSaveCoordinator();
+    linkIndex.value = indexWithBacklink(
+      "/vault/referrer.md",
+      "See [[target]].",
+    );
+    openReferrer("See [[target]].");
+    const { result } = renderHook(() => useRenamePreview());
+
+    let proceed: boolean | undefined;
+    act(() => {
+      void result.current
+        .confirmRenameWithPreview("/vault/target.md", "renamed.md")
+        .then((value) => (proceed = value));
+    });
+    await waitFor(() => expect(result.current.preview).not.toBeNull());
+
+    act(() => result.current.continueRename());
+    await waitFor(() => expect(proceed).toBe(true));
+
+    expect(openDocuments.value[0].content).toBe("See [[renamed]].");
+    expect(writeTextFile).toHaveBeenCalledTimes(1);
+    expect(writeTextFile).toHaveBeenCalledWith(
+      "/vault/referrer.md",
+      "See [[renamed]].",
+    );
   });
 });

@@ -8,7 +8,6 @@ import {
   createNote,
   deleteEntry,
   expandAll,
-  renameEntry,
   runSearch,
   searchQuery,
   searchResults,
@@ -17,10 +16,12 @@ import {
   toggleSearchSortMode,
   toggleSortOrder,
 } from "./fileTreeStore";
-import { closeTabsUnder, renameOpenTab } from "./store";
+import { closeTabsUnder } from "./store";
 import type { FsEntry } from "./types";
 import { workspaceSettings } from "../settings/store";
 import { useRenamePreview } from "../refactor/useRenamePreview";
+import { renameWithOpenTabs } from "./renameWithOpenTabs";
+import { ensureFreshLinkIndex } from "../linking/store";
 import { RenamePreviewDialog } from "../refactor/RenamePreviewDialog";
 import { confirmAction } from "../app/confirmDialog";
 import { t } from "../i18n";
@@ -148,13 +149,19 @@ export function Sidebar({
   const handleRename = async (name: string) => {
     if (!renamePrompt) return;
     try {
+      if (renamePrompt.path.toLowerCase().endsWith(".md")) {
+        await ensureFreshLinkIndex(
+          rootPath,
+          workspaceSettings.value.frontmatterAliasesEnabled,
+          workspaceSettings.value.tagsEnabled,
+        );
+      }
       if (
         !(await renamePreview.confirmRenameWithPreview(renamePrompt.path, name))
       )
         return;
       await flushPendingAutosave(renamePrompt.path);
-      const newPath = await renameEntry(renamePrompt.path, name);
-      renameOpenTab(renamePrompt.path, newPath, name);
+      await renameWithOpenTabs(renamePrompt.path, name);
       setRenamePrompt(null);
       setError(null);
     } catch (e) {

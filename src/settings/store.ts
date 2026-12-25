@@ -437,6 +437,19 @@ export async function initSettings(): Promise<void> {
   settingsLoaded.value = true;
 }
 
+async function tryRestoreWorkspaceAccess(
+  path: string,
+  token: string | undefined,
+): Promise<boolean> {
+  try {
+    await restoreWorkspaceAccess(path, token);
+    return true;
+  } catch (error) {
+    console.warn(error);
+    return false;
+  }
+}
+
 export async function setWorkspacePath(
   path: string,
   token?: string,
@@ -485,12 +498,16 @@ export async function setWorkspacePath(
           workspaceSession.value++;
         });
       },
-      publishFailure: (error, _phase, isCurrent) => {
+      publishFailure: async (error, phase, isCurrent) => {
         const message =
           error instanceof Error && error.message
             ? `Could not open that workspace: ${error.message}`
             : "Could not open that workspace. Choose the folder again or select another folder.";
-        if (outgoingPath) {
+        const regained =
+          outgoingPath !== null &&
+          (await tryRestoreWorkspaceAccess(outgoingPath, outgoingToken));
+        if (!isCurrent()) return;
+        if (outgoingPath && (regained || phase === "save")) {
           batch(() => {
             workspacePath.value = outgoingPath;
             workspaceToken.value = outgoingToken;

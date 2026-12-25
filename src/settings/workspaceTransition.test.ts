@@ -221,4 +221,57 @@ describe("workspace transition integration", () => {
       "Could not open that workspace",
     );
   });
+
+  function trackAccess(rejectedTokens: string[]) {
+    let activeRoot: string | null = null;
+    restoreWorkspaceAccess.mockImplementation(async (path, token) => {
+      activeRoot = null;
+      if (rejectedTokens.includes(token ?? ""))
+        throw new Error("grant expired");
+      activeRoot = path;
+    });
+    writeTextFile.mockImplementation(async (path) => {
+      if (path.startsWith("/config/")) return;
+      if (!activeRoot || !path.startsWith(`${activeRoot}/`))
+        throw new Error("outside workspace root");
+    });
+  }
+
+  it("restores access to the outgoing workspace when the incoming one fails", async () => {
+    createSaveCoordinator();
+    const rejected: string[] = [];
+    trackAccess(rejected);
+    await setWorkspacePath("/old", "old-token");
+    listDir.mockRejectedValueOnce(new Error("permission denied"));
+    restoreWorkspaceAccess.mockClear();
+
+    await expect(setWorkspacePath("/new", "new-token")).rejects.toThrow(
+      "permission denied",
+    );
+
+    expect(restoreWorkspaceAccess.mock.calls.at(-1)).toEqual([
+      "/old",
+      "old-token",
+    ]);
+    expect(workspacePath.value).toBe("/old");
+    await expect(writeTextFile("/old/note.md", "x")).resolves.toBeUndefined();
+  });
+
+  it("reports the workspace as lost when access to the outgoing one cannot be restored", async () => {
+    createSaveCoordinator();
+    const rejected: string[] = [];
+    trackAccess(rejected);
+    await setWorkspacePath("/old", "old-token");
+    listDir.mockImplementationOnce(async () => {
+      rejected.push("old-token");
+      throw new Error("permission denied");
+    });
+
+    await expect(setWorkspacePath("/new", "new-token")).rejects.toThrow(
+      "permission denied",
+    );
+
+    expect(workspacePath.value).toBeNull();
+    expect(workspaceSelectionError.value).toContain("permission denied");
+  });
 });

@@ -405,3 +405,68 @@ describe("planNoteRename Markdown link shapes", () => {
     expect(performance.now() - started).toBeLessThan(5000);
   });
 });
+
+describe("planNoteRename Markdown link identity", () => {
+  async function newTexts(
+    referrer: string,
+    referrerPath = "/vault/Referrer.md",
+    newName = "renamed.md",
+  ) {
+    const { index, readNote } = fixture({
+      "/vault/Python.md": "content",
+      [referrerPath]: `[[Unrelated]] ${referrer}`,
+    });
+    const plan = await planNoteRename(
+      "/vault/Python.md",
+      `/vault/${newName}`,
+      index,
+      readNote,
+      "/vault",
+    );
+    return plan.markdownEdits!.map((edit) => edit.newText);
+  }
+
+  it("leaves links with a URI scheme or protocol-relative target alone", async () => {
+    expect(
+      await newTexts(
+        "[a](https://example.org/wiki/Python) [b](http://x/Python.md) [c](mailto:Python.md) [d](//host/Python.md)",
+      ),
+    ).toEqual([]);
+  });
+
+  it("leaves a link to a same-named file in another folder alone", async () => {
+    expect(await newTexts("[x](other/Python.md)")).toEqual([]);
+    expect(await newTexts("[x](Python.md)", "/vault/sub/Note.md")).toEqual([]);
+    expect(await newTexts("[x](../Python.md)", "/vault/sub/Note.md")).toEqual([
+      "[x](../renamed.md)",
+    ]);
+  });
+
+  it("keeps the fragment and query of the target", async () => {
+    expect(await newTexts("[x](Python.md#intro) [y](Python.md?v=1)")).toEqual([
+      "[x](renamed.md#intro)",
+      "[y](renamed.md?v=1)",
+    ]);
+  });
+
+  it("matches a percent-encoded target and encodes spaces in the new one", async () => {
+    expect(
+      await newTexts("[x](./Py%74hon.md)", "/vault/Referrer.md", "My Note.md"),
+    ).toEqual(["[x](My%20Note.md)"]);
+  });
+
+  it("keeps a link title when rewriting the target", async () => {
+    expect(await newTexts('[x](Python.md "a (b) title")')).toEqual([
+      '[x](renamed.md "a (b) title")',
+    ]);
+  });
+
+  it("treats a leading slash as the workspace root", async () => {
+    expect(
+      await newTexts(
+        "[x](/Python.md) [y](/sub/Python.md)",
+        "/vault/sub/Note.md",
+      ),
+    ).toEqual(["[x](/renamed.md)"]);
+  });
+});

@@ -77,7 +77,6 @@ import {
   openOrFocusTab,
   openTabs,
   pinTab,
-  renameOpenTab,
   reorderTabWithinGroup,
   resetSplitRatio,
   secondaryActiveTabPath,
@@ -167,6 +166,7 @@ import {
 import {
   linkIndexBuilding,
   linkIndexUnreadablePaths,
+  ensureFreshLinkIndex,
   rebuildLinkIndex,
   resetLinkIndexCache,
 } from "../linking/store";
@@ -194,7 +194,6 @@ import {
   loadChildren,
   listTemplates,
   relativePath,
-  renameEntry,
   revealPathInSidebar,
   runSearch,
   selectedDir,
@@ -206,6 +205,7 @@ import { startMarkdownImport } from "../markdownImport/importStore";
 import { isMarkdownImportOffered } from "../markdownImport/markdownImport";
 import { NamePrompt } from "../workspace/NamePrompt";
 import { useRenamePreview } from "../refactor/useRenamePreview";
+import { renameWithOpenTabs } from "../workspace/renameWithOpenTabs";
 import { RenamePreviewDialog } from "../refactor/RenamePreviewDialog";
 import { TemplatePicker } from "../workspace/TemplatePicker";
 import { parseAutomationUrl } from "./automationCommands";
@@ -414,6 +414,15 @@ export function App() {
       settingsLoaded.value = true;
     }
   }, []);
+
+  useEffect(() => {
+    if (!rootPath) return;
+    void rebuildLinkIndex(
+      rootPath,
+      workspaceSettings.value.frontmatterAliasesEnabled,
+      workspaceSettings.value.tagsEnabled,
+    ).catch(console.warn);
+  }, [rootPath, session]);
 
   useSignalEffect(() => {
     if (bookmarksOpen.value && workspacePath.value)
@@ -1345,6 +1354,14 @@ export function App() {
     async (newName: string) => {
       if (!tabRename) return;
       try {
+        if (rootPath && tabRename.path.toLowerCase().endsWith(".md")) {
+          await ensureFreshLinkIndex(
+            rootPath,
+            workspaceSettings.value.frontmatterAliasesEnabled,
+            workspaceSettings.value.tagsEnabled,
+          );
+          if (workspaceSession.value !== session) return;
+        }
         if (
           !(await renamePreview.confirmRenameWithPreview(
             tabRename.path,
@@ -1353,8 +1370,7 @@ export function App() {
         )
           return;
         await flushPendingAutosave(tabRename.path);
-        const newPath = await renameEntry(tabRename.path, newName);
-        renameOpenTab(tabRename.path, newPath, newName);
+        await renameWithOpenTabs(tabRename.path, newName);
         setTabRename(null);
         setTabRenameError(null);
       } catch (e) {
@@ -1365,6 +1381,8 @@ export function App() {
       tabRename,
       flushPendingAutosave,
       renamePreview,
+      rootPath,
+      session,
       setTabRename,
       setTabRenameError,
     ],

@@ -627,9 +627,13 @@ export function workflowRefProblems(text) {
   text.split("\n").forEach((l, i) => {
     const m = /^\s*(?:-\s*)?uses:\s*([^\s#]+)/.exec(l);
     if (!m || m[1].startsWith("./") || m[1].startsWith("docker://")) return;
-    const [, ref] = m[1].split("@");
+    const [action, ref] = m[1].split("@");
     if (!ref || /^(main|master|latest|develop|dev|HEAD)$/i.test(ref))
       problems.push(`line ${i + 1}: ${m[1]} is not pinned to a version`);
+    else if (!/^(actions|github)\//.test(action) && !/^[0-9a-f]{40}$/.test(ref))
+      problems.push(
+        `line ${i + 1}: ${m[1]} is a third-party action and must be pinned to a full commit SHA`,
+      );
   });
   return problems;
 }

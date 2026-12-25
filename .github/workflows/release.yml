@@ -126,8 +126,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: src-tauri
       - name: Install Linux dependencies
@@ -142,7 +142,7 @@ jobs:
         run: |
           # Build a fresh AppDir. Fedora's bundled linuxdeploy can fail after
           # producing it, so validate that usable output before continuing.
-          cd src-tauri && cargo clean && cd ..
+          rm -rf src-tauri/target/release/bundle
           scripts/retry.sh npx tauri build --bundles appimage || {
             test -x src-tauri/target/release/bundle/appimage/Leotheca.AppDir/AppRun
             test -x src-tauri/target/release/bundle/appimage/Leotheca.AppDir/usr/bin/leotheca
@@ -189,10 +189,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: src-tauri
       - run: npm ci
@@ -331,8 +331,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: src-tauri
       - run: npm ci
@@ -364,7 +364,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
         with:
           # Google removed the legacy "tools" package from the SDK repository
           # (2026-09-15); the action's own default ("tools platform-tools")
@@ -482,7 +482,7 @@ jobs:
             flatpak/com.leonardschwier.leotheca.yml > flatpak/com.leonardschwier.leotheca.dev.yml
           grep -q 'type: dir' flatpak/com.leonardschwier.leotheca.dev.yml
           if grep -q 'type: git' flatpak/com.leonardschwier.leotheca.dev.yml; then exit 1; fi
-      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6
         with:
           bundle: leotheca.flatpak
           manifest-path: flatpak/com.leonardschwier.leotheca.dev.yml
@@ -602,7 +602,7 @@ jobs:
           if gh release view dev-build --repo "${{ github.repository }}" > /dev/null; then
             gh release delete dev-build --yes --cleanup-tag --repo "${{ github.repository }}"
           fi
-      - uses: softprops/action-gh-release@v3
+      - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
         with:
           tag_name: ${{ steps.release.outputs.tag }}
           name: ${{ steps.release.outputs.name }}

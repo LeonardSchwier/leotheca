@@ -145,6 +145,27 @@ fn resolve_within_workspace_unchecked(
     }
 }
 
+fn resolve_entry_within_workspace(
+    workspace_root: &str,
+    relative_path: &str,
+) -> Result<PathBuf, String> {
+    resolve_within_workspace(workspace_root, relative_path)?;
+    let relative = Path::new(relative_path);
+    let name = relative.file_name().ok_or_else(|| {
+        mutation_error(
+            OUTSIDE_WORKSPACE,
+            "the workspace root itself cannot be renamed",
+        )
+    })?;
+    let parent = match relative.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => {
+            resolve_within_workspace(workspace_root, &parent.to_string_lossy())?
+        }
+        _ => fs::canonicalize(workspace_root).map_err(map_io_error)?,
+    };
+    Ok(parent.join(name))
+}
+
 fn create_file_new(target: &Path, bytes: &[u8]) -> Result<(), String> {
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent).map_err(map_io_error)?;
@@ -328,8 +349,8 @@ fn rename_workspace_path_no_replace_core(
     from: String,
     to: String,
 ) -> Result<(), String> {
-    let from_target = resolve_within_workspace(&workspace_root, &from)?;
-    let to_target = resolve_within_workspace(&workspace_root, &to)?;
+    let from_target = resolve_entry_within_workspace(&workspace_root, &from)?;
+    let to_target = resolve_entry_within_workspace(&workspace_root, &to)?;
     if let Some(parent) = to_target.parent() {
         fs::create_dir_all(parent).map_err(map_io_error)?;
     }
@@ -431,6 +452,44 @@ mod tests {
             "no".to_string(),
         )
         .unwrap_err();
+        assert!(error.starts_with("outside_workspace:"), "{error}");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn rename_no_replace_renames_an_internal_symlink_and_not_its_target() {
+        let root = workspace("rename-link");
+        fs::write(root.join("real.md"), "real").unwrap();
+        std::os::unix::fs::symlink(root.join("real.md"), root.join("link.md")).unwrap();
+
+        rename_workspace_path_no_replace_core(
+            root.to_string_lossy().to_string(),
+            "link.md".to_string(),
+            "moved.md".to_string(),
+        )
+        .unwrap();
+
+        assert_eq!(fs::read_to_string(root.join("real.md")).unwrap(), "real");
+        assert!(fs::symlink_metadata(root.join("link.md")).is_err());
+        assert!(fs::symlink_metadata(root.join("moved.md"))
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn rename_no_replace_refuses_the_workspace_root_itself() {
+        let root = workspace("rename-root");
+
+        let error = rename_workspace_path_no_replace_core(
+            root.to_string_lossy().to_string(),
+            ".".to_string(),
+            "elsewhere".to_string(),
+        )
+        .unwrap_err();
+
         assert!(error.starts_with("outside_workspace:"), "{error}");
         fs::remove_dir_all(root).unwrap();
     }

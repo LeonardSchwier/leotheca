@@ -65,7 +65,7 @@ parts:
 
       # Build Tauri app
       cd src-tauri
-      cargo build --release
+      cargo build --release --features tauri/custom-protocol
 
       # Copy binary
       install -Dm755 target/release/leotheca $CRAFT_PART_INSTALL/usr/bin/leotheca

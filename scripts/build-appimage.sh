@@ -11,7 +11,7 @@ npm run build
 
 echo "Building tauri backend..."
 cd src-tauri
-cargo build --release
+cargo build --release --features tauri/custom-protocol
 cd "$REPO_ROOT"
 
 APPDIR="src-tauri/target/release/bundle/appimage/Leotheca.AppDir"

@@ -61,7 +61,8 @@
   "overrides": {
     "semver": "^7.5.2",
     "minimatch": "^11.0.10",
-    "tar": "^8.0.5"
+    "tar": "^8.0.5",
+    "node-html-parser": "^9.0.23"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.6.11",

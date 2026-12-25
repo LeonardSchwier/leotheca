@@ -332,6 +332,29 @@ describe("Sidebar rename/delete flush the pending autosave for the affected file
     expect(flushOrder).toBeLessThan(renameOrder);
   });
 
+  it("renaming a folder waits for a fresh link index too", async () => {
+    contextMenuTarget.value = {
+      name: "Projects",
+      path: "/workspace/Projects",
+      isDir: true,
+    };
+    const { getByText, getByRole, container } = render(
+      <Sidebar
+        rootPath="/workspace"
+        onOpenFile={vi.fn()}
+        flushPendingAutosave={flushPendingAutosave}
+      />,
+    );
+    fireEvent.click(getByText("Rename"));
+    fireEvent.input(container.querySelector(".name-prompt input")!, {
+      target: { value: "Archive" },
+    });
+    fireEvent.click(getByRole("button", { name: "Rename" }));
+
+    await waitFor(() => expect(renameEntry).toHaveBeenCalled());
+    expect(ensureFreshLinkIndex.mock.calls[0]?.[0]).toBe("/workspace");
+  });
+
   it("renaming a note waits for a fresh link index before anything is renamed", async () => {
     contextMenuTarget.value = note;
     let release: () => void = () => {};

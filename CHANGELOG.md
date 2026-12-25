@@ -10,6 +10,12 @@
 
 ### Changed
 
+- **Renaming a folder keeps the links**: Links to, from and between the notes of a renamed folder are updated, with the same preview as for a note.
+- **Renames find all links**: Notes that have only Markdown links to the renamed note are updated too, and an embedded note stays embedded. If the rename fails, the links are put back.
+- **Bookmarks and collections follow a rename**: Bookmarks and the folder and path filters of collections point to the new name.
+- **Pasted images land in the right note**: An image goes into the note where you pasted it, also if you change the tab while it is saved.
+- **Notes cannot cover the app window**: Styles in a note can change colours, spacing and size, but can no longer place content over the whole window.
+- **Diagram labels are back**: Flowcharts, class diagrams and state diagrams show their text again.
 - **Safer file handling on desktop**: A crafted path with `..` behind a folder that does not exist can no longer write outside the workspace. Renaming, trashing or deleting a symlinked note now affects the link and not the note it points to, and the workspace folder itself can no longer be deleted or renamed this way. Moving to the trash is refused when `.trash` points outside the workspace. Saving flushes to disk before it replaces a note, keeps the file's permissions, writes through a symlinked note, leaves no temporary file behind after a failure and works for very long file names. Search, statistics and file lists no longer follow symlinked folders (the link is still listed) and no longer fail because of one unreadable subfolder. The export and open-file dialogs no longer block the app.
 - **A capture can no longer wipe the inbox**: When the inbox note exists but cannot be read, the capture now fails with an error instead of replacing the whole note with the new capture.
 - **Custom CSS loads again**: The custom CSS file set in the workspace settings is now read from the workspace. Before, the path was resolved the wrong way round and the file never loaded.

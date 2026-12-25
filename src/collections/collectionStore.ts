@@ -1,8 +1,10 @@
 import { signal } from "@preact/signals";
+import { isMissingFileError } from "../settings/globalConfig";
 import { workspacePath } from "../settings/store";
 import { readTextFile, writeWorkspaceTextFile } from "../workspace/tauriBridge";
 import { workspaceTransitions } from "../workspace/workspaceTransition";
 import { decodeCollectionsFile } from "./collectionDecode";
+import { withMovedPaths } from "./collectionPaths";
 import {
   emptyCollectionsFile,
   type CollectionSortV1,
@@ -72,6 +74,42 @@ function saveCollections(): Promise<void> {
       JSON.stringify(collectionsFile.value, null, 2),
     );
     collectionsFileCorrupt.value = false;
+  });
+  collectionsWriteTail = write.then(
+    () => undefined,
+    () => undefined,
+  );
+  return write;
+}
+
+export function moveCollectionPaths(
+  root: string,
+  oldPath: string,
+  newPath: string,
+): Promise<void> {
+  const write = collectionsWriteTail.then(async () => {
+    let raw: string;
+    try {
+      raw = await readTextFile(collectionsFilePath(root));
+    } catch (error) {
+      if (isMissingFileError(error)) return;
+      throw error;
+    }
+    const stored: unknown = JSON.parse(raw);
+    const moved = withMovedPaths(stored, oldPath, newPath);
+    if (moved === stored) return;
+    await writeWorkspaceTextFile(
+      root,
+      COLLECTIONS_RELATIVE_PATH,
+      JSON.stringify(moved, null, 2),
+    );
+    if (workspacePath.value === root) {
+      collectionsFile.value = withMovedPaths(
+        collectionsFile.value,
+        oldPath,
+        newPath,
+      );
+    }
   });
   collectionsWriteTail = write.then(
     () => undefined,

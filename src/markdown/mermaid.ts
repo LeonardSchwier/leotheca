@@ -62,6 +62,7 @@ function ensureMermaidInitialized(theme: MermaidTheme) {
     theme: theme === "dark" ? "dark" : "default",
     fontFamily: "inherit",
     suppressErrorRendering: true,
+    htmlLabels: false,
     flowchart: { useMaxWidth: true },
     sequence: { useMaxWidth: true },
     gantt: { useMaxWidth: true },

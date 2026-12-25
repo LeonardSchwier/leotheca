@@ -158,6 +158,7 @@ describe("useRenamePreview", () => {
       wikiLinksByPath: new Map([
         [referrerPath, parseWikiLinks(referrerContent)],
       ]),
+      markdownTargetsByPath: new Map([[referrerPath, ["target.md"]]]),
       pathsByNoteName: new Map([
         ["target", ["/vault/target.md"]],
         ["referrer", [referrerPath]],

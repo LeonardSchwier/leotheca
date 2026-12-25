@@ -25,6 +25,12 @@ export const de: Record<MessageKey, string> = {
   "welcome.recentWorkspaces": "Zuletzt verwendete Arbeitsbereiche",
   "settings.language.label": "Sprache",
   "settings.language.followSystem": "System folgen",
+  "rename.linksNotRestored":
+    "Umbenennen fehlgeschlagen ({error}). Die Links in diesen Notizen konnten nicht wiederhergestellt werden: {notes}",
+  "rename.storedPathsNotMoved":
+    "Umbenannt, aber die gespeicherten Pfade in {files} konnten nicht angepasst werden. Die Dateien wurden nicht geändert.",
+  "editor.imageNotInserted":
+    "Das Bild wurde gespeichert, konnte aber nicht in {note} eingefügt werden.",
   "sidebar.newNote": "Neue Notiz",
   "sidebar.newFolder": "Neuer Ordner",
   "sidebar.toggleSortOrder": "Sortierung umschalten",

@@ -16,6 +16,7 @@ import {
   type FrontmatterProperty,
 } from "../editor/frontmatterEdits";
 import { parseWikiLinks, type WikiLinkRecord } from "./wikiSyntax";
+import { localMarkdownTargets } from "./markdownLinks";
 import { scanHeadings, type HeadingRecord } from "../markdown/headings";
 import { scanBlockIds, type BlockRecord } from "../markdown/blocks";
 
@@ -33,6 +34,7 @@ export interface LinkIndex {
   wikiLinksByPath?: Map<string, WikiLinkRecord[]>;
   headingsByPath?: Map<string, HeadingRecord[]>;
   blocksByPath?: Map<string, BlockRecord[]>;
+  markdownTargetsByPath?: Map<string, string[]>;
   noteCount?: number;
 }
 
@@ -50,6 +52,7 @@ const emptyLinkIndex = (): LinkIndex => ({
   wikiLinksByPath: new Map(),
   headingsByPath: new Map(),
   blocksByPath: new Map(),
+  markdownTargetsByPath: new Map(),
   noteCount: 0,
 });
 
@@ -272,6 +275,7 @@ function isValidCachedNote(raw: unknown): raw is CachedNote {
     Array.isArray(v) && v.every((item) => typeof item === "string");
   return (
     isStringArray(record.wikilinks) &&
+    isStringArray(record.markdownTargets) &&
     isStringArray(record.aliases) &&
     isStringArray(record.tags) &&
     Array.isArray(record.tasks) &&
@@ -322,9 +326,10 @@ interface CachedNote {
   wikiLinks: WikiLinkRecord[];
   headings: HeadingRecord[];
   blocks: BlockRecord[];
+  markdownTargets: string[];
 }
 
-const LINK_INDEX_CACHE_VERSION = 9;
+const LINK_INDEX_CACHE_VERSION = 10;
 const LINK_INDEX_CACHE_FILENAME = ".leotheca/link-index-cache.json";
 
 let wikilinkCache = new Map<string, CachedNote>();
@@ -432,6 +437,7 @@ async function runLinkIndexRebuild(
     const wikiLinksByPath = new Map<string, WikiLinkRecord[]>();
     const headingsByPath = new Map<string, HeadingRecord[]>();
     const blocksByPath = new Map<string, BlockRecord[]>();
+    const markdownTargetsByPath = new Map<string, string[]>();
 
     for (const entry of noteEntries) {
       const key = noteNameFromPath(entry.path).toLocaleLowerCase();
@@ -461,6 +467,7 @@ async function runLinkIndexRebuild(
         let wikiLinks: WikiLinkRecord[];
         let headings: HeadingRecord[];
         let blocks: BlockRecord[];
+        let markdownTargets: string[];
         if (
           cached &&
           entry.mtime !== undefined &&
@@ -477,6 +484,7 @@ async function runLinkIndexRebuild(
           wikiLinks = cached.wikiLinks;
           headings = cached.headings;
           blocks = cached.blocks;
+          markdownTargets = cached.markdownTargets;
         } else {
           let source: string;
           try {
@@ -517,6 +525,8 @@ async function runLinkIndexRebuild(
               headingsByPath.set(entry.path, cached.headings);
             if (cached?.blocks.length)
               blocksByPath.set(entry.path, cached.blocks);
+            if (cached?.markdownTargets.length)
+              markdownTargetsByPath.set(entry.path, cached.markdownTargets);
             return;
           }
           if (!isCurrentRequest()) return;
@@ -529,6 +539,7 @@ async function runLinkIndexRebuild(
           wikilinks = noteTargets(wikiLinks);
           headings = scanHeadings(source);
           blocks = scanBlockIds(source);
+          markdownTargets = localMarkdownTargets(source);
         }
         if (entry.mtime !== undefined && entry.size !== undefined) {
           freshCache.set(entry.path, {
@@ -543,6 +554,7 @@ async function runLinkIndexRebuild(
             wikiLinks,
             headings,
             blocks,
+            markdownTargets,
           });
         }
         wikilinksByPath.set(entry.path, wikilinks);
@@ -554,6 +566,8 @@ async function runLinkIndexRebuild(
         if (wikiLinks.length > 0) wikiLinksByPath.set(entry.path, wikiLinks);
         if (headings.length > 0) headingsByPath.set(entry.path, headings);
         if (blocks.length > 0) blocksByPath.set(entry.path, blocks);
+        if (markdownTargets.length > 0)
+          markdownTargetsByPath.set(entry.path, markdownTargets);
 
         if (aliasesEnabled && aliases.length > 0) {
           aliasesByPath.set(entry.path, aliases);
@@ -605,6 +619,7 @@ async function runLinkIndexRebuild(
       wikiLinksByPath,
       headingsByPath,
       blocksByPath,
+      markdownTargetsByPath,
       noteCount: noteEntries.length,
     };
     linkIndexUnreadablePaths.value = unreadablePaths;

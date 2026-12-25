@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { linkIndex, type LinkIndex } from "../linking/store";
 import { parseWikiLinks } from "../linking/wikiSyntax";
+import { localMarkdownTargets } from "../linking/markdownLinks";
 import { planNoteRename } from "./renamePlan";
 
 function fixture(
@@ -9,7 +10,10 @@ function fixture(
 ) {
   const wikiLinksByPath = new Map<string, ReturnType<typeof parseWikiLinks>>();
   const pathsByNoteName = new Map<string, string[]>();
+  const markdownTargetsByPath = new Map<string, string[]>();
   for (const [path, content] of Object.entries(notes)) {
+    const targets = localMarkdownTargets(content);
+    if (targets.length > 0) markdownTargetsByPath.set(path, targets);
     const links = parseWikiLinks(content);
     if (links.length > 0) wikiLinksByPath.set(path, links);
     const name = (path.split("/").pop() ?? path)
@@ -28,6 +32,7 @@ function fixture(
     tagsByPath: new Map(),
     tasksByPath: new Map(),
     wikiLinksByPath,
+    markdownTargetsByPath,
   };
   linkIndex.value = index;
   const readNote = async (path: string): Promise<string> => {

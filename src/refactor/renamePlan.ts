@@ -5,6 +5,14 @@ import {
   serializeWikiLink,
   type WikiLinkRecord,
 } from "../linking/wikiSyntax";
+import {
+  encodeLinkPath,
+  findMarkdownLinks,
+  joinLinkPath,
+  parseMarkdownTarget,
+  type MarkdownLinkMatch,
+} from "../linking/markdownLinks";
+import { movedPath } from "../workspace/paths";
 
 function noteBasename(path: string): string {
   return path.split("/").pop()?.replace(/\.md$/i, "") ?? path;
@@ -67,65 +75,104 @@ function wouldBeAmbiguousAfterRename(
   return existing.some((path) => path !== oldPath);
 }
 
-const URI_SCHEME = /^[a-z][a-z\d+.-]*:/i;
-
-interface MarkdownTarget {
-  linkedPath: string;
-  suffix: string;
-  rootRelative: boolean;
+interface Move {
+  oldPath: string;
+  newPath: string;
+  isFolder: boolean;
 }
 
-function decodeLinkPath(path: string): string {
-  try {
-    return decodeURIComponent(path);
-  } catch {
-    return path;
-  }
+interface PlanContext {
+  move: Move;
+  index: LinkIndex;
+  workspaceRoot: string;
 }
 
-function encodeLinkPath(path: string): string {
-  return path.replace(/[\s()<>#?%]/g, (character) => {
-    if (character === "(") return "%28";
-    if (character === ")") return "%29";
-    return encodeURIComponent(character);
-  });
-}
-
-function joinLinkPath(base: string, relative: string): string {
-  const segments = base.split("/");
-  for (const segment of relative.split("/")) {
-    if (segment === "" || segment === ".") continue;
-    if (segment === "..") segments.pop();
-    else segments.push(segment);
-  }
-  return segments.join("/");
-}
-
-function parseMarkdownTarget(target: string): MarkdownTarget | null {
-  if (URI_SCHEME.test(target) || target.startsWith("//")) return null;
-  const suffixAt = target.search(/[#?]/);
-  const pathEnd = suffixAt === -1 ? target.length : suffixAt;
-  const linkedPath = decodeLinkPath(target.slice(0, pathEnd));
-  if (linkedPath === "") return null;
-  return {
-    linkedPath,
-    suffix: target.slice(pathEnd),
-    rootRelative: linkedPath.startsWith("/"),
-  };
+interface LinkingNote {
+  path: string;
+  movedTo: string;
 }
 
 function noteKey(path: string): string {
   return path.replace(/\.md$/i, "").toLocaleLowerCase();
 }
 
-function markdownTargetResolvesTo(
-  target: MarkdownTarget,
-  linkingPath: string,
-  notePath: string,
-  workspaceRoot: string,
-): boolean {
-  const base = target.rootRelative ? workspaceRoot : dirname(linkingPath);
-  return noteKey(joinLinkPath(base, target.linkedPath)) === noteKey(notePath);
+function isIndexedNote(path: string, index: LinkIndex): boolean {
+  const known = index.pathsByNoteName.get(
+    noteBasename(path).toLocaleLowerCase(),
+  );
+  return !!known && (known.includes(path) || known.includes(`${path}.md`));
+}
+
+function movedTarget(resolved: string, context: PlanContext): string | null {
+  const { oldPath, newPath, isFolder } = context.move;
+  if (!isFolder) {
+    return noteKey(resolved) === noteKey(oldPath) ? newPath : null;
+  }
+  const exact = movedPath(resolved, oldPath, newPath);
+  if (exact !== null || isIndexedNote(resolved, context.index)) return exact;
+  const lower = resolved.toLocaleLowerCase();
+  const folder = oldPath.toLocaleLowerCase();
+  return lower === folder || lower.startsWith(`${folder}/`)
+    ? newPath + resolved.slice(oldPath.length)
+    : null;
+}
+
+function markdownReplacement(
+  target: string,
+  note: LinkingNote,
+  context: PlanContext,
+): string | null {
+  const parsed = parseMarkdownTarget(target);
+  if (!parsed) return null;
+  const { linkedPath, rootRelative, suffix } = parsed;
+  const { workspaceRoot } = context;
+  const base = rootRelative ? workspaceRoot : dirname(note.path);
+  const resolved = joinLinkPath(base, linkedPath);
+  const destination = movedTarget(resolved, context) ?? resolved;
+  const movedBase = rootRelative ? workspaceRoot : dirname(note.movedTo);
+  if (joinLinkPath(movedBase, linkedPath) === destination) return null;
+
+  const rewritten = rootRelative
+    ? destination.slice(workspaceRoot.length)
+    : computeRelativePath(note.movedTo, destination);
+  const slash = linkedPath.endsWith("/") ? "/" : "";
+  return encodeLinkPath(rewritten + slash) + suffix;
+}
+
+function wikiPathReplacement(
+  record: WikiLinkRecord,
+  note: LinkingNote,
+  context: PlanContext,
+): string | null {
+  const target = record.noteTarget.trim();
+  if (
+    record.parseStatus !== "valid" ||
+    !target.includes("/") ||
+    resolveWikiLinkTarget(record, {}).notePath
+  )
+    return null;
+  const { workspaceRoot } = context;
+  const noteRelative = target.startsWith("./") || target.startsWith("../");
+  const base = noteRelative ? dirname(note.path) : workspaceRoot;
+  const resolved = joinLinkPath(base, target);
+  const destination = movedTarget(resolved, context) ?? resolved;
+  const movedBase = noteRelative ? dirname(note.movedTo) : workspaceRoot;
+  if (joinLinkPath(movedBase, target) === destination) return null;
+
+  const fromRoot = destination.slice(workspaceRoot.length).replace(/^\//, "");
+  const rewritten = noteRelative
+    ? computeRelativePath(note.movedTo, destination)
+    : `${target.startsWith("/") ? "/" : ""}${fromRoot}`;
+  return /\.md$/i.test(target) ? rewritten : rewritten.replace(/\.md$/i, "");
+}
+
+function wikiLinkText(record: WikiLinkRecord, noteTarget: string): string {
+  const link = serializeWikiLink({
+    noteTarget,
+    fragment: record.fragment,
+    label: record.label,
+  });
+  return record.kind === "embed" ? `!${link}` : link;
 }
 
 function rewriteMarkdownLinkTarget(
@@ -138,78 +185,6 @@ function rewriteMarkdownLinkTarget(
     newTarget +
     match.text.slice(targetStart + match.target.length)
   );
-}
-
-interface MarkdownLinkMatch {
-  index: number;
-  text: string;
-  linkPart: string;
-  target: string;
-}
-
-const MARKDOWN_LINK_HEAD = /(!\[[^\]]*\]|\[[^\]]*\])\(([^)\s]+)/g;
-const WHITESPACE = /\s/;
-
-function markdownLinkEnd(content: string, from: number): number {
-  if (content[from] === ")") return from + 1;
-  let quote = from;
-  while (quote < content.length && WHITESPACE.test(content[quote])) quote += 1;
-  if (quote === from || content[quote] !== '"') return -1;
-  const close = content.indexOf('"', quote + 1);
-  return close !== -1 && content[close + 1] === ")" ? close + 2 : -1;
-}
-
-function findMarkdownLinks(content: string): MarkdownLinkMatch[] {
-  const links: MarkdownLinkMatch[] = [];
-  MARKDOWN_LINK_HEAD.lastIndex = 0;
-  let head: RegExpExecArray | null;
-  while ((head = MARKDOWN_LINK_HEAD.exec(content)) !== null) {
-    const end = markdownLinkEnd(content, head.index + head[0].length);
-    if (end === -1) {
-      MARKDOWN_LINK_HEAD.lastIndex = head.index + 1;
-      continue;
-    }
-    links.push({
-      index: head.index,
-      text: content.slice(head.index, end),
-      linkPart: head[1],
-      target: head[2],
-    });
-    MARKDOWN_LINK_HEAD.lastIndex = end;
-  }
-  return links;
-}
-
-function planMarkdownLinks(
-  content: string,
-  path: string,
-  oldPath: string,
-  newPath: string,
-  workspaceRoot: string,
-  plan: RenamePlan,
-): void {
-  for (const match of findMarkdownLinks(content)) {
-    const target = parseMarkdownTarget(match.target);
-    if (!target) continue;
-    if (!markdownTargetResolvesTo(target, path, oldPath, workspaceRoot))
-      continue;
-
-    const linkedPath = target.rootRelative
-      ? newPath.slice(workspaceRoot.length)
-      : computeRelativePath(path, newPath);
-
-    plan.markdownEdits!.push({
-      path,
-      from: match.index,
-      to: match.index + match.text.length,
-      oldText: match.text,
-      newText: rewriteMarkdownLinkTarget(
-        match,
-        encodeLinkPath(linkedPath) + target.suffix,
-      ),
-      isImage: match.linkPart.startsWith("!"),
-    });
-  }
 }
 
 function pathSegments(dir: string): string[] {
@@ -236,13 +211,13 @@ function computeRelativePath(fromPath: string, toPath: string): string {
   return upCount > 0 ? "../".repeat(upCount) + downPath : downPath;
 }
 
-export async function planNoteRename(
-  oldPath: string,
-  newPath: string,
+async function planRename(
+  move: Move,
   index: LinkIndex,
   readNote: (path: string) => Promise<string>,
-  workspaceRoot = "",
+  workspaceRoot: string,
 ): Promise<RenamePlan> {
+  const { oldPath, newPath, isFolder } = move;
   const plan: RenamePlan = {
     oldPath,
     newPath,
@@ -253,6 +228,7 @@ export async function planNoteRename(
   };
   if (oldPath === newPath) return plan;
 
+  const context: PlanContext = { move, index, workspaceRoot };
   const oldBasenameKey = noteBasename(oldPath).toLocaleLowerCase();
   const newBasename = noteBasename(newPath);
   const ambiguousAfterRename = wouldBeAmbiguousAfterRename(
@@ -260,15 +236,29 @@ export async function planNoteRename(
     newBasename.toLocaleLowerCase(),
     index,
   );
+  const namesRenamedNote = (record: WikiLinkRecord) =>
+    !isFolder &&
+    record.noteTarget.trim().toLocaleLowerCase() === oldBasenameKey;
 
-  const candidates: Map<string, WikiLinkRecord[]> =
-    index.wikiLinksByPath ?? new Map();
-  for (const [path, records] of candidates) {
-    if (path === oldPath) continue;
-    const mightReference = records.some(
-      (record) =>
-        record.noteTarget.trim().toLocaleLowerCase() === oldBasenameKey,
-    );
+  const candidates = new Set([
+    ...(index.wikiLinksByPath?.keys() ?? []),
+    ...(index.markdownTargetsByPath?.keys() ?? []),
+  ]);
+  for (const path of candidates) {
+    if (!isFolder && path === oldPath) continue;
+    const note = {
+      path,
+      movedTo: movedPath(path, oldPath, newPath) ?? path,
+    };
+    const mightReference =
+      (index.wikiLinksByPath?.get(path) ?? []).some(
+        (record) =>
+          namesRenamedNote(record) ||
+          wikiPathReplacement(record, note, context) !== null,
+      ) ||
+      (index.markdownTargetsByPath?.get(path) ?? []).some(
+        (target) => markdownReplacement(target, note, context) !== null,
+      );
     if (!mightReference) continue;
 
     let freshContent: string;
@@ -279,54 +269,69 @@ export async function planNoteRename(
     }
 
     for (const record of parseWikiLinks(freshContent)) {
-      if (record.noteTarget.trim().toLocaleLowerCase() !== oldBasenameKey)
-        continue;
-      const resolved = resolveWikiLinkTarget(record, { currentNotePath: path });
-      if (resolved.notePath !== oldPath) continue;
-
       const from = record.sourceFrom;
       const to = record.sourceTo;
       const oldText = freshContent.slice(from, to);
+      let noteTarget = wikiPathReplacement(record, note, context);
 
-      if (ambiguousAfterRename) {
-        plan.blocked.push({
-          path,
-          from,
-          to,
-          oldText,
-          reason: `Renaming to "${newBasename}" would make this reference ambiguous with another note that already has that name, and this workspace's wikilink resolver cannot yet target a specific note by its full path to disambiguate. Rename the other note first, or edit this reference by hand.`,
+      if (noteTarget === null) {
+        if (!namesRenamedNote(record)) continue;
+        const resolved = resolveWikiLinkTarget(record, {
+          currentNotePath: path,
         });
-        continue;
+        if (resolved.notePath !== oldPath) continue;
+        if (ambiguousAfterRename) {
+          plan.blocked.push({
+            path,
+            from,
+            to,
+            oldText,
+            reason: `Renaming to "${newBasename}" would make this reference ambiguous with another note that already has that name, and this workspace's wikilink resolver cannot yet target a specific note by its full path to disambiguate. Rename the other note first, or edit this reference by hand.`,
+          });
+          continue;
+        }
+        noteTarget = newBasename;
       }
 
-      const newText = serializeWikiLink({
-        noteTarget: newBasename,
-        fragment: record.fragment,
-        label: record.label,
-      });
+      const newText = wikiLinkText(record, noteTarget);
       plan.edits.push({ path, from, to, oldText, newText });
     }
-  }
 
-  for (const path of candidates.keys()) {
-    if (path === oldPath) continue;
-
-    let freshContent: string;
-    try {
-      freshContent = await readNote(path);
-    } catch {
-      continue;
+    for (const match of findMarkdownLinks(freshContent)) {
+      const newTarget = markdownReplacement(match.target, note, context);
+      if (newTarget === null) continue;
+      plan.markdownEdits!.push({
+        path,
+        from: match.index,
+        to: match.index + match.text.length,
+        oldText: match.text,
+        newText: rewriteMarkdownLinkTarget(match, newTarget),
+        isImage: match.linkPart.startsWith("!"),
+      });
     }
-
-    planMarkdownLinks(
-      freshContent,
-      path,
-      oldPath,
-      newPath,
-      workspaceRoot,
-      plan,
-    );
   }
 
   return plan;
+}
+
+export function planNoteRename(
+  oldPath: string,
+  newPath: string,
+  index: LinkIndex,
+  readNote: (path: string) => Promise<string>,
+  workspaceRoot = "",
+): Promise<RenamePlan> {
+  const move = { oldPath, newPath, isFolder: false };
+  return planRename(move, index, readNote, workspaceRoot);
+}
+
+export function planFolderRename(
+  oldPath: string,
+  newPath: string,
+  index: LinkIndex,
+  readNote: (path: string) => Promise<string>,
+  workspaceRoot = "",
+): Promise<RenamePlan> {
+  const move = { oldPath, newPath, isFolder: true };
+  return planRename(move, index, readNote, workspaceRoot);
 }

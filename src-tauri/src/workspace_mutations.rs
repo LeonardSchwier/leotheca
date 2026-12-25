@@ -183,7 +183,7 @@ fn create_file_new(target: &Path, bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn create_workspace_text_file_new(
     workspace_root: String,
     relative_path: String,
@@ -203,7 +203,7 @@ fn create_workspace_text_file_new_core(
     create_file_new(&target, contents.as_bytes())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn create_workspace_binary_file_new(
     workspace_root: String,
     relative_path: String,
@@ -223,7 +223,7 @@ fn create_workspace_binary_file_new_core(
     create_file_new(&target, &data)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn create_workspace_dir_new(
     workspace_root: String,
     relative_path: String,
@@ -333,7 +333,7 @@ fn rename_no_replace(from: &Path, to: &Path) -> io::Result<()> {
     fs::rename(from, to)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn rename_workspace_path_no_replace(
     workspace_root: String,
     from: String,

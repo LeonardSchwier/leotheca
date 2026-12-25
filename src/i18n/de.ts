@@ -280,6 +280,12 @@ export const de: Record<MessageKey, string> = {
   "vault.notAvailable": "Auf dieser Plattform nicht verfügbar",
   "common.cancel": "Abbrechen",
   "common.confirm": "Bestätigen",
+  "unsaved.title": "Ohne Speichern schließen?",
+  "unsaved.message":
+    "Noch nicht gespeichert: {names}. Wenn du jetzt schließt, gehen diese Änderungen verloren.",
+  "unsaved.close": "Ohne Speichern schließen",
+  "unsaved.keepOpen": "Geöffnet lassen",
+  "preview.linkNotOpened": "Das System konnte diesen Link nicht öffnen.",
   "shortcut.newNote": "Neue Notiz",
   "shortcut.commandPalette": "Befehlspalette",
   "shortcut.closeTab": "Aktuellen Tab schließen",

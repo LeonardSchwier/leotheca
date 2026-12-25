@@ -188,19 +188,66 @@ fn workspace_stats_core(path: &Path) -> Result<WorkspaceStats, String> {
     })
 }
 
+struct UnscopedRoots {
+    workspace: Option<PathBuf>,
+    config_dir: Option<PathBuf>,
+}
+
+impl UnscopedRoots {
+    fn current(app: &tauri::AppHandle, workspace_root: &ActiveWorkspaceRoot) -> Self {
+        UnscopedRoots {
+            workspace: active_workspace_root_snapshot(workspace_root),
+            config_dir: app.path().app_config_dir().ok(),
+        }
+    }
+
+    fn check(&self, target: &Path) -> Result<(), String> {
+        check_unscoped_path_allowed(
+            target,
+            self.workspace.as_deref(),
+            self.config_dir.as_deref(),
+        )
+    }
+
+    fn check_entry(&self, target: &Path) -> Result<(), String> {
+        self.check(target)?;
+        let Ok(target) = fs::canonicalize(target) else {
+            return Ok(());
+        };
+        let holds_a_root = [&self.workspace, &self.config_dir]
+            .into_iter()
+            .flatten()
+            .filter_map(|root| fs::canonicalize(root).ok())
+            .any(|root| root.starts_with(&target));
+        if holds_a_root {
+            return Err(
+                "the workspace root itself cannot be renamed, trashed or deleted".to_string(),
+            );
+        }
+        Ok(())
+    }
+}
+
+async fn run_blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
-pub fn workspace_stats(
+pub async fn workspace_stats(
     path: String,
     app: tauri::AppHandle,
     workspace_root: tauri::State<'_, ActiveWorkspaceRoot>,
 ) -> Result<WorkspaceStats, String> {
-    let target = Path::new(&path);
-    check_unscoped_path_allowed(
-        target,
-        active_workspace_root_snapshot(&workspace_root).as_deref(),
-        app.path().app_config_dir().ok().as_deref(),
-    )?;
-    workspace_stats_core(target)
+    let roots = UnscopedRoots::current(&app, &workspace_root);
+    run_blocking(move || {
+        roots.check(Path::new(&path))?;
+        workspace_stats_core(Path::new(&path))
+    })
+    .await
 }
 
 fn find_markdown_files_core(path: &Path) -> Result<Vec<FsEntry>, String> {
@@ -225,18 +272,17 @@ fn find_markdown_files_core(path: &Path) -> Result<Vec<FsEntry>, String> {
 }
 
 #[tauri::command]
-pub fn find_markdown_files(
+pub async fn find_markdown_files(
     path: String,
     app: tauri::AppHandle,
     workspace_root: tauri::State<'_, ActiveWorkspaceRoot>,
 ) -> Result<Vec<FsEntry>, String> {
-    let target = Path::new(&path);
-    check_unscoped_path_allowed(
-        target,
-        active_workspace_root_snapshot(&workspace_root).as_deref(),
-        app.path().app_config_dir().ok().as_deref(),
-    )?;
-    find_markdown_files_core(target)
+    let roots = UnscopedRoots::current(&app, &workspace_root);
+    run_blocking(move || {
+        roots.check(Path::new(&path))?;
+        find_markdown_files_core(Path::new(&path))
+    })
+    .await
 }
 
 fn find_all_files_core(path: &Path) -> Result<Vec<FsEntry>, String> {
@@ -257,18 +303,17 @@ fn find_all_files_core(path: &Path) -> Result<Vec<FsEntry>, String> {
 }
 
 #[tauri::command]
-pub fn find_all_files(
+pub async fn find_all_files(
     path: String,
     app: tauri::AppHandle,
     workspace_root: tauri::State<'_, ActiveWorkspaceRoot>,
 ) -> Result<Vec<FsEntry>, String> {
-    let target = Path::new(&path);
-    check_unscoped_path_allowed(
-        target,
-        active_workspace_root_snapshot(&workspace_root).as_deref(),
-        app.path().app_config_dir().ok().as_deref(),
-    )?;
-    find_all_files_core(target)
+    let roots = UnscopedRoots::current(&app, &workspace_root);
+    run_blocking(move || {
+        roots.check(Path::new(&path))?;
+        find_all_files_core(Path::new(&path))
+    })
+    .await
 }
 
 fn find_all_entries_core(path: &Path) -> Result<Vec<FsEntry>, String> {
@@ -291,18 +336,17 @@ fn find_all_entries_core(path: &Path) -> Result<Vec<FsEntry>, String> {
 }
 
 #[tauri::command]
-pub fn find_all_entries(
+pub async fn find_all_entries(
     path: String,
     app: tauri::AppHandle,
     workspace_root: tauri::State<'_, ActiveWorkspaceRoot>,
 ) -> Result<Vec<FsEntry>, String> {
-    let target = Path::new(&path);
-    check_unscoped_path_allowed(
-        target,
-        active_workspace_root_snapshot(&workspace_root).as_deref(),
-        app.path().app_config_dir().ok().as_deref(),
-    )?;
-    find_all_entries_core(target)
+    let roots = UnscopedRoots::current(&app, &workspace_root);
+    run_blocking(move || {
+        roots.check(Path::new(&path))?;
+        find_all_entries_core(Path::new(&path))
+    })
+    .await
 }
 
 fn check_list_dir_allowed(
@@ -316,19 +360,23 @@ fn check_list_dir_allowed(
 }
 
 #[tauri::command]
-pub fn list_dir(
+pub async fn list_dir(
     path: String,
     workspace_root: String,
     app: tauri::AppHandle,
     active_root: tauri::State<'_, ActiveWorkspaceRoot>,
 ) -> Result<Vec<FsEntry>, String> {
-    check_list_dir_allowed(
-        Path::new(&path),
-        Path::new(&workspace_root),
-        active_workspace_root_snapshot(&active_root).as_deref(),
-        app.path().app_config_dir().ok().as_deref(),
-    )?;
-    list_dir_core(path, workspace_root)
+    let roots = UnscopedRoots::current(&app, &active_root);
+    run_blocking(move || {
+        check_list_dir_allowed(
+            Path::new(&path),
+            Path::new(&workspace_root),
+            roots.workspace.as_deref(),
+            roots.config_dir.as_deref(),
+        )?;
+        list_dir_core(path, workspace_root)
+    })
+    .await
 }
 
 fn list_dir_core(path: String, workspace_root: String) -> Result<Vec<FsEntry>, String> {
@@ -382,33 +430,33 @@ fn list_dir_core(path: String, workspace_root: String) -> Result<Vec<FsEntry>, S
 }
 
 #[tauri::command]
-pub fn read_text_file(
+pub async fn read_text_file(
     path: String,
     app: tauri::AppHandle,
     workspace_root: tauri::State<'_, ActiveWorkspaceRoot>,
 ) -> Result<String, String> {
-    let target = Path::new(&path);
-    check_unscoped_path_allowed(
-        target,
-        active_workspace_root_snapshot(&workspace_root).as_deref(),
-        app.path().app_config_dir().ok().as_deref(),
-    )?;
-    fs::read_to_string(target).map_err(|e| e.to_string())
+    let roots = UnscopedRoots::current(&app, &workspace_root);
+    run_blocking(move || {
+        roots.check(Path::new(&path))?;
+        fs::read_to_string(&path).map_err(|e| e.to_string())
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn read_binary_file(
+pub async fn read_binary_file(
     path: String,
     app: tauri::AppHandle,
     workspace_root: tauri::State<'_, ActiveWorkspaceRoot>,
-) -> Result<Vec<u8>, String> {
-    let target = Path::new(&path);
-    check_unscoped_path_allowed(
-        target,
-        active_workspace_root_snapshot(&workspace_root).as_deref(),
-        app.path().app_config_dir().ok().as_deref(),
-    )?;
-    fs::read(target).map_err(|e| e.to_string())
+) -> Result<tauri::ipc::Response, String> {
+    let roots = UnscopedRoots::current(&app, &workspace_root);
+    run_blocking(move || {
+        roots.check(Path::new(&path))?;
+        fs::read(&path)
+            .map(tauri::ipc::Response::new)
+            .map_err(|e| e.to_string())
+    })
+    .await
 }
 
 fn read_text_files_batch_core(
@@ -428,16 +476,20 @@ fn read_text_files_batch_core(
 }
 
 #[tauri::command]
-pub fn read_text_files_batch(
+pub async fn read_text_files_batch(
     paths: Vec<String>,
     app: tauri::AppHandle,
     workspace_root: tauri::State<'_, ActiveWorkspaceRoot>,
-) -> Vec<Option<String>> {
-    read_text_files_batch_core(
-        &paths,
-        active_workspace_root_snapshot(&workspace_root).as_deref(),
-        app.path().app_config_dir().ok().as_deref(),
-    )
+) -> Result<Vec<Option<String>>, String> {
+    let roots = UnscopedRoots::current(&app, &workspace_root);
+    run_blocking(move || {
+        Ok(read_text_files_batch_core(
+            &paths,
+            roots.workspace.as_deref(),
+            roots.config_dir.as_deref(),
+        ))
+    })
+    .await
 }
 
 fn nearest_existing_ancestor(path: &Path) -> (PathBuf, PathBuf) {
@@ -559,9 +611,8 @@ fn resolve_entry_within_workspace(
 pub struct ActiveWorkspaceRoot(pub Mutex<Option<PathBuf>>);
 
 #[tauri::command]
-pub fn set_active_workspace_root<R: tauri::Runtime>(
+pub fn set_active_workspace_root(
     path: Option<String>,
-    app: tauri::AppHandle<R>,
     state: tauri::State<'_, ActiveWorkspaceRoot>,
     grants: tauri::State<'_, WorkspaceGrants>,
 ) -> Result<(), String> {
@@ -574,18 +625,7 @@ pub fn set_active_workspace_root<R: tauri::Runtime>(
         .0
         .lock()
         .map_err(|_| "active workspace root state is poisoned".to_string())?;
-    let previous_root = guard.clone();
-    *guard = path.clone().map(PathBuf::from);
-    drop(guard);
-
-    let scope = app.asset_protocol_scope();
-    if let Some(previous_root) = previous_root {
-        let _ = scope.forbid_directory(previous_root, true);
-    }
-    if let Some(new_root) = &path {
-        let _ = scope.allow_directory(new_root, true);
-    }
-
+    *guard = path.map(PathBuf::from);
     Ok(())
 }
 
@@ -756,7 +796,7 @@ pub(crate) fn require_active_workspace_root(
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn write_workspace_text_file(
     workspace_root: String,
     relative_path: String,
@@ -782,7 +822,7 @@ fn write_workspace_text_file_core(
     write_file_atomically(&target, contents.as_bytes())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn write_workspace_binary_file(
     workspace_root: String,
     relative_path: String,
@@ -808,7 +848,7 @@ fn write_workspace_binary_file_core(
     write_file_atomically(&target, &data)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn create_workspace_dir(
     workspace_root: String,
     relative_path: String,
@@ -826,7 +866,7 @@ fn create_workspace_dir_core(workspace_root: String, relative_path: String) -> R
     fs::create_dir_all(&target).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn rename_workspace_path(
     workspace_root: String,
     from: String,
@@ -861,7 +901,7 @@ fn delete_path(target: &Path) -> Result<(), String> {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_workspace_path_permanent(
     workspace_root: String,
     relative_path: String,
@@ -889,7 +929,7 @@ fn write_unscoped_file(target: &Path, bytes: &[u8]) -> Result<(), String> {
     write_file_atomically(target, bytes)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn write_text_file(
     path: String,
     contents: String,
@@ -897,15 +937,11 @@ pub fn write_text_file(
     workspace_root: tauri::State<'_, ActiveWorkspaceRoot>,
 ) -> Result<(), String> {
     let target = Path::new(&path);
-    check_unscoped_path_allowed(
-        target,
-        active_workspace_root_snapshot(&workspace_root).as_deref(),
-        app.path().app_config_dir().ok().as_deref(),
-    )?;
+    UnscopedRoots::current(&app, &workspace_root).check(target)?;
     write_unscoped_file(target, contents.as_bytes())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn write_binary_file(
     path: String,
     data: Vec<u8>,
@@ -913,11 +949,7 @@ pub fn write_binary_file(
     workspace_root: tauri::State<'_, ActiveWorkspaceRoot>,
 ) -> Result<(), String> {
     let target = Path::new(&path);
-    check_unscoped_path_allowed(
-        target,
-        active_workspace_root_snapshot(&workspace_root).as_deref(),
-        app.path().app_config_dir().ok().as_deref(),
-    )?;
+    UnscopedRoots::current(&app, &workspace_root).check(target)?;
     write_unscoped_file(target, &data)
 }
 
@@ -943,38 +975,38 @@ pub async fn export_text_file_via_dialog(
     Ok(true)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn create_dir(
     path: String,
     app: tauri::AppHandle,
     workspace_root: tauri::State<'_, ActiveWorkspaceRoot>,
 ) -> Result<(), String> {
     let target = Path::new(&path);
-    check_unscoped_path_allowed(
-        target,
-        active_workspace_root_snapshot(&workspace_root).as_deref(),
-        app.path().app_config_dir().ok().as_deref(),
-    )?;
+    UnscopedRoots::current(&app, &workspace_root).check(target)?;
     fs::create_dir_all(target).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn rename_path(
     from: String,
     to: String,
     app: tauri::AppHandle,
     workspace_root: tauri::State<'_, ActiveWorkspaceRoot>,
 ) -> Result<(), String> {
-    let from_target = Path::new(&from);
-    let to_target = Path::new(&to);
-    let active_root = active_workspace_root_snapshot(&workspace_root);
-    let config_dir = app.path().app_config_dir().ok();
-    check_unscoped_path_allowed(from_target, active_root.as_deref(), config_dir.as_deref())?;
-    check_unscoped_path_allowed(to_target, active_root.as_deref(), config_dir.as_deref())?;
-    fs::rename(from_target, to_target).map_err(|e| e.to_string())
+    rename_path_core(
+        Path::new(&from),
+        Path::new(&to),
+        &UnscopedRoots::current(&app, &workspace_root),
+    )
 }
 
-#[tauri::command]
+fn rename_path_core(from: &Path, to: &Path, roots: &UnscopedRoots) -> Result<(), String> {
+    roots.check_entry(from)?;
+    roots.check_entry(to)?;
+    fs::rename(from, to).map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
 pub fn trash_path(
     workspace_root: String,
     path: String,
@@ -1020,18 +1052,20 @@ fn trash_path_core(workspace_root: String, path: String) -> Result<(), String> {
     fs::rename(&resolved, &dest).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_path_permanent(
     path: String,
     app: tauri::AppHandle,
     workspace_root: tauri::State<'_, ActiveWorkspaceRoot>,
 ) -> Result<(), String> {
-    let target = Path::new(&path);
-    check_unscoped_path_allowed(
-        target,
-        active_workspace_root_snapshot(&workspace_root).as_deref(),
-        app.path().app_config_dir().ok().as_deref(),
-    )?;
+    delete_path_permanent_core(
+        Path::new(&path),
+        &UnscopedRoots::current(&app, &workspace_root),
+    )
+}
+
+fn delete_path_permanent_core(target: &Path, roots: &UnscopedRoots) -> Result<(), String> {
+    roots.check_entry(target)?;
     delete_path(target)
 }
 
@@ -1172,79 +1206,6 @@ mod tests {
     }
 
     #[test]
-    fn set_active_workspace_root_scopes_asset_protocol_to_the_active_workspace_only() {
-        let app = tauri::test::mock_builder()
-            .manage(ActiveWorkspaceRoot::default())
-            .manage(WorkspaceGrants::default())
-            .build(tauri::generate_context!())
-            .expect("failed to build mock app");
-
-        let workspace_a = std::env::temp_dir().join(format!(
-            "leotheca-test-asset-scope-a-{}",
-            std::process::id()
-        ));
-        let workspace_b = std::env::temp_dir().join(format!(
-            "leotheca-test-asset-scope-b-{}",
-            std::process::id()
-        ));
-        let outside_file = std::env::temp_dir().join(format!(
-            "leotheca-test-asset-scope-outside-{}.png",
-            std::process::id()
-        ));
-        let _ = fs::remove_dir_all(&workspace_a);
-        let _ = fs::remove_dir_all(&workspace_b);
-        fs::create_dir_all(&workspace_a).unwrap();
-        fs::create_dir_all(&workspace_b).unwrap();
-        let note_a = workspace_a.join("image.png");
-        let note_b = workspace_b.join("image.png");
-        File::create(&note_a).unwrap();
-        File::create(&note_b).unwrap();
-        File::create(&outside_file).unwrap();
-
-        app.state::<WorkspaceGrants>().grant(&workspace_a).unwrap();
-        app.state::<WorkspaceGrants>().grant(&workspace_b).unwrap();
-
-        let scope = app.asset_protocol_scope();
-
-        assert!(!scope.is_allowed(&outside_file));
-        assert!(!scope.is_allowed(&note_a));
-
-        set_active_workspace_root(
-            Some(workspace_a.to_string_lossy().to_string()),
-            app.handle().clone(),
-            app.state::<ActiveWorkspaceRoot>(),
-            app.state::<WorkspaceGrants>(),
-        )
-        .unwrap();
-        assert!(scope.is_allowed(&note_a));
-        assert!(!scope.is_allowed(&note_b));
-        assert!(!scope.is_allowed(&outside_file));
-
-        set_active_workspace_root(
-            None,
-            app.handle().clone(),
-            app.state::<ActiveWorkspaceRoot>(),
-            app.state::<WorkspaceGrants>(),
-        )
-        .unwrap();
-        assert!(!scope.is_allowed(&note_a));
-
-        set_active_workspace_root(
-            Some(workspace_b.to_string_lossy().to_string()),
-            app.handle().clone(),
-            app.state::<ActiveWorkspaceRoot>(),
-            app.state::<WorkspaceGrants>(),
-        )
-        .unwrap();
-        assert!(scope.is_allowed(&note_b));
-        assert!(!scope.is_allowed(&note_a));
-
-        fs::remove_dir_all(&workspace_a).unwrap();
-        fs::remove_dir_all(&workspace_b).unwrap();
-        fs::remove_file(&outside_file).unwrap();
-    }
-
-    #[test]
     fn set_active_workspace_root_refuses_an_ungranted_root_and_keeps_the_previous_one() {
         let app = tauri::test::mock_builder()
             .manage(ActiveWorkspaceRoot::default())
@@ -1260,21 +1221,16 @@ mod tests {
         let _ = fs::remove_dir_all(&base);
         fs::create_dir_all(&granted).unwrap();
         fs::create_dir_all(&ungranted).unwrap();
-        File::create(granted.join("a.png")).unwrap();
-        File::create(ungranted.join("b.png")).unwrap();
         app.state::<WorkspaceGrants>().grant(&granted).unwrap();
         let call = |path: Option<String>| {
             set_active_workspace_root(
                 path,
-                app.handle().clone(),
                 app.state::<ActiveWorkspaceRoot>(),
                 app.state::<WorkspaceGrants>(),
             )
         };
 
         call(Some(granted.to_string_lossy().to_string())).unwrap();
-        let scope = app.asset_protocol_scope();
-        assert!(scope.is_allowed(granted.join("a.png")));
 
         for bad in [
             ungranted.to_string_lossy().to_string(),
@@ -1292,11 +1248,51 @@ mod tests {
 
         let active = active_workspace_root_snapshot(&app.state::<ActiveWorkspaceRoot>());
         assert_eq!(active, Some(granted.clone()));
-        assert!(scope.is_allowed(granted.join("a.png")));
-        assert!(!scope.is_allowed(ungranted.join("b.png")));
 
         call(None).unwrap();
-        assert!(!scope.is_allowed(granted.join("a.png")));
+        assert_eq!(
+            active_workspace_root_snapshot(&app.state::<ActiveWorkspaceRoot>()),
+            None
+        );
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn the_unscoped_rename_and_delete_refuse_every_root_and_its_ancestors() {
+        let base = std::env::temp_dir().join(format!(
+            "leotheca-test-unscoped-roots-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&base);
+        let config = base.join("config");
+        let workspace = config.join("group").join("vault");
+        fs::create_dir_all(workspace.join("sub")).unwrap();
+        fs::write(workspace.join("note.md"), "keep").unwrap();
+        let roots = UnscopedRoots {
+            workspace: Some(workspace.clone()),
+            config_dir: Some(config.clone()),
+        };
+
+        for protected in [
+            workspace.clone(),
+            workspace.join("."),
+            config.join("group"),
+            config.clone(),
+            base.clone(),
+        ] {
+            assert!(delete_path_permanent_core(&protected, &roots).is_err());
+            assert!(rename_path_core(&protected, &config.join("moved"), &roots).is_err());
+            assert!(rename_path_core(&workspace.join("sub"), &protected, &roots).is_err());
+        }
+        assert_eq!(
+            fs::read_to_string(workspace.join("note.md")).unwrap(),
+            "keep"
+        );
+
+        rename_path_core(&workspace.join("sub"), &workspace.join("new"), &roots).unwrap();
+        delete_path_permanent_core(&workspace.join("new"), &roots).unwrap();
+        delete_path_permanent_core(&workspace.join("note.md"), &roots).unwrap();
+        assert!(!workspace.join("note.md").exists());
         fs::remove_dir_all(&base).unwrap();
     }
 
@@ -3150,6 +3146,7 @@ mod grant_store_protection_tests {
         let allowed = [
             "core:default",
             "core:path:default",
+            "core:window:allow-destroy",
             "dialog:default",
             "deep-link:default",
             "clipboard-manager:allow-write-text",

@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/preact";
 
-const { isNativePlatform, readTextFile } = vi.hoisted(() => ({
+const { isNativePlatform, openExternalLink, readTextFile } = vi.hoisted(() => ({
   isNativePlatform: vi.fn(() => false),
+  openExternalLink: vi.fn<(url: string) => Promise<void>>(),
   readTextFile: vi.fn<(path: string) => Promise<string>>(),
 }));
 
@@ -10,6 +11,7 @@ vi.mock("../workspace/tauriBridge", () => ({
   fileSrc: vi.fn(),
   readTextFile,
   isNativePlatform,
+  openExternalLink,
 }));
 
 vi.mock("../settings/store", async () => {
@@ -23,6 +25,8 @@ import { linkIndex } from "../linking/store";
 beforeEach(() => {
   isNativePlatform.mockReturnValue(false);
   readTextFile.mockReset();
+  openExternalLink.mockReset();
+  openExternalLink.mockResolvedValue();
 });
 
 afterEach(() => {
@@ -56,12 +60,43 @@ describe("MarkdownPreview link clicks", () => {
     expect(onOpenFile).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["https://example.org/page", "https://example.org/page"],
+    ["mailto:someone@example.org", "mailto:someone@example.org"],
+    ["//example.org/x", "https://example.org/x"],
+  ])("opens %s outside the app after a click, not before", (source, url) => {
+    const { container } = renderNote(`[x](${source})`);
+    expect(openExternalLink).not.toHaveBeenCalled();
+    click(container.querySelector("a")!);
+    expect(openExternalLink.mock.calls).toEqual([[url]]);
+  });
+
+  it("tells the user when the system cannot open the link", async () => {
+    openExternalLink.mockRejectedValue(new Error("no browser"));
+    const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
+    const { container } = renderNote("[x](https://example.org/page)");
+    click(container.querySelector("a")!);
+    await waitFor(() => expect(alert).toHaveBeenCalledOnce());
+    alert.mockRestore();
+  });
+
+  it.each(["file:///etc/passwd", "javascript:alert(1)", "other.md"])(
+    "never hands %s to the system",
+    (url) => {
+      const { container } = renderNote(`[x](${url})`);
+      const anchor = container.querySelector("a");
+      if (anchor) click(anchor);
+      expect(openExternalLink).not.toHaveBeenCalled();
+    },
+  );
+
   it.each(["https://example.org/page", "mailto:someone@example.org"])(
     "leaves %s to the Android shell, which opens it in another app",
     (url) => {
       isNativePlatform.mockReturnValue(true);
       const { container } = renderNote(`[x](${url})`);
       expect(click(container.querySelector("a")!)).toBe(false);
+      expect(openExternalLink).not.toHaveBeenCalled();
     },
   );
 

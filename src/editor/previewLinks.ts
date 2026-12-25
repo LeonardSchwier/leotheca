@@ -5,7 +5,7 @@ const EXTERNAL_SCHEMES = new Set(["http", "https", "mailto"]);
 
 export type PreviewLink =
   | { kind: "in-page" }
-  | { kind: "external" }
+  | { kind: "external"; url: string }
   | { kind: "note"; path: string; headingKey?: string; blockId?: string }
   | { kind: "blocked" };
 
@@ -24,10 +24,14 @@ export function classifyPreviewLink(
 ): PreviewLink {
   const target = href.trim();
   if (target.startsWith("#")) return { kind: "in-page" };
-  if (target.startsWith("//")) return { kind: "external" };
+  if (target.startsWith("//")) {
+    return { kind: "external", url: `https:${target}` };
+  }
   const scheme = URL_SCHEME.exec(target)?.[1].toLowerCase();
   if (scheme) {
-    return { kind: EXTERNAL_SCHEMES.has(scheme) ? "external" : "blocked" };
+    return EXTERNAL_SCHEMES.has(scheme)
+      ? { kind: "external", url: target }
+      : { kind: "blocked" };
   }
   if (!noteDir || !workspaceRoot) return { kind: "blocked" };
 

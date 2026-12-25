@@ -10,6 +10,11 @@
 
 ### Changed
 
+- **No lost text when the window closes**: Leotheca saves pending changes before the window closes. If a save fails or hangs, it asks you first. It also asks before it closes a tab that could not be saved.
+- **Images after a workspace switch**: Images show again when you return to a workspace that you opened before.
+- **Web and mail links open on the desktop**: A click on such a link in the preview opens your browser or mail program.
+- **Open the folder of a single note**: "Open containing folder as a workspace" works for a note that you opened from outside. Relative paths and `file://` addresses are accepted when you open a note from a terminal or file manager.
+- **Smoother file operations**: Large file operations on the desktop no longer block the window, and the app refuses to rename or delete the workspace folder itself.
 - **Renaming a folder keeps the links**: Links to, from and between the notes of a renamed folder are updated, with the same preview as for a note.
 - **Renames find all links**: Notes that have only Markdown links to the renamed note are updated too, and an embedded note stays embedded. If the rename fails, the links are put back.
 - **Bookmarks and collections follow a rename**: Bookmarks and the folder and path filters of collections point to the new name.

@@ -49,6 +49,8 @@ const noop = () => {};
 const noSave: SaveCoordinator = {
   change: vi.fn(),
   flush: vi.fn(async () => {}),
+  flushAll: vi.fn(async () => {}),
+  discard: vi.fn(async () => {}),
   waitForInflight: vi.fn(async () => {}),
   prepareForTransition: vi.fn(async () => {}),
   resetForSession: vi.fn(),
@@ -56,6 +58,7 @@ const noSave: SaveCoordinator = {
   holdPath: vi.fn(() => () => {}),
   getError: vi.fn(() => null),
   hasUnsavedWork: vi.fn(() => false),
+  unsavedPaths: vi.fn(() => []),
   entryCount: vi.fn(() => 0),
   debugEntries: vi.fn(() => []),
 };

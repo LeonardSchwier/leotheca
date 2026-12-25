@@ -493,3 +493,77 @@ describe("save coordinator held paths during a rename", () => {
     expect(writeTextFile.mock.calls).toEqual([["/vault/note.md", "typed"]]);
   });
 });
+
+describe("save coordinator before the window closes", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    writeTextFile.mockReset();
+    writeTextFile.mockResolvedValue();
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it("writes every pending edit of the session at once and only once", async () => {
+    const saves = createSaveCoordinator();
+    saves.change(1, "/vault/saved.md", "old");
+    await vi.advanceTimersByTimeAsync(400);
+    writeTextFile.mockClear();
+    saves.change(1, "/vault/a.md", "a");
+    saves.change(1, "/vault/b.md", "b");
+    expect(saves.unsavedPaths(1)).toEqual(["/vault/a.md", "/vault/b.md"]);
+
+    await saves.flushAll(1);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(writeTextFile.mock.calls).toEqual([
+      ["/vault/a.md", "a"],
+      ["/vault/b.md", "b"],
+    ]);
+    expect(saves.unsavedPaths(1)).toEqual([]);
+  });
+
+  it("reports a failed note and still saves later edits when the user stays", async () => {
+    const saves = createSaveCoordinator();
+    writeTextFile.mockRejectedValueOnce(new Error("disk full"));
+    saves.change(1, "/vault/a.md", "a");
+
+    await saves.flushAll(1);
+    expect(saves.unsavedPaths(1)).toEqual(["/vault/a.md"]);
+
+    saves.change(1, "/vault/a.md", "a2");
+    await vi.advanceTimersByTimeAsync(400);
+    expect(writeTextFile).toHaveBeenLastCalledWith("/vault/a.md", "a2");
+    expect(saves.unsavedPaths(1)).toEqual([]);
+  });
+
+  it("forgets a note whose changes the user gave up", async () => {
+    const saves = createSaveCoordinator();
+    writeTextFile.mockRejectedValueOnce(new Error("disk full"));
+    saves.change(1, "/vault/a.md", "a");
+    await vi.advanceTimersByTimeAsync(400);
+    writeTextFile.mockClear();
+
+    await saves.discard(1, "/vault/a.md");
+    await saves.flushAll(1);
+
+    expect(writeTextFile).not.toHaveBeenCalled();
+    expect(saves.hasUnsavedWork(1)).toBe(false);
+  });
+
+  it("does not write a newer edit after discarding it during a write", async () => {
+    const saves = createSaveCoordinator();
+    const write = deferred();
+    writeTextFile.mockReturnValueOnce(write.promise);
+    saves.change(1, "/vault/a.md", "first");
+    await vi.advanceTimersByTimeAsync(400);
+    saves.change(1, "/vault/a.md", "second");
+
+    const discarded = saves.discard(1, "/vault/a.md");
+    write.resolve();
+    await discarded;
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(writeTextFile).toHaveBeenCalledOnce();
+    expect(saves.entryCount()).toBe(0);
+  });
+});

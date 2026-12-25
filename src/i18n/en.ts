@@ -267,6 +267,12 @@ export const en = {
   "vault.notAvailable": "Not available on this platform",
   "common.cancel": "Cancel",
   "common.confirm": "Confirm",
+  "unsaved.title": "Close without saving?",
+  "unsaved.message":
+    "Not saved yet: {names}. If you close now, these changes are lost.",
+  "unsaved.close": "Close without saving",
+  "unsaved.keepOpen": "Keep open",
+  "preview.linkNotOpened": "The system could not open this link.",
   "shortcut.newNote": "New note",
   "shortcut.commandPalette": "Command palette",
   "shortcut.closeTab": "Close current tab",

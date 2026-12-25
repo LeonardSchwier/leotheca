@@ -13,6 +13,7 @@ vi.mock("../markdown/mermaid", async () => {
 
 vi.mock("../workspace/tauriBridge", () => ({
   fileSrc: vi.fn(),
+  isNativePlatform: () => false,
   readTextFile: vi.fn(),
 }));
 

@@ -22,6 +22,12 @@ export const en = {
   "welcome.recentWorkspaces": "Recent workspaces",
   "settings.language.label": "Language",
   "settings.language.followSystem": "Follow System",
+  "rename.linksNotRestored":
+    "The rename failed ({error}) and the links in these notes could not be restored: {notes}",
+  "rename.storedPathsNotMoved":
+    "Renamed, but the stored paths in {files} could not be updated. The files were not changed.",
+  "editor.imageNotInserted":
+    "The image was saved, but it could not be inserted into {note}.",
   "sidebar.newNote": "New note",
   "sidebar.newFolder": "New folder",
   "sidebar.toggleSortOrder": "Toggle sort order",
@@ -272,6 +278,12 @@ export const en = {
     'Could not add the text under the heading "{heading}".',
   "capture.attachmentsFailed": "These attachments were not saved: {names}",
   "common.confirm": "Confirm",
+  "unsaved.title": "Close without saving?",
+  "unsaved.message":
+    "Not saved yet: {names}. If you close now, these changes are lost.",
+  "unsaved.close": "Close without saving",
+  "unsaved.keepOpen": "Keep open",
+  "preview.linkNotOpened": "The system could not open this link.",
   "shortcut.newNote": "New note",
   "shortcut.commandPalette": "Command palette",
   "shortcut.closeTab": "Close current tab",

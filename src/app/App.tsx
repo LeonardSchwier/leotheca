@@ -35,6 +35,7 @@ import {
 } from "../export/exportNoteHtml";
 import {
   exportTextFileViaDialog,
+  openExternalFileFolder,
   pickMarkdownFileToOpen,
 } from "../workspace/tauriBridgeImpl";
 import {
@@ -51,7 +52,10 @@ import {
   initPendingCaptures,
   watchAndroidShares,
 } from "../capture";
-import { classifyWorkspaceResource } from "../workspace/types";
+import {
+  classifyWorkspaceResource,
+  type EditorGroupId,
+} from "../workspace/types";
 import { CanvasView } from "../canvas/CanvasView";
 import { InkView } from "../ink/InkView";
 import {
@@ -201,6 +205,11 @@ import {
 } from "../workspace/fileTreeStore";
 import { confirmAction } from "./confirmDialog";
 import { t } from "../i18n";
+import {
+  confirmLosingChanges,
+  guardWindowClose,
+  mayCloseWindow,
+} from "./windowClose";
 import { MarkdownImportDialog } from "../markdownImport/MarkdownImportDialog";
 import { startMarkdownImport } from "../markdownImport/importStore";
 import { isMarkdownImportOffered } from "../markdownImport/markdownImport";
@@ -267,6 +276,18 @@ const inspectorTab = signal<InspectorTab>("properties");
 const rtlWorkspaceEnabled = computed(
   () => workspaceSettings.value.rtlWorkspaceEnabled,
 );
+
+function groupTabPaths(groupId: EditorGroupId): string[] {
+  return (groupId === "primary" ? openTabs : secondaryOpenTabs).value.map(
+    (tab) => tab.path,
+  );
+}
+
+function unpinnedTabPaths(paths: string[]): string[] {
+  const { primary, secondary } = editorLayout.value.groups;
+  const pinned = [...primary.pinnedPaths, ...(secondary?.pinnedPaths ?? [])];
+  return paths.filter((path) => !pinned.includes(path));
+}
 
 function reportToUser(message: string): void {
   window.alert(message);
@@ -783,17 +804,12 @@ export function App() {
 
   const handleOpenExternalFileAsWorkspace = useCallback(async () => {
     if (!externalFile) return;
-    const folder = externalFile.path.slice(
-      0,
-      Math.max(
-        externalFile.path.lastIndexOf("/"),
-        externalFile.path.lastIndexOf("\\"),
-      ),
-    );
     setExternalFileOpeningWorkspace(true);
     setExternalFileWorkspaceError(null);
     try {
-      await addWorkspaceFromPath(folder);
+      await addWorkspaceFromPath(
+        await openExternalFileFolder(externalFile.path),
+      );
       setExternalFile(null);
     } catch (e) {
       setExternalFileWorkspaceError(e instanceof Error ? e.message : String(e));
@@ -815,6 +831,58 @@ export function App() {
       await save.flush(session, path);
     },
     [session, save],
+  );
+
+  useEffect(
+    () => guardWindowClose(() => mayCloseWindow(save, workspaceSession.value)),
+    [save],
+  );
+
+  const closeUnlessUnsaved = useCallback(
+    (paths: string[], close: () => void) => {
+      const failed = openDocuments.value
+        .filter((tab) => tab.saveError && paths.includes(tab.path))
+        .map((tab) => tab.path);
+      if (failed.length === 0) {
+        close();
+        refresh();
+        return;
+      }
+      void confirmLosingChanges(failed).then((confirmed) => {
+        if (!confirmed) return;
+        for (const path of failed) void save.discard(session, path);
+        close();
+        refresh();
+      });
+    },
+    [refresh, save, session],
+  );
+
+  const handleCloseTab = useCallback(
+    (path: string) =>
+      closeUnlessUnsaved(unpinnedTabPaths([path]), () => closeTab(path)),
+    [closeUnlessUnsaved],
+  );
+  const handleUnpinAndCloseTab = useCallback(
+    (path: string) => closeUnlessUnsaved([path], () => unpinAndCloseTab(path)),
+    [closeUnlessUnsaved],
+  );
+  const handleCloseOtherTabs = useCallback(
+    (path: string, groupId: EditorGroupId) =>
+      closeUnlessUnsaved(
+        unpinnedTabPaths(groupTabPaths(groupId)).filter(
+          (other) => other !== path,
+        ),
+        () => closeOtherTabs(path),
+      ),
+    [closeUnlessUnsaved],
+  );
+  const handleCloseAllTabs = useCallback(
+    (groupId: EditorGroupId) =>
+      closeUnlessUnsaved(unpinnedTabPaths(groupTabPaths(groupId)), () =>
+        closeAllUnpinnedTabs(groupId),
+      ),
+    [closeUnlessUnsaved],
   );
 
   const attemptCloseSecondaryGroup = useCallback(() => {
@@ -855,8 +923,7 @@ export function App() {
         commandPaletteOpen.value = true;
       } else if (key === "w" && activeTabPath.value) {
         e.preventDefault();
-        closeTab(activeTabPath.value);
-        refresh();
+        handleCloseTab(activeTabPath.value);
       } else if (key === "tab" && openTabs.value.length > 1) {
         e.preventDefault();
         const tabs = openTabs.value;
@@ -885,7 +952,7 @@ export function App() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [rootPath, handleOpenFile, refresh, flushPendingAutosave]);
+  }, [rootPath, handleOpenFile, refresh, flushPendingAutosave, handleCloseTab]);
 
   useEffect(() => {
     function onWheel(e: WheelEvent) {
@@ -1343,10 +1410,7 @@ export function App() {
         {
           id: "close-tab",
           label: "Close current tab",
-          run: () => {
-            closeTab(current.path);
-            refresh();
-          },
+          run: () => handleCloseTab(current.path),
         },
       );
     }
@@ -1365,10 +1429,7 @@ export function App() {
               {
                 id: "unpin-and-close-tab",
                 label: "Unpin and close current tab",
-                run: () => {
-                  unpinAndCloseTab(current.path);
-                  refresh();
-                },
+                run: () => handleUnpinAndCloseTab(current.path),
               },
             ]
           : [
@@ -1387,10 +1448,7 @@ export function App() {
       list.push({
         id: "close-all-tabs",
         label: "Close all unpinned tabs",
-        run: () => {
-          closeAllUnpinnedTabs();
-          refresh();
-        },
+        run: () => handleCloseAllTabs("primary"),
       });
     }
     return list;
@@ -1415,6 +1473,9 @@ export function App() {
     openTagsPanel,
     openTaskHubPanel,
     refresh,
+    handleCloseTab,
+    handleUnpinAndCloseTab,
+    handleCloseAllTabs,
     toggleCurrentNoteBookmark,
   ]);
 
@@ -1888,18 +1949,9 @@ export function App() {
                   refresh();
                 }}
                 onRename={(path, name) => setTabRename({ path, name })}
-                onClose={(path) => {
-                  closeTab(path);
-                  refresh();
-                }}
-                onCloseOthers={(path) => {
-                  closeOtherTabs(path);
-                  refresh();
-                }}
-                onCloseAll={() => {
-                  closeAllUnpinnedTabs();
-                  refresh();
-                }}
+                onClose={handleCloseTab}
+                onCloseOthers={(path) => handleCloseOtherTabs(path, "primary")}
+                onCloseAll={() => handleCloseAllTabs("primary")}
                 onPin={(path) => {
                   pinTab(path);
                   refresh();
@@ -1908,10 +1960,7 @@ export function App() {
                   unpinTab(path);
                   refresh();
                 }}
-                onUnpinAndClose={(path) => {
-                  unpinAndCloseTab(path);
-                  refresh();
-                }}
+                onUnpinAndClose={handleUnpinAndCloseTab}
                 onReorder={(path, beforePath) => {
                   moveTabWithinGroup(path, beforePath);
                   refresh();
@@ -1968,10 +2017,7 @@ export function App() {
                 current.kind === "image" ? (
                   <ImageViewer
                     path={current.path}
-                    onClose={() => {
-                      closeTab(current.path);
-                      refresh();
-                    }}
+                    onClose={() => handleCloseTab(current.path)}
                   />
                 ) : current.kind === "pdf" ? (
                   <PdfViewer path={current.path} />
@@ -2156,18 +2202,11 @@ export function App() {
                   focusTab(path);
                   refresh();
                 }}
-                onClose={(path) => {
-                  closeTab(path);
-                  refresh();
-                }}
-                onCloseOthers={(path) => {
-                  closeOtherTabs(path);
-                  refresh();
-                }}
-                onCloseAll={() => {
-                  closeAllUnpinnedTabs("secondary");
-                  refresh();
-                }}
+                onClose={handleCloseTab}
+                onCloseOthers={(path) =>
+                  handleCloseOtherTabs(path, "secondary")
+                }
+                onCloseAll={() => handleCloseAllTabs("secondary")}
                 onPin={(path) => {
                   pinTab(path);
                   refresh();
@@ -2176,10 +2215,7 @@ export function App() {
                   unpinTab(path);
                   refresh();
                 }}
-                onUnpinAndClose={(path) => {
-                  unpinAndCloseTab(path);
-                  refresh();
-                }}
+                onUnpinAndClose={handleUnpinAndCloseTab}
                 onRename={(path, name) => setTabRename({ path, name })}
                 onChange={handleChange}
                 onOpenFile={handleOpenFile}

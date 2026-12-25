@@ -65,6 +65,17 @@ export function dirname(path: string): string {
   return idx > 0 ? path.slice(0, idx) : path;
 }
 
+export function movedPath(
+  path: string,
+  oldPath: string,
+  newPath: string,
+): string | null {
+  if (path === oldPath) return newPath;
+  return path.startsWith(`${oldPath}/`)
+    ? newPath + path.slice(oldPath.length)
+    : null;
+}
+
 export function isPathWithinWorkspace(
   workspaceRoot: string,
   path: string,

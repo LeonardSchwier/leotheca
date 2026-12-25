@@ -28,6 +28,8 @@ export interface SaveCoordinatorCallbacks {
 export interface SaveCoordinator {
   change(session: string | number | null, path: string, content: string): void;
   flush(session: string | number | null, path: string): Promise<void>;
+  flushAll(session: string | number | null): Promise<void>;
+  discard(session: string | number | null, path: string): Promise<void>;
   waitForInflight(session: string | number | null, path: string): Promise<void>;
   prepareForTransition(
     session: string | number | null,
@@ -41,6 +43,7 @@ export interface SaveCoordinator {
   ): (renamedPath: string | null) => void;
   getError(session: string | number | null, path: string): string | null;
   hasUnsavedWork(session: string | number | null): boolean;
+  unsavedPaths(session: string | number | null): string[];
   entryCount(): number;
   debugEntries(): Array<{
     key: string;
@@ -209,6 +212,29 @@ export function createSaveCoordinator(
     await writeRevision(session, path, entry, revision);
   }
 
+  async function flushAll(session: string | number | null): Promise<void> {
+    await Promise.all(
+      unsavedPaths(session).map((path) => flush(session, path)),
+    );
+  }
+
+  async function discard(
+    session: string | number | null,
+    path: string,
+  ): Promise<void> {
+    const key = makeKey(session, path);
+    const entry = entries.get(key);
+    if (!entry) return;
+    const discardedRevision = entry.revision;
+    if (entry.timer) clearTimeout(entry.timer);
+    entry.timer = null;
+    await waitForEntry(entry);
+    if (entry.revision !== discardedRevision) return;
+    if (entry.timer) clearTimeout(entry.timer);
+    entry.timer = null;
+    if (entries.get(key) === entry) entries.delete(key);
+  }
+
   function waitForInflight(
     session: string | number | null,
     path: string,
@@ -358,12 +384,17 @@ export function createSaveCoordinator(
   }
 
   function hasUnsavedWork(session: string | number | null): boolean {
+    return unsavedPaths(session).length > 0;
+  }
+
+  function unsavedPaths(session: string | number | null): string[] {
     const prefix = `${sessionKey(session)}::`;
-    for (const [key, entry] of entries) {
-      if (key.startsWith(prefix) && entry.revision !== entry.savedRevision)
-        return true;
-    }
-    return false;
+    return [...entries]
+      .filter(
+        ([key, entry]) =>
+          key.startsWith(prefix) && entry.revision !== entry.savedRevision,
+      )
+      .map(([key]) => key.slice(prefix.length));
   }
 
   function entryCount(): number {
@@ -390,6 +421,8 @@ export function createSaveCoordinator(
   const api: SaveCoordinator = {
     change,
     flush,
+    flushAll,
+    discard,
     waitForInflight,
     prepareForTransition,
     resetForSession,
@@ -397,6 +430,7 @@ export function createSaveCoordinator(
     holdPath,
     getError,
     hasUnsavedWork,
+    unsavedPaths,
     entryCount,
     debugEntries,
   };

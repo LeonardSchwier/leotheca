@@ -25,6 +25,12 @@ export const de: Record<MessageKey, string> = {
   "welcome.recentWorkspaces": "Zuletzt verwendete Arbeitsbereiche",
   "settings.language.label": "Sprache",
   "settings.language.followSystem": "System folgen",
+  "rename.linksNotRestored":
+    "Umbenennen fehlgeschlagen ({error}). Die Links in diesen Notizen konnten nicht wiederhergestellt werden: {notes}",
+  "rename.storedPathsNotMoved":
+    "Umbenannt, aber die gespeicherten Pfade in {files} konnten nicht angepasst werden. Die Dateien wurden nicht geändert.",
+  "editor.imageNotInserted":
+    "Das Bild wurde gespeichert, konnte aber nicht in {note} eingefügt werden.",
   "sidebar.newNote": "Neue Notiz",
   "sidebar.newFolder": "Neuer Ordner",
   "sidebar.toggleSortOrder": "Sortierung umschalten",
@@ -286,6 +292,12 @@ export const de: Record<MessageKey, string> = {
   "capture.attachmentsFailed":
     "Diese Anhänge wurden nicht gespeichert: {names}",
   "common.confirm": "Bestätigen",
+  "unsaved.title": "Ohne Speichern schließen?",
+  "unsaved.message":
+    "Noch nicht gespeichert: {names}. Wenn du jetzt schließt, gehen diese Änderungen verloren.",
+  "unsaved.close": "Ohne Speichern schließen",
+  "unsaved.keepOpen": "Geöffnet lassen",
+  "preview.linkNotOpened": "Das System konnte diesen Link nicht öffnen.",
   "shortcut.newNote": "Neue Notiz",
   "shortcut.commandPalette": "Befehlspalette",
   "shortcut.closeTab": "Aktuellen Tab schließen",

@@ -66,7 +66,9 @@ export async function readTextFile(path: string): Promise<string> {
 }
 
 export async function readBinaryFile(path: string): Promise<Uint8Array> {
-  const data = await invoke<number[]>("read_binary_file", { path });
+  const data = await invoke<ArrayBuffer | number[]>("read_binary_file", {
+    path,
+  });
   return new Uint8Array(data);
 }
 
@@ -283,6 +285,14 @@ export async function updateFavoritesWidget(): Promise<void> {}
 export interface ExternalMarkdownFile {
   path: string;
   content: string;
+}
+
+export async function openExternalFileFolder(path: string): Promise<string> {
+  return invoke<string>("grant_external_file_folder", { path });
+}
+
+export async function openExternalLink(url: string): Promise<void> {
+  return invoke("open_external_link", { url });
 }
 
 export async function takePendingExternalFile(): Promise<ExternalMarkdownFile | null> {

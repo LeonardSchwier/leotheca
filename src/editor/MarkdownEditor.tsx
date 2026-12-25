@@ -43,7 +43,12 @@ import {
   highlightMarkdownExtension,
 } from "./livePreview";
 import { textDirectionExtension } from "./textDirection";
-import { attachmentsInsertText, type PastedOrDroppedFile } from "./attachments";
+import {
+  attachmentsInsertText,
+  positionAfterEdits,
+  type PastedOrDroppedFile,
+} from "./attachments";
+import { t } from "../i18n";
 import { minimalChange } from "./textDiff";
 import { parseSnippets, snippetExpansion } from "./snippets";
 import {
@@ -345,10 +350,14 @@ function snippetKeymap(settingsRef: { current: SnippetSettings }) {
 function imageAttachmentExtension(
   path: string,
   settingsRef: { current: AttachmentSettings },
+  onChangeRef: { current: (value: string) => void },
+  shownPathRef: { current: string },
 ) {
   async function insertFiles(view: EditorView, files: File[], atPos: number) {
     if (files.length === 0) return;
     const { workspaceRoot, attachmentsFolder } = settingsRef.current;
+    const changeNote = onChangeRef.current;
+    const textAtPaste = view.state.doc.toString();
     const pastedFiles: PastedOrDroppedFile[] = await Promise.all(
       files.map(async (file) => ({
         bytes: await fileToBytes(file),
@@ -364,11 +373,29 @@ function imageAttachmentExtension(
     });
     if (!insertText) return;
 
-    const pos = Math.min(atPos, view.state.doc.length);
-    view.dispatch({
-      changes: { from: pos, insert: insertText },
-      selection: { anchor: pos + insertText.length },
-    });
+    if (view.dom.isConnected && shownPathRef.current === path) {
+      const pos = positionAfterEdits(
+        textAtPaste,
+        view.state.doc.toString(),
+        atPos,
+      );
+      view.dispatch({
+        changes: { from: pos, insert: insertText },
+        selection: { anchor: pos + insertText.length },
+      });
+      return;
+    }
+    let content: string;
+    try {
+      const { latestNoteContent } =
+        await import("../workspace/latestNoteContent");
+      content = await latestNoteContent(path);
+    } catch {
+      window.alert(t("editor.imageNotInserted", { note: path }));
+      return;
+    }
+    const pos = positionAfterEdits(textAtPaste, content, atPos);
+    changeNote(content.slice(0, pos) + insertText + content.slice(pos));
   }
 
   return EditorView.domEventHandlers({
@@ -406,6 +433,7 @@ function buildExtensions(
   onCursorChangeRef: { current: ((pos: number) => void) | undefined },
   readOnlyCompartment: Compartment,
   searchCompartment: Compartment,
+  shownPathRef: { current: string },
   spellcheckEnabled: boolean,
   spellcheckAffRef: { current: string },
   spellcheckDicRef: { current: string },
@@ -452,7 +480,12 @@ function buildExtensions(
     syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
     livePreviewExtension,
     textDirectionExtension,
-    imageAttachmentExtension(path, attachmentSettingsRef),
+    imageAttachmentExtension(
+      path,
+      attachmentSettingsRef,
+      onChangeRef,
+      shownPathRef,
+    ),
     snippetKeymap(snippetSettingsRef),
     EditorView.lineWrapping,
     EditorView.updateListener.of((update) => {
@@ -529,7 +562,7 @@ export function MarkdownEditor({
   const viewRef = useRef<EditorView | null>(null);
   const pathRef = useRef(path);
   pathRef.current = path;
-  const previousPathForViewStateRef = useRef(path);
+  const shownPathRef = useRef(path);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const onCursorChangeRef = useRef(onCursorChange);
@@ -589,6 +622,7 @@ export function MarkdownEditor({
         onCursorChangeRef,
         readOnlyCompartmentRef.current,
         searchCompartmentRef.current,
+        shownPathRef,
         spellcheckEnabled,
         spellcheckAffRef,
         spellcheckDicRef,
@@ -638,7 +672,7 @@ export function MarkdownEditor({
     const view = viewRef.current;
     if (!view) return;
 
-    saveDocumentViewState(previousPathForViewStateRef.current, {
+    saveDocumentViewState(shownPathRef.current, {
       anchor: view.state.selection.main.anchor,
       head: view.state.selection.main.head,
       scrollTop: view.scrollDOM.scrollTop,
@@ -656,6 +690,7 @@ export function MarkdownEditor({
           onCursorChangeRef,
           readOnlyCompartmentRef.current,
           searchCompartmentRef.current,
+          shownPathRef,
           spellcheckEnabled,
           spellcheckAffRef,
           spellcheckDicRef,
@@ -678,7 +713,7 @@ export function MarkdownEditor({
         effects: setSearchQuery.of(new SearchQuery({ search: searchQuery })),
       });
     }
-    previousPathForViewStateRef.current = path;
+    shownPathRef.current = path;
   }, [path]);
 
   useEffect(() => {

@@ -244,6 +244,8 @@ export const getWorkspaceStats: typeof impl.getWorkspaceStats = (
   path: string,
 ) => trackWorkspaceOperation(impl.getWorkspaceStats(path));
 export const setStatusBarAppearance = impl.setStatusBarAppearance;
+export const openExternalLink = (url: string): Promise<void> =>
+  desktop.openExternalLink(url);
 
 export type {
   AndroidStagedAttachment,

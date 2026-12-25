@@ -6,8 +6,12 @@ import { getActiveSaveCoordinator } from "../workspace/saveCoordinator";
 import { assertRenameAllowed } from "../workspace/entryNames";
 import { dirname } from "../workspace/paths";
 import { readTextFile, writeTextFile } from "../workspace/tauriBridge";
-import { planNoteRename, type RenamePlan } from "./renamePlan";
-import { applyRenamePlan } from "./renameExecutor";
+import {
+  planFolderRename,
+  planNoteRename,
+  type RenamePlan,
+} from "./renamePlan";
+import { applyRenamePlan, resetRenameExecutor } from "./renameExecutor";
 
 export interface RenamePreviewState {
   oldPath: string;
@@ -22,6 +26,7 @@ export interface RenamePreviewController {
   confirmRenameWithPreview: (
     oldPath: string,
     newName: string,
+    isDirectory?: boolean,
   ) => Promise<boolean>;
   continueRename: () => void;
   cancelRename: () => void;
@@ -63,11 +68,17 @@ export function useRenamePreview(): RenamePreviewController {
   const resolverRef = useRef<((proceed: boolean) => void) | null>(null);
 
   const confirmRenameWithPreview = useCallback(
-    async (oldPath: string, newName: string): Promise<boolean> => {
-      if (!oldPath.toLowerCase().endsWith(".md")) return true;
+    async (
+      oldPath: string,
+      newName: string,
+      isDirectory = false,
+    ): Promise<boolean> => {
+      resetRenameExecutor();
+      if (!isDirectory && !oldPath.toLowerCase().endsWith(".md")) return true;
 
       const newPath = `${dirname(oldPath)}/${newName}`;
-      const plan = await planNoteRename(
+      const planRename = isDirectory ? planFolderRename : planNoteRename;
+      const plan = await planRename(
         oldPath,
         newPath,
         linkIndex.value,

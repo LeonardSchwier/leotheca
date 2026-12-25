@@ -1860,17 +1860,30 @@ describe("runSearch: search result sort order", () => {
 
   it("stays fast on a large tree where nothing matches", async () => {
     const ws = "/workspace";
-    const entries = Array.from({ length: 20000 }, (_, i) => ({
-      name: `note number ${i} about gardening.md`,
-      path: `${ws}/folder${i % 50}/note number ${i} about gardening.md`,
-      isDir: false,
-    }));
-    findAllFiles.mockResolvedValue(entries);
+    let reads = 0;
+    const tree = (size: number): FsEntry[] =>
+      Array.from({ length: size }, (_, i) => ({
+        get name() {
+          reads += 1;
+          return `note number ${i} about gardening.md`;
+        },
+        get path() {
+          reads += 1;
+          return `${ws}/folder${i % 50}/note number ${i} about gardening.md`;
+        },
+        isDir: false,
+      }));
     mockFileContents({});
-    const start = performance.now();
-    await runSearch(ws, "xqz");
-    expect(performance.now() - start).toBeLessThan(1500);
-    expect(searchResults.value).toEqual([]);
+    const readsPerEntry: number[] = [];
+    for (const size of [500, 2000]) {
+      findAllFiles.mockResolvedValue(tree(size));
+      reads = 0;
+      await runSearch(ws, "xqz");
+      expect(searchResults.value).toEqual([]);
+      readsPerEntry.push(reads / size);
+    }
+    expect(readsPerEntry[1]).toBeLessThanOrEqual(readsPerEntry[0]);
+    expect(readsPerEntry[1]).toBeLessThan(20);
   });
 
   it("lists notes with a transposed or mistyped word after every other hit", async () => {

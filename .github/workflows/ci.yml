@@ -196,14 +196,15 @@ jobs:
           }
           appdir=src-tauri/target/release/bundle/appimage/Leotheca.AppDir
           ln -sf Leotheca.png "$appdir/leotheca.png"
+          scripts/patch-appdir-desktop.sh "$appdir"
           ARCH=x86_64 "$HOME/.cache/tauri/linuxdeploy-plugin-appimage.AppImage" --appimage-extract-and-run --appdir="$appdir"
-          bash src-tauri/resources/patch-appimage-mime.sh Leotheca-x86_64.AppImage
       - name: Extract AppImage
         run: |
           chmod +x Leotheca-x86_64.AppImage
           ./Leotheca-x86_64.AppImage --appimage-extract >/dev/null
           test -x squashfs-root/AppRun
           test -x squashfs-root/usr/bin/leotheca
+          grep -qx 'Exec=leotheca %u' squashfs-root/Leotheca.desktop
       - name: Launch extracted AppImage
         run: |
           status=0

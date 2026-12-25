@@ -38,9 +38,11 @@ import { dirname, resolvePathWithinWorkspace } from "../workspace/paths";
 import {
   fileSrc,
   isNativePlatform,
+  openExternalLink,
   readTextFile,
 } from "../workspace/tauriBridge";
 import { classifyPreviewLink } from "./previewLinks";
+import { t } from "../i18n";
 import {
   PREVIEW_SANITIZE_OPTIONS,
   addPreviewHooks,
@@ -1319,6 +1321,12 @@ export function MarkdownPreview({
     if (link.kind === "in-page") return;
     if (link.kind === "external" && isNativePlatform()) return;
     event.preventDefault();
+    if (link.kind === "external") {
+      openExternalLink(link.url).catch(() =>
+        window.alert(t("preview.linkNotOpened")),
+      );
+      return;
+    }
     if (link.kind !== "note") return;
 
     const options = {

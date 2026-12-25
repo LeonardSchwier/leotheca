@@ -83,6 +83,7 @@ interface CreatePromptState {
 interface RenamePromptState {
   path: string;
   name: string;
+  isDir: boolean;
 }
 
 export function Sidebar({
@@ -149,16 +150,15 @@ export function Sidebar({
   const handleRename = async (name: string) => {
     if (!renamePrompt) return;
     try {
-      if (renamePrompt.path.toLowerCase().endsWith(".md")) {
+      const { path, isDir } = renamePrompt;
+      if (isDir || path.toLowerCase().endsWith(".md")) {
         await ensureFreshLinkIndex(
           rootPath,
           workspaceSettings.value.frontmatterAliasesEnabled,
           workspaceSettings.value.tagsEnabled,
         );
       }
-      if (
-        !(await renamePreview.confirmRenameWithPreview(renamePrompt.path, name))
-      )
+      if (!(await renamePreview.confirmRenameWithPreview(path, name, isDir)))
         return;
       await flushPendingAutosave(renamePrompt.path);
       await renameWithOpenTabs(renamePrompt.path, name);
@@ -350,7 +350,11 @@ export function Sidebar({
           setCreatePrompt({ mode: "folder", targetDir: dir })
         }
         onRename={(entry) =>
-          setRenamePrompt({ path: entry.path, name: entry.name })
+          setRenamePrompt({
+            path: entry.path,
+            name: entry.name,
+            isDir: entry.isDir,
+          })
         }
         onDelete={handleDelete}
       />

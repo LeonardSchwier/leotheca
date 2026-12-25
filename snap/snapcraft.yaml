@@ -36,6 +36,12 @@ parts:
       - pkg-config
       - xz-utils
     override-build: |
+      # The gnome extension points LD_LIBRARY_PATH at its SDK, whose C library
+      # breaks every program of the build host. Only the linker needs the paths.
+      sdk_libs="$LD_LIBRARY_PATH"
+      unset LD_LIBRARY_PATH
+      export RUSTFLAGS="-C link-arg=-Wl,-rpath-link,$sdk_libs"
+
       # Install Rust toolchain
       rustup toolchain install stable --profile minimal
       rustup default stable

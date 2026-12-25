@@ -1,6 +1,7 @@
 use crate::workspace_grants::{is_grant_store_name, WorkspaceGrants};
 use serde::Serialize;
 use std::fs;
+use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -100,6 +101,38 @@ fn entry_mtime_ms_and_size(path: &Path) -> (Option<u64>, Option<u64>) {
 
 const MAX_WALK_DEPTH: usize = 40;
 
+fn walk_workspace(path: &Path, visit: &mut dyn FnMut(&Path, String, bool)) -> Result<(), String> {
+    fn walk(
+        read_dir: fs::ReadDir,
+        depth: usize,
+        canonical_root: &Path,
+        visit: &mut dyn FnMut(&Path, String, bool),
+    ) {
+        for entry in read_dir.flatten() {
+            let entry_path = entry.path();
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.starts_with('.') || is_symlink_escaping_workspace(&entry_path, canonical_root) {
+                continue;
+            }
+
+            let is_dir = entry_path.is_dir();
+            visit(&entry_path, name, is_dir);
+
+            let is_link = entry.file_type().is_ok_and(|kind| kind.is_symlink());
+            if is_dir && !is_link && depth < MAX_WALK_DEPTH {
+                if let Ok(children) = fs::read_dir(&entry_path) {
+                    walk(children, depth + 1, canonical_root, visit);
+                }
+            }
+        }
+    }
+
+    let canonical_root = fs::canonicalize(path).map_err(|error| error.to_string())?;
+    let read_dir = fs::read_dir(&canonical_root).map_err(|error| error.to_string())?;
+    walk(read_dir, 0, &canonical_root, visit);
+    Ok(())
+}
+
 fn workspace_stats_core(path: &Path) -> Result<WorkspaceStats, String> {
     #[derive(Default)]
     struct Accumulator {
@@ -111,59 +144,35 @@ fn workspace_stats_core(path: &Path) -> Result<WorkspaceStats, String> {
         newest_note_date: Option<u64>,
     }
 
-    fn walk(
-        path: &Path,
-        depth: usize,
-        canonical_root: &Path,
-        stats: &mut Accumulator,
-    ) -> Result<(), String> {
-        for entry in fs::read_dir(path).map_err(|error| error.to_string())? {
-            let entry = entry.map_err(|error| error.to_string())?;
-            let entry_path = entry.path();
-            let name = entry.file_name();
-            if name.to_string_lossy().starts_with('.') {
-                continue;
-            }
-            if is_symlink_escaping_workspace(&entry_path, canonical_root) {
-                continue;
-            }
-
-            if entry_path.is_dir() {
-                stats.folder_count += 1;
-                if depth < MAX_WALK_DEPTH {
-                    walk(&entry_path, depth + 1, canonical_root, stats)?;
-                }
-            } else if entry_path
-                .extension()
-                .and_then(|extension| extension.to_str())
-                .is_some_and(|extension| extension.eq_ignore_ascii_case("md"))
-            {
-                stats.note_count += 1;
-                if let Ok(contents) = fs::read_to_string(&entry_path) {
-                    stats.total_note_lines += contents.lines().count();
-                }
-                if let Some(timestamp) = note_timestamp(&entry_path) {
-                    stats.oldest_note_date = Some(
-                        stats
-                            .oldest_note_date
-                            .map_or(timestamp, |oldest| oldest.min(timestamp)),
-                    );
-                    stats.newest_note_date = Some(
-                        stats
-                            .newest_note_date
-                            .map_or(timestamp, |newest| newest.max(timestamp)),
-                    );
-                }
-            } else if is_image_path(&entry_path) {
-                stats.image_count += 1;
-            }
-        }
-        Ok(())
-    }
-
     let mut stats = Accumulator::default();
-    let canonical_root = fs::canonicalize(path).map_err(|e| e.to_string())?;
-    walk(&canonical_root, 0, &canonical_root, &mut stats)?;
+    walk_workspace(path, &mut |entry_path, _, is_dir| {
+        if is_dir {
+            stats.folder_count += 1;
+        } else if entry_path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("md"))
+        {
+            stats.note_count += 1;
+            if let Ok(contents) = fs::read_to_string(entry_path) {
+                stats.total_note_lines += contents.lines().count();
+            }
+            if let Some(timestamp) = note_timestamp(entry_path) {
+                stats.oldest_note_date = Some(
+                    stats
+                        .oldest_note_date
+                        .map_or(timestamp, |oldest| oldest.min(timestamp)),
+                );
+                stats.newest_note_date = Some(
+                    stats
+                        .newest_note_date
+                        .map_or(timestamp, |newest| newest.max(timestamp)),
+                );
+            }
+        } else if is_image_path(entry_path) {
+            stats.image_count += 1;
+        }
+    })?;
 
     Ok(WorkspaceStats {
         folder_count: stats.folder_count,
@@ -195,49 +204,23 @@ pub fn workspace_stats(
 }
 
 fn find_markdown_files_core(path: &Path) -> Result<Vec<FsEntry>, String> {
-    fn walk(
-        path: &Path,
-        depth: usize,
-        canonical_root: &Path,
-        files: &mut Vec<FsEntry>,
-    ) -> Result<(), String> {
-        for entry in fs::read_dir(path).map_err(|error| error.to_string())? {
-            let entry = entry.map_err(|error| error.to_string())?;
-            let entry_path = entry.path();
-            let name = entry.file_name();
-            let name_str = name.to_string_lossy().to_string();
-            if name_str.starts_with('.') {
-                continue;
-            }
-            if is_symlink_escaping_workspace(&entry_path, canonical_root) {
-                continue;
-            }
-
-            if entry_path.is_dir() {
-                if depth < MAX_WALK_DEPTH {
-                    walk(&entry_path, depth + 1, canonical_root, files)?;
-                }
-            } else if entry_path
-                .extension()
-                .and_then(|extension| extension.to_str())
-                .is_some_and(|extension| extension.eq_ignore_ascii_case("md"))
-            {
-                let (mtime, size) = entry_mtime_ms_and_size(&entry_path);
-                files.push(FsEntry {
-                    name: name_str,
-                    path: path_to_string(&entry_path),
-                    is_dir: false,
-                    mtime,
-                    size,
-                });
-            }
-        }
-        Ok(())
-    }
-
     let mut files = Vec::new();
-    let canonical_root = fs::canonicalize(path).map_err(|e| e.to_string())?;
-    walk(&canonical_root, 0, &canonical_root, &mut files)?;
+    walk_workspace(path, &mut |entry_path, name, is_dir| {
+        let is_markdown = entry_path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("md"));
+        if !is_dir && is_markdown {
+            let (mtime, size) = entry_mtime_ms_and_size(entry_path);
+            files.push(FsEntry {
+                name,
+                path: path_to_string(entry_path),
+                is_dir: false,
+                mtime,
+                size,
+            });
+        }
+    })?;
     Ok(files)
 }
 
@@ -257,45 +240,19 @@ pub fn find_markdown_files(
 }
 
 fn find_all_files_core(path: &Path) -> Result<Vec<FsEntry>, String> {
-    fn walk(
-        path: &Path,
-        depth: usize,
-        canonical_root: &Path,
-        files: &mut Vec<FsEntry>,
-    ) -> Result<(), String> {
-        for entry in fs::read_dir(path).map_err(|error| error.to_string())? {
-            let entry = entry.map_err(|error| error.to_string())?;
-            let entry_path = entry.path();
-            let name = entry.file_name();
-            let name_str = name.to_string_lossy().to_string();
-            if name_str.starts_with('.') {
-                continue;
-            }
-            if is_symlink_escaping_workspace(&entry_path, canonical_root) {
-                continue;
-            }
-
-            if entry_path.is_dir() {
-                if depth < MAX_WALK_DEPTH {
-                    walk(&entry_path, depth + 1, canonical_root, files)?;
-                }
-            } else {
-                let (mtime, size) = entry_mtime_ms_and_size(&entry_path);
-                files.push(FsEntry {
-                    name: name_str,
-                    path: path_to_string(&entry_path),
-                    is_dir: false,
-                    mtime,
-                    size,
-                });
-            }
-        }
-        Ok(())
-    }
-
     let mut files = Vec::new();
-    let canonical_root = fs::canonicalize(path).map_err(|e| e.to_string())?;
-    walk(&canonical_root, 0, &canonical_root, &mut files)?;
+    walk_workspace(path, &mut |entry_path, name, is_dir| {
+        if !is_dir {
+            let (mtime, size) = entry_mtime_ms_and_size(entry_path);
+            files.push(FsEntry {
+                name,
+                path: path_to_string(entry_path),
+                is_dir: false,
+                mtime,
+                size,
+            });
+        }
+    })?;
     Ok(files)
 }
 
@@ -315,48 +272,21 @@ pub fn find_all_files(
 }
 
 fn find_all_entries_core(path: &Path) -> Result<Vec<FsEntry>, String> {
-    fn walk(
-        path: &Path,
-        depth: usize,
-        canonical_root: &Path,
-        entries: &mut Vec<FsEntry>,
-    ) -> Result<(), String> {
-        for entry in fs::read_dir(path).map_err(|error| error.to_string())? {
-            let entry = entry.map_err(|error| error.to_string())?;
-            let entry_path = entry.path();
-            let name = entry.file_name();
-            let name_str = name.to_string_lossy().to_string();
-            if name_str.starts_with('.') {
-                continue;
-            }
-            if is_symlink_escaping_workspace(&entry_path, canonical_root) {
-                continue;
-            }
-
-            let is_dir = entry_path.is_dir();
-            let mtime = if is_dir {
-                None
-            } else {
-                entry_mtime_ms(&entry_path)
-            };
-            entries.push(FsEntry {
-                name: name_str,
-                path: path_to_string(&entry_path),
-                is_dir,
-                mtime,
-                size: None,
-            });
-
-            if is_dir && depth < MAX_WALK_DEPTH {
-                walk(&entry_path, depth + 1, canonical_root, entries)?;
-            }
-        }
-        Ok(())
-    }
-
     let mut entries = Vec::new();
-    let canonical_root = fs::canonicalize(path).map_err(|e| e.to_string())?;
-    walk(&canonical_root, 0, &canonical_root, &mut entries)?;
+    walk_workspace(path, &mut |entry_path, name, is_dir| {
+        let mtime = if is_dir {
+            None
+        } else {
+            entry_mtime_ms(entry_path)
+        };
+        entries.push(FsEntry {
+            name,
+            path: path_to_string(entry_path),
+            is_dir,
+            mtime,
+            size: None,
+        });
+    })?;
     Ok(entries)
 }
 
@@ -607,6 +537,24 @@ fn resolve_within_workspace_unchecked(
     }
 }
 
+fn resolve_entry_within_workspace(
+    workspace_root: &str,
+    relative_path: &str,
+) -> Result<PathBuf, String> {
+    resolve_within_workspace(workspace_root, relative_path)?;
+    let relative = Path::new(relative_path);
+    let name = relative.file_name().ok_or_else(|| {
+        "the workspace root itself cannot be renamed, trashed or deleted".to_string()
+    })?;
+    let parent = match relative.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => {
+            resolve_within_workspace(workspace_root, &parent.to_string_lossy())?
+        }
+        _ => fs::canonicalize(workspace_root).map_err(|e| e.to_string())?,
+    };
+    Ok(parent.join(name))
+}
+
 #[derive(Default)]
 pub struct ActiveWorkspaceRoot(pub Mutex<Option<PathBuf>>);
 
@@ -684,6 +632,15 @@ fn check_unscoped_path_allowed(
     active_workspace_root: Option<&Path>,
     app_config_dir: Option<&Path>,
 ) -> Result<(), String> {
+    if target
+        .components()
+        .any(|component| matches!(component, Component::ParentDir))
+    {
+        return Err(format!(
+            "\"{}\" may not contain \"..\" path segments",
+            target.display()
+        ));
+    }
     if is_grant_store_name(target)
         || canonicalize_existing_or_ancestor(target)
             .map(|resolved| is_grant_store_name(&resolved))
@@ -713,12 +670,56 @@ fn check_unscoped_path_allowed(
 
 static TEMP_FILE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
+const MAX_FILE_NAME_BYTES: usize = 255;
+
 fn temp_file_path(target: &Path, stamp_millis: u128, pid: u32, sequence: u64) -> Option<PathBuf> {
     let parent = target.parent().unwrap_or_else(|| Path::new("."));
     let file_name = target.file_name()?.to_string_lossy().into_owned();
-    Some(parent.join(format!(
-        ".{file_name}.leotheca-tmp-{stamp_millis}-{pid}-{sequence}"
-    )))
+    let suffix = format!(".leotheca-tmp-{stamp_millis}-{pid}-{sequence}");
+    let mut kept_bytes = file_name.len().min(MAX_FILE_NAME_BYTES - 1 - suffix.len());
+    while !file_name.is_char_boundary(kept_bytes) {
+        kept_bytes -= 1;
+    }
+    Some(parent.join(format!(".{}{suffix}", &file_name[..kept_bytes])))
+}
+
+fn symlink_destination(target: &Path) -> PathBuf {
+    match fs::symlink_metadata(target) {
+        Ok(metadata) if metadata.file_type().is_symlink() => {
+            fs::canonicalize(target).unwrap_or_else(|_| target.to_path_buf())
+        }
+        _ => target.to_path_buf(),
+    }
+}
+
+fn keep_existing_permissions(temp_file: &fs::File, target: &Path) {
+    if !cfg!(unix) {
+        return;
+    }
+    if let Ok(metadata) = fs::metadata(target) {
+        if metadata.is_file() {
+            let _ = temp_file.set_permissions(metadata.permissions());
+        }
+    }
+}
+
+fn replace_through_temp_file(
+    temp_path: &Path,
+    target: &Path,
+    fill: impl FnOnce(&mut fs::File) -> io::Result<()>,
+) -> io::Result<()> {
+    let mut temp_file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(temp_path)?;
+    keep_existing_permissions(&temp_file, target);
+    let filled = fill(&mut temp_file).and_then(|()| temp_file.sync_all());
+    drop(temp_file);
+    filled
+        .and_then(|()| fs::rename(temp_path, target))
+        .inspect_err(|_| {
+            let _ = fs::remove_file(temp_path);
+        })
 }
 
 fn write_file_atomically(target: &Path, bytes: &[u8]) -> Result<(), String> {
@@ -727,14 +728,12 @@ fn write_file_atomically(target: &Path, bytes: &[u8]) -> Result<(), String> {
         .map(|d| d.as_millis())
         .unwrap_or(0);
     let sequence = TEMP_FILE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    let temp_path = temp_file_path(target, stamp, std::process::id(), sequence)
+    let destination = symlink_destination(target);
+    let temp_path = temp_file_path(&destination, stamp, std::process::id(), sequence)
         .ok_or_else(|| "target has no file name".to_string())?;
 
-    fs::write(&temp_path, bytes).map_err(|e| e.to_string())?;
-    fs::rename(&temp_path, target).map_err(|e| {
-        let _ = fs::remove_file(&temp_path);
-        e.to_string()
-    })
+    replace_through_temp_file(&temp_path, &destination, |file| file.write_all(bytes))
+        .map_err(|e| e.to_string())
 }
 
 pub(crate) fn require_active_workspace_root(
@@ -846,8 +845,8 @@ fn rename_workspace_path_core(
     from: String,
     to: String,
 ) -> Result<(), String> {
-    let from_target = resolve_within_workspace(&workspace_root, &from)?;
-    let to_target = resolve_within_workspace(&workspace_root, &to)?;
+    let from_target = resolve_entry_within_workspace(&workspace_root, &from)?;
+    let to_target = resolve_entry_within_workspace(&workspace_root, &to)?;
     if let Some(parent) = to_target.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
@@ -879,7 +878,7 @@ fn delete_workspace_path_permanent_core(
     workspace_root: String,
     relative_path: String,
 ) -> Result<(), String> {
-    let target = resolve_within_workspace(&workspace_root, &relative_path)?;
+    let target = resolve_entry_within_workspace(&workspace_root, &relative_path)?;
     delete_path(&target)
 }
 
@@ -923,7 +922,7 @@ pub fn write_binary_file(
 }
 
 #[tauri::command]
-pub fn export_text_file_via_dialog(
+pub async fn export_text_file_via_dialog(
     default_file_name: String,
     contents: String,
     app: tauri::AppHandle,
@@ -992,14 +991,21 @@ fn trash_path_core(workspace_root: String, path: String) -> Result<(), String> {
     let root = Path::new(&workspace_root);
     let target = Path::new(&path);
     let relative = target.strip_prefix(root).map_err(|e| e.to_string())?;
-    let resolved = resolve_within_workspace(&workspace_root, &relative.to_string_lossy())?;
+    let resolved = resolve_entry_within_workspace(&workspace_root, &relative.to_string_lossy())?;
 
     let canonical_root = fs::canonicalize(root).map_err(|e| e.to_string())?;
-    let mut dest = canonical_root.join(".trash").join(relative);
+    let trash_root = canonical_root.join(".trash");
+    fs::create_dir_all(&trash_root).map_err(|e| e.to_string())?;
+    let mut dest = trash_root.join(relative);
     if let Some(parent) = dest.parent() {
+        if !is_within_canonical_root(&trash_root, &canonical_root)
+            || !is_within_canonical_root(parent, &canonical_root)
+        {
+            return Err("the .trash folder resolves outside the workspace".to_string());
+        }
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    if dest.exists() {
+    if fs::symlink_metadata(&dest).is_ok() {
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_millis())
@@ -2598,6 +2604,278 @@ mod tests {
         assert!(!root.join("note.md").exists());
         assert!(root.join(".trash/note.md").exists());
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_failed_write_removes_its_temp_file_and_keeps_the_target() {
+        let base = make_workspace("atomicwrite-failed-fill");
+        let target = base.join("note.md");
+        fs::write(&target, "old").unwrap();
+        let temp_path = temp_file_path(&target, 1, 2, 3).unwrap();
+
+        let result = replace_through_temp_file(&temp_path, &target, |file| {
+            file.write_all(b"partial")?;
+            Err(io::Error::other("disk full"))
+        });
+
+        assert!(result.is_err());
+        assert!(!temp_path.exists());
+        assert_eq!(fs::read_to_string(&target).unwrap(), "old");
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn the_export_dialog_command_is_async() {
+        fn is_async<R: std::future::Future>(_: fn(String, String, tauri::AppHandle) -> R) {}
+        is_async(export_text_file_via_dialog);
+    }
+
+    fn check_then_write(workspace: &Path, target: &Path) -> Result<(), String> {
+        check_unscoped_path_allowed(target, Some(workspace), None)?;
+        write_unscoped_file(target, b"escaped")
+    }
+
+    #[test]
+    fn the_unscoped_gate_refuses_parent_segments_behind_a_missing_directory() {
+        let base = make_workspace("dotdot-gate");
+        let workspace = base.join("workspace");
+        fs::create_dir_all(&workspace).unwrap();
+
+        let escape = workspace.join("zz/../../escaped/x.txt");
+        let result = check_then_write(&workspace, &escape);
+
+        assert!(result.is_err(), "{result:?}");
+        assert!(!base.join("escaped").exists());
+        assert!(!workspace.join("zz").exists());
+        assert!(!workspace.join("escaped").exists());
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[cfg(unix)]
+    fn workspace_with_internal_link(name: &str) -> PathBuf {
+        let root = make_workspace(name);
+        fs::create_dir_all(root.join("notes")).unwrap();
+        fs::write(root.join("notes/real.md"), "real").unwrap();
+        std::os::unix::fs::symlink(root.join("notes/real.md"), root.join("link.md")).unwrap();
+        root
+    }
+
+    #[cfg(unix)]
+    fn assert_target_kept_and_link_gone(root: &Path) {
+        assert_eq!(
+            fs::read_to_string(root.join("notes/real.md")).unwrap(),
+            "real"
+        );
+        assert!(fs::symlink_metadata(root.join("link.md")).is_err());
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn trash_path_trashes_an_internal_symlink_and_not_its_target() {
+        let root = workspace_with_internal_link("trash-link");
+
+        trash_path_core(
+            root.to_string_lossy().to_string(),
+            root.join("link.md").to_string_lossy().to_string(),
+        )
+        .unwrap();
+
+        assert_target_kept_and_link_gone(&root);
+        assert!(fs::symlink_metadata(root.join(".trash/link.md"))
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn rename_workspace_path_renames_an_internal_symlink_and_not_its_target() {
+        let root = workspace_with_internal_link("rename-link");
+
+        rename_workspace_path_core(
+            root.to_string_lossy().to_string(),
+            "link.md".to_string(),
+            "moved.md".to_string(),
+        )
+        .unwrap();
+
+        assert_target_kept_and_link_gone(&root);
+        assert!(fs::symlink_metadata(root.join("moved.md"))
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn delete_workspace_path_permanent_deletes_an_internal_symlink_and_not_its_target() {
+        let root = workspace_with_internal_link("delete-link");
+
+        delete_workspace_path_permanent_core(
+            root.to_string_lossy().to_string(),
+            "link.md".to_string(),
+        )
+        .unwrap();
+
+        assert_target_kept_and_link_gone(&root);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn delete_and_rename_refuse_the_workspace_root_itself() {
+        let root = make_workspace("root-refusal");
+        fs::write(root.join("note.md"), "keep").unwrap();
+        let root_string = root.to_string_lossy().to_string();
+
+        for spelling in [".", "./"] {
+            assert!(delete_workspace_path_permanent_core(
+                root_string.clone(),
+                spelling.to_string()
+            )
+            .is_err());
+            assert!(rename_workspace_path_core(
+                root_string.clone(),
+                spelling.to_string(),
+                "elsewhere".to_string()
+            )
+            .is_err());
+        }
+
+        assert!(root.join("note.md").exists());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[cfg(unix)]
+    fn assert_trash_refused_through_link(name: &str, link_path: &str) {
+        let base = make_workspace(name);
+        let workspace = base.join("workspace");
+        let outside = base.join("outside");
+        fs::create_dir_all(workspace.join("notes")).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(workspace.join("notes/a.md"), "keep").unwrap();
+        if let Some(parent) = workspace.join(link_path).parent() {
+            fs::create_dir_all(parent).unwrap();
+        }
+        std::os::unix::fs::symlink(&outside, workspace.join(link_path)).unwrap();
+
+        let result = trash_path_core(
+            workspace.to_string_lossy().to_string(),
+            workspace.join("notes/a.md").to_string_lossy().to_string(),
+        );
+
+        assert!(result.is_err(), "{result:?}");
+        assert!(workspace.join("notes/a.md").exists());
+        assert_eq!(fs::read_dir(&outside).unwrap().count(), 0);
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn trash_path_refuses_a_dot_trash_that_links_outside_the_workspace() {
+        assert_trash_refused_through_link("trash-dir-escape", ".trash");
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn trash_path_refuses_a_folder_inside_dot_trash_that_links_outside_the_workspace() {
+        assert_trash_refused_through_link("trash-subdir-escape", ".trash/notes");
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn write_file_atomically_keeps_the_permissions_of_the_replaced_file() {
+        use std::os::unix::fs::PermissionsExt;
+        let base = make_workspace("atomicwrite-mode");
+        let target = base.join("note.md");
+        fs::write(&target, "old").unwrap();
+        fs::set_permissions(&target, fs::Permissions::from_mode(0o600)).unwrap();
+
+        write_file_atomically(&target, b"new").unwrap();
+
+        let mode = fs::metadata(&target).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+        assert_eq!(fs::read(&target).unwrap(), b"new");
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn write_file_atomically_updates_the_target_of_a_symlinked_destination() {
+        let root = workspace_with_internal_link("atomicwrite-link");
+
+        write_file_atomically(&root.join("link.md"), b"updated").unwrap();
+
+        assert!(fs::symlink_metadata(root.join("link.md"))
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        assert_eq!(
+            fs::read_to_string(root.join("notes/real.md")).unwrap(),
+            "updated"
+        );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn write_file_atomically_saves_a_file_whose_name_is_near_the_length_limit() {
+        let base = make_workspace("atomicwrite-longname");
+        for name in [
+            format!("{}.md", "a".repeat(250)),
+            format!("{}.md", "\u{e9}".repeat(126)),
+        ] {
+            let target = base.join(name);
+            write_file_atomically(&target, b"long").unwrap();
+            assert_eq!(fs::read(&target).unwrap(), b"long");
+        }
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    fn walked_note_counts(root: &Path) -> [usize; 4] {
+        [
+            find_markdown_files_core(root).unwrap().len(),
+            find_all_files_core(root).unwrap().len(),
+            find_all_entries_core(root)
+                .unwrap()
+                .iter()
+                .filter(|entry| !entry.is_dir)
+                .count(),
+            workspace_stats_core(root).unwrap().note_count,
+        ]
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn walkers_do_not_descend_into_a_symlinked_directory() {
+        let root = make_workspace("walk-dirlink");
+        fs::create_dir_all(root.join("real")).unwrap();
+        fs::write(root.join("real/a.md"), "a").unwrap();
+        std::os::unix::fs::symlink(root.join("real"), root.join("alias")).unwrap();
+
+        assert_eq!(walked_note_counts(&root), [1, 1, 1, 1]);
+        assert!(find_all_entries_core(&root)
+            .unwrap()
+            .iter()
+            .any(|entry| entry.name == "alias" && entry.is_dir));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn walkers_skip_an_unreadable_subdirectory_instead_of_failing() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = make_workspace("walk-eacces");
+        let locked = root.join("locked");
+        fs::create_dir_all(&locked).unwrap();
+        fs::write(root.join("a.md"), "a").unwrap();
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+
+        let counts = std::panic::catch_unwind(|| walked_note_counts(&root));
+
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+        fs::remove_dir_all(&root).unwrap();
+        assert_eq!(counts.unwrap(), [1, 1, 1, 1]);
     }
 }
 

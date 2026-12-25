@@ -148,7 +148,7 @@ Then follow `pull-request-delivery.md`: push the work branch, open the pull requ
 
 **CI rules summary** (enforced by `scripts/check-rules.mjs`, `scripts/check_roadmap_format.py`, `scripts/commit-msg-check.mjs`): no em dashes (U+2014), no competitor names (use `Market Solution #N`), entry visible content < 500 chars (rest in `<details>`), commit subject `type(scope): summary` with `Co-Authored-By` trailer. Squash all branch commits into one compliant commit before pushing. See `skills/competitor-changelog-scan.md` section "CI rules" for the full list.
 
-If main moved and the queue or the PR reports a conflict, fetch, recheck the remote token and scope on the ledger branch, merge main into the work branch, resolve, and retest. Recheck even if the merge is textually clean. Never repeatedly push a stale candidate.
+If main moved and the PR reports a conflict, fetch, recheck the remote token and scope on the ledger branch, merge main into the work branch, resolve, and retest. Recheck even if the merge is textually clean. Never repeatedly push a stale candidate.
 
 Confirm actual delivery: the PR is `MERGED` (`gh pr view "$PR" --json state,mergeCommit`). Record the merge commit SHA in the next control handoff, inspect the runs that start on main for it, and repair failures under the same claim.
 

@@ -71,15 +71,17 @@ npm run test:e2e
 
 ## CI (GitHub Actions)
 
-Five jobs, all must pass:
+The `CI` workflow ([`ci.yml`](../.github/workflows/ci.yml)) has seven jobs, all must pass:
 
-| Job                | What it checks                                                   |
-| ------------------ | ---------------------------------------------------------------- |
-| **frontend**       | TypeScript, ESLint, version consistency, Vitest, Vite build      |
-| **backend**        | Rust fmt, Clippy, cargo test, cargo check                        |
-| **android**        | Gradle unit tests, debug APK build, emulator smoke test (API 35) |
-| **appimage-smoke** | Full AppImage build, extract, launch under `xvfb` (15s timeout)  |
-| **validation**     | Requires all four jobs above to succeed                          |
+| Job                | What it checks                                                         |
+| ------------------ | ---------------------------------------------------------------------- |
+| **frontend**       | TypeScript, ESLint, version consistency, Vitest, Vite build            |
+| **factory**        | The `agentic-pdlc` checks `comments`, `escape-hatches` and `fix-proof` |
+| **e2e**            | Playwright smoke suite in Chromium; uploads traces on failure          |
+| **backend**        | Rust fmt, Clippy, cargo test, cargo check                              |
+| **android**        | Gradle unit tests, debug APK build, emulator smoke test (API 35)       |
+| **appimage-smoke** | Full AppImage build, extract, launch under `xvfb` (15s timeout)        |
+| **validation**     | Requires all six jobs above to succeed                                 |
 
 ### Tooling downloads: cache and retry
 

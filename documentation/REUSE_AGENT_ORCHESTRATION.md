@@ -13,7 +13,7 @@ Use this guide when starting a different repository with Codex, Claude Code, or 
 
 Give the setup agent this instruction:
 
-> Set up this repository with the reusable autonomous multi-agent orchestration described at https://github.com/LeonardSchwier/leotheca/blob/main/documentation/REUSE_AGENT_ORCHESTRATION.md. Read the guide from that repository, adapt every project-specific variable and command to this repository, preserve this repository's product and security requirements, test the orchestration helper, and commit and push the setup directly to main. Do not copy Leotheca-specific product rules, architecture, release settings, roadmap entries, or application code.
+> Set up this repository with the reusable autonomous multi-agent orchestration described at https://github.com/LeonardSchwier/leotheca/blob/main/documentation/REUSE_AGENT_ORCHESTRATION.md. Read the guide from that repository, adapt every project-specific variable and command to this repository, preserve this repository's product and security requirements, test the orchestration helper, and deliver the setup to main through a pull request. Do not copy Leotheca-specific product rules, architecture, release settings, roadmap entries, or application code.
 
 The setup agent must retrieve the complete guide and referenced source files from the source repository. A pasted excerpt or an old clone can miss later fixes.
 
@@ -24,8 +24,8 @@ After setup, every worker:
 1. reads one shared policy;
 2. claims one non-overlapping roadmap item with an expiring token;
 3. writes and tests the change in an isolated checkout;
-4. pushes directly to the new repository's main branch;
-5. fixes available CI failures without waiting for a human or a pull-request merge;
+4. delivers to the new repository's main branch through a pull request with auto-merge;
+5. fixes available CI failures without waiting for a human review or merge;
 6. records a durable checkpoint before it runs out of time; and
 7. recovers abandoned work after the lease expires.
 
@@ -35,23 +35,24 @@ The process uses a shared roadmap and ordinary non-forced Git pushes. It coordin
 
 Copy these files from the source repository and keep their relative paths:
 
-| Source asset                            | Destination       | Setup action                                                                                              |
-| --------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------- |
-| `CONSTITUTION.md`                       | `CONSTITUTION.md` | Copy, then replace the JSON configuration and remove this repository's product-specific wording.          |
-| `AGENTS.md`                             | `AGENTS.md`       | Copy and retain as the universal entrypoint.                                                              |
-| `CLAUDE.md`                             | `CLAUDE.md`       | Copy only if the new repository uses Claude Code; it is a short forwarder to `AGENTS.md`.                 |
-| `scripts/agent_ledger.py`               | Same path         | Copy unchanged.                                                                                           |
-| `scripts/test_agent_ledger.py`          | Same path         | Copy unchanged.                                                                                           |
-| `scripts/README.md`                     | Same path         | Copy and adjust only links/commands if paths change.                                                      |
-| `.github/workflows/agent-policy.yml`    | Same path         | Copy, then update its path filters if the adopted files live elsewhere.                                   |
-| `skills/README.md`                      | Same path         | Copy and retain as the skill index.                                                                       |
-| `skills/autonomous-roadmap-delivery.md` | Same path         | Copy unchanged except configured variable names.                                                          |
-| `skills/roadmap-workflow.md`            | Same path         | Copy unchanged except configured variable names.                                                          |
-| `skills/verification-suite.md`          | Same path         | Copy and replace every command, runtime, workflow name, and expected job with the new repository's truth. |
-| `skills/ci-failure-triage.md`           | Same path         | Copy unchanged except workflow references.                                                                |
-| `skills/merge-conflict-resolution.md`   | Same path         | Copy unchanged except remote/main names.                                                                  |
-| `skills/maintenance-review.md`          | Same path         | Copy unchanged except product risk areas.                                                                 |
-| `skills/phase-splitting-large-specs.md` | Same path         | Copy if the new repository has large specifications.                                                      |
+| Source asset                            | Destination       | Setup action                                                                                                                              |
+| --------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `CONSTITUTION.md`                       | `CONSTITUTION.md` | Copy, then replace the JSON configuration and remove this repository's product-specific wording.                                          |
+| `AGENTS.md`                             | `AGENTS.md`       | Copy and retain as the universal entrypoint.                                                                                              |
+| `CLAUDE.md`                             | `CLAUDE.md`       | Copy only if the new repository uses Claude Code; it is a short forwarder to `AGENTS.md`.                                                 |
+| `scripts/agent_ledger.py`               | Same path         | Copy unchanged.                                                                                                                           |
+| `scripts/test_agent_ledger.py`          | Same path         | Copy unchanged.                                                                                                                           |
+| `scripts/README.md`                     | Same path         | Copy and adjust only links/commands if paths change.                                                                                      |
+| `.github/workflows/agent-policy.yml`    | Same path         | Copy, then update its path filters if the adopted files live elsewhere.                                                                   |
+| `skills/README.md`                      | Same path         | Copy and retain as the skill index.                                                                                                       |
+| `skills/autonomous-roadmap-delivery.md` | Same path         | Copy unchanged except configured variable names.                                                                                          |
+| `skills/pull-request-delivery.md`       | Same path         | Copy unchanged except configured variable names. Also copy `scripts/deliver-pr.sh` and `.github/pull_request_template.md`, which it uses. |
+| `skills/roadmap-workflow.md`            | Same path         | Copy unchanged except configured variable names.                                                                                          |
+| `skills/verification-suite.md`          | Same path         | Copy and replace every command, runtime, workflow name, and expected job with the new repository's truth.                                 |
+| `skills/ci-failure-triage.md`           | Same path         | Copy unchanged except workflow references.                                                                                                |
+| `skills/merge-conflict-resolution.md`   | Same path         | Copy unchanged except remote/main names.                                                                                                  |
+| `skills/maintenance-review.md`          | Same path         | Copy unchanged except product risk areas.                                                                                                 |
+| `skills/phase-splitting-large-specs.md` | Same path         | Copy if the new repository has large specifications.                                                                                      |
 
 Do **not** copy these as defaults:
 
@@ -71,7 +72,7 @@ At the top of the copied `CONSTITUTION.md`, replace every field in the fenced JS
 | Field                                                                       | Set it to                                                                                                                                |
 | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `project_name`, `repository`                                                | The new project and `owner/repository`.                                                                                                  |
-| `remote`, `main_branch`                                                     | The actual Git remote and integration branch.                                                                                            |
+| `remote`, `main_branch`, `ledger_branch`                                    | The actual Git remote, integration branch and unprotected ledger branch.                                                                 |
 | `roadmap_file`, `changelog_file`, `skills_dir`, `handoff_dir`               | Real repository-relative paths.                                                                                                          |
 | `product_rules_file`, `architecture_file`, `decisions_file`                 | New project documents, or create them before agents start.                                                                               |
 | `lease_minutes`, `heartbeat_minutes`, `clock_skew_minutes`                  | Keep the safe defaults unless the new environment has a measured reason to change them. The lease must exceed heartbeat plus clock skew. |
@@ -119,7 +120,7 @@ git diff --check
 
 Also validate the changed workflow YAML and run the target's applicable documentation/policy checks. For the first claim, use two disposable local clones and confirm that one of two simultaneous claim pushes wins while the other refreshes and selects different work. The helper's test suite already covers this behavior with a local bare repository; the first live exercise confirms the target's remote permissions and branch setup.
 
-Commit the complete setup directly to the configured main branch. Verify the policy workflow and any relevant target CI for that commit. Do not launch multiple implementation workers until these checks succeed or the verification skill records the exact unavailable capability.
+Deliver the complete setup to the configured main branch through a pull request. The repository owner protects that branch with a ruleset (pull request required, required status checks, no force push, no deletion, no bypass) and allows auto-merge. Verify the policy workflow and any relevant target CI for that commit. Do not launch multiple implementation workers until these checks succeed or the verification skill records the exact unavailable capability.
 
 ## Operate it
 

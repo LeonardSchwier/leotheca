@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "preact/hooks";
 import { marked, type Tokens } from "marked";
 import { copyTextToClipboard } from "../lib/clipboard";
+import DOMPurify from "dompurify";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import {
@@ -40,11 +41,18 @@ import {
   readTextFile,
 } from "../workspace/tauriBridge";
 import { classifyPreviewLink } from "./previewLinks";
-import { sanitizePreviewHtml } from "./previewSanitizer";
+import {
+  PREVIEW_SANITIZE_OPTIONS,
+  addPreviewHooks,
+  sanitizePreviewHtml,
+} from "./previewSanitizer";
 import { addAutoTextDirection } from "./textDirection";
 import "../linking/linking.css";
 
 marked.setOptions({ gfm: true, breaks: false });
+
+const previewPurifier = DOMPurify(window);
+addPreviewHooks(previewPurifier);
 
 function wrapCaseInsensitiveMatches(
   text: string,
@@ -1333,7 +1341,7 @@ export function MarkdownPreview({
       dir="auto"
       ref={containerRef}
       dangerouslySetInnerHTML={{
-        __html: sanitizePreviewHtml(html),
+        __html: previewPurifier.sanitize(html, PREVIEW_SANITIZE_OPTIONS),
       }}
       onClick={(event) => {
         onDirectInteractionRef.current?.();

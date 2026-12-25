@@ -772,8 +772,15 @@ export async function renameEntry(
     rethrowCreateCollision(error, newName);
   }
   forgetPath(oldPath);
-  await loadChildren(parent);
-  await syncRecentNotesWidget(root);
+  try {
+    await loadChildren(parent);
+    await syncRecentNotesWidget(root);
+  } catch (error) {
+    console.warn(
+      "Refresh after rename failed",
+      error instanceof Error ? error.name : "error",
+    );
+  }
   return newPath;
 }
 

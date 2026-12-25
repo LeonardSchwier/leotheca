@@ -27,7 +27,15 @@ vi.mock("../workspace/tauriBridge", () => ({
   listDir: vi.fn(),
   readTextFile,
   writeWorkspaceBinaryFile,
+  setStatusBarAppearance: vi.fn(async () => {}),
 }));
+
+window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+  matches: false,
+  media: query,
+  addEventListener: vi.fn(),
+  removeEventListener: vi.fn(),
+})) as unknown as typeof window.matchMedia;
 
 afterEach(() => {
   cleanup();
@@ -514,6 +522,83 @@ describe("MarkdownEditor: reusing the editor view across a file switch", () => {
     await vi.waitFor(() => expect(writeWorkspaceBinaryFile).toHaveBeenCalled());
 
     expect(writeWorkspaceBinaryFile.mock.calls[0][1]).toMatch(/^folderB\//);
+  });
+});
+
+describe("MarkdownEditor: image paste while the user moves on", () => {
+  async function pasteThen(move: "tab" | "unmount" | "type") {
+    let finishWrite = () => {};
+    writeWorkspaceBinaryFile.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (finishWrite = resolve)),
+    );
+    readTextFile.mockResolvedValue("first note");
+    const onChangeA = vi.fn();
+    const onChangeB = vi.fn();
+    const props = baseEditorProps();
+    const rendered = render(
+      <MarkdownEditor
+        {...props}
+        path="/vault/a.md"
+        value="first note"
+        onChange={onChangeA}
+      />,
+    );
+    const view = editorView(rendered.container);
+    view.dispatch({ selection: { anchor: 5 } });
+    const file = new File([new Uint8Array([1])], "pic.png", {
+      type: "image/png",
+    });
+    fireEvent.paste(view.contentDOM, {
+      clipboardData: {
+        items: [{ type: "image/png", getAsFile: () => file }],
+      },
+    });
+    await vi.waitFor(() => expect(writeWorkspaceBinaryFile).toHaveBeenCalled());
+    if (move === "tab")
+      rendered.rerender(
+        <MarkdownEditor
+          {...props}
+          path="/vault/b.md"
+          value="second note"
+          onChange={onChangeB}
+        />,
+      );
+    if (move === "unmount") rendered.unmount();
+    if (move === "type")
+      view.dispatch({ changes: { from: 0, insert: "new " } });
+    finishWrite();
+    return { view, onChangeA, onChangeB };
+  }
+
+  const inserted = /^first!\[\]\(pic-\w+\.png\) note$/;
+
+  it("inserts into the note that was active at the paste after a tab change", async () => {
+    writeWorkspaceBinaryFile.mockClear();
+    const { view, onChangeA, onChangeB } = await pasteThen("tab");
+
+    await vi.waitFor(() => expect(onChangeA).toHaveBeenCalled(), 5000);
+    expect(onChangeA.mock.calls.at(-1)?.[0]).toMatch(inserted);
+    expect(onChangeB).not.toHaveBeenCalled();
+    expect(view.state.doc.toString()).toBe("second note");
+  });
+
+  it("inserts into the note after its editor was closed", async () => {
+    writeWorkspaceBinaryFile.mockClear();
+    const { onChangeA } = await pasteThen("unmount");
+
+    await vi.waitFor(() => expect(onChangeA).toHaveBeenCalled(), 5000);
+    expect(onChangeA.mock.calls.at(-1)?.[0]).toMatch(inserted);
+  });
+
+  it("keeps the paste position when text is typed before it", async () => {
+    writeWorkspaceBinaryFile.mockClear();
+    const { view } = await pasteThen("type");
+
+    await vi.waitFor(() =>
+      expect(view.state.doc.toString()).toMatch(
+        /^new first!\[\]\(pic-\w+\.png\) note$/,
+      ),
+    );
   });
 });
 

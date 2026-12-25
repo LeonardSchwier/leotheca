@@ -6,6 +6,7 @@ import {
   updateFavoritesWidget,
   writeWorkspaceTextFile,
 } from "../workspace/tauriBridge";
+import { movedPath } from "../workspace/paths";
 import { workspaceTransitions } from "../workspace/workspaceTransition";
 import type { Bookmark } from "./types";
 
@@ -79,6 +80,49 @@ function saveBookmarks(throughCorrupted = false): Promise<void> {
       ".leotheca/bookmarks.json",
       JSON.stringify(bookmarks.value, null, 2),
     );
+  });
+  bookmarksWriteTail = write.then(
+    () => undefined,
+    () => undefined,
+  );
+  return write;
+}
+
+function movedBookmark<T>(entry: T, oldPath: string, newPath: string): T {
+  if (!isValidBookmark(entry) || entry.kind !== "file") return entry;
+  const path = movedPath(entry.path, oldPath, newPath);
+  return path === null ? entry : { ...entry, path };
+}
+
+export function moveBookmarkPaths(
+  root: string,
+  oldPath: string,
+  newPath: string,
+): Promise<void> {
+  const write = bookmarksWriteTail.then(async () => {
+    let raw: string;
+    try {
+      raw = await readTextFile(bookmarksPath(root));
+    } catch (error) {
+      if (isMissingFileError(error)) return;
+      throw error;
+    }
+    const stored: unknown = JSON.parse(raw);
+    if (!Array.isArray(stored)) throw new Error("Bookmarks are not a list");
+    const moved = stored.map((entry: unknown) =>
+      movedBookmark(entry, oldPath, newPath),
+    );
+    if (moved.every((entry, index) => entry === stored[index])) return;
+    await writeWorkspaceTextFile(
+      root,
+      ".leotheca/bookmarks.json",
+      JSON.stringify(moved, null, 2),
+    );
+    if (loadedRoot === root) {
+      bookmarks.value = bookmarks.value.map((bookmark) =>
+        movedBookmark(bookmark, oldPath, newPath),
+      );
+    }
   });
   bookmarksWriteTail = write.then(
     () => undefined,

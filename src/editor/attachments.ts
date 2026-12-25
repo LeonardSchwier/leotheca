@@ -1,4 +1,5 @@
 import { dirname, relativePathBetween } from "../workspace/paths";
+import { minimalChange } from "./textDiff";
 import { writeWorkspaceBinaryFile } from "../workspace/tauriBridge";
 
 const EXTENSION_BY_MIME: Record<string, string> = {
@@ -130,4 +131,15 @@ export async function attachmentsInsertText(
   return relativeLinks
     .map((link) => `![](${encodeLinkDestination(link)})`)
     .join("\n");
+}
+
+export function positionAfterEdits(
+  before: string,
+  after: string,
+  position: number,
+): number {
+  const { from, to, insert } = minimalChange(before, after);
+  if (position <= from) return position;
+  if (position >= to) return position + insert.length - (to - from);
+  return from + insert.length;
 }

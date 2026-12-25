@@ -442,7 +442,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
         return JSON.stringify({
-          version: 9,
+          version: 10,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -455,6 +455,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
               frontmatterProperties: [],
               wikiLinks: [],
               headings: [],
+              markdownTargets: [],
               blocks: [],
             },
           },
@@ -533,7 +534,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
         return JSON.stringify({
-          version: 9,
+          version: 10,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -574,7 +575,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
         return JSON.stringify({
-          version: 9,
+          version: 10,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -618,7 +619,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
         return JSON.stringify({
-          version: 9,
+          version: 10,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -631,6 +632,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
               frontmatterProperties: [],
               wikiLinks: [],
               headings: [],
+              markdownTargets: [],
               blocks: [],
             },
             "/workspace/b.md": {
@@ -644,6 +646,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
               frontmatterProperties: [],
               wikiLinks: [],
               headings: [],
+              markdownTargets: [],
               blocks: [],
             },
           },
@@ -689,7 +692,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     ]);
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
-        return JSON.stringify({ version: 9, entries: ["not", "a", "record"] });
+        return JSON.stringify({ version: 10, entries: ["not", "a", "record"] });
       }
       return "[[c]]";
     });
@@ -722,7 +725,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     expect(savedRoot).toBe("/workspace");
     expect(savedRelativePath).toBe(CACHE_RELATIVE_PATH);
     const saved = JSON.parse(savedContent);
-    expect(saved.version).toBe(9);
+    expect(saved.version).toBe(10);
     expect(saved.entries["/workspace/a.md"]).toEqual({
       mtime: 1000,
       size: 5,
@@ -746,6 +749,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
         },
       ],
       headings: [],
+      markdownTargets: [],
       blocks: [],
     });
   });
@@ -1328,7 +1332,7 @@ describe("F09 Phase 1: mtime and frontmatter property indexing", () => {
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
         return JSON.stringify({
-          version: 9,
+          version: 10,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -1341,6 +1345,7 @@ describe("F09 Phase 1: mtime and frontmatter property indexing", () => {
               frontmatterProperties: [{ kind: "scalar", key: "x" }],
               wikiLinks: [],
               headings: [],
+              markdownTargets: [],
               blocks: [],
             },
           },
@@ -1523,7 +1528,7 @@ describe("rebuildLinkIndex: wikiLinksByPath/headingsByPath (F03 Phase 1)", () =>
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
         return JSON.stringify({
-          version: 9,
+          version: 10,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -1536,6 +1541,7 @@ describe("rebuildLinkIndex: wikiLinksByPath/headingsByPath (F03 Phase 1)", () =>
               frontmatterProperties: [],
               wikiLinks: [{ kind: "link", raw: "[[b]]", noteTarget: "b" }],
               headings: [],
+              markdownTargets: [],
               blocks: [],
             },
           },
@@ -1563,7 +1569,7 @@ describe("rebuildLinkIndex: wikiLinksByPath/headingsByPath (F03 Phase 1)", () =>
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
         return JSON.stringify({
-          version: 9,
+          version: 10,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -1593,6 +1599,7 @@ describe("rebuildLinkIndex: wikiLinksByPath/headingsByPath (F03 Phase 1)", () =>
                   childIndexes: [],
                 },
               ],
+              markdownTargets: [],
               blocks: [],
             },
           },
@@ -1728,7 +1735,7 @@ describe("rebuildLinkIndex: blocksByPath (F04 Phase 5c)", () => {
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
         return JSON.stringify({
-          version: 9,
+          version: 10,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -1741,6 +1748,7 @@ describe("rebuildLinkIndex: blocksByPath (F04 Phase 5c)", () => {
               frontmatterProperties: [],
               wikiLinks: [],
               headings: [],
+              markdownTargets: [],
               blocks: [
                 {
                   id: "x",

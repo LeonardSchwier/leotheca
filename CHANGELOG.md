@@ -15,6 +15,12 @@
 - **Web and mail links open on the desktop**: A click on such a link in the preview opens your browser or mail program.
 - **Open the folder of a single note**: "Open containing folder as a workspace" works for a note that you opened from outside. Relative paths and `file://` addresses are accepted when you open a note from a terminal or file manager.
 - **Smoother file operations**: Large file operations on the desktop no longer block the window, and the app refuses to rename or delete the workspace folder itself.
+- **Renaming a folder keeps the links**: Links to, from and between the notes of a renamed folder are updated, with the same preview as for a note.
+- **Renames find all links**: Notes that have only Markdown links to the renamed note are updated too, and an embedded note stays embedded. If the rename fails, the links are put back.
+- **Bookmarks and collections follow a rename**: Bookmarks and the folder and path filters of collections point to the new name.
+- **Pasted images land in the right note**: An image goes into the note where you pasted it, also if you change the tab while it is saved.
+- **Notes cannot cover the app window**: Styles in a note can change colours, spacing and size, but can no longer place content over the whole window.
+- **Diagram labels are back**: Flowcharts, class diagrams and state diagrams show their text again.
 - **Linux AppImage opens links and files**: The desktop entry in the AppImage now passes the clicked `leotheca://` link or note to the app. Before, the app started without it.
 - **PDF images use the matching decoders**: The bundled decoders for JPEG 2000 and JBIG2 images in PDF files now have the same version as the PDF viewer, and their licence texts are complete.
 - **Safer file handling on desktop**: A crafted path with `..` behind a folder that does not exist can no longer write outside the workspace. Renaming, trashing or deleting a symlinked note now affects the link and not the note it points to, and the workspace folder itself can no longer be deleted or renamed this way. Moving to the trash is refused when `.trash` points outside the workspace. Saving flushes to disk before it replaces a note, keeps the file's permissions, writes through a symlinked note, leaves no temporary file behind after a failure and works for very long file names. Search, statistics and file lists no longer follow symlinked folders (the link is still listed) and no longer fail because of one unreadable subfolder. The export and open-file dialogs no longer block the app.

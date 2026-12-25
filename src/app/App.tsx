@@ -1,4 +1,10 @@
-import { batch, computed, effect, signal, useSignal } from "@preact/signals";
+import {
+  batch,
+  computed,
+  signal,
+  useSignal,
+  useSignalEffect,
+} from "@preact/signals";
 import {
   useCallback,
   useEffect,
@@ -409,12 +415,12 @@ export function App() {
     }
   }, []);
 
-  effect(() => {
+  useSignalEffect(() => {
     if (bookmarksOpen.value && workspacePath.value)
       void loadBookmarks(workspacePath.value);
   });
 
-  effect(() => {
+  useSignalEffect(() => {
     if (
       collectionsOpen.value &&
       workspaceSettings.value.collectionsEnabled &&
@@ -423,7 +429,7 @@ export function App() {
       void loadCollections(workspacePath.value);
   });
 
-  effect(() => {
+  useSignalEffect(() => {
     const root = document.documentElement;
     if (!workspacePath.value || !workspaceSettings.value.themesEnabled) {
       root.removeAttribute("data-accent");

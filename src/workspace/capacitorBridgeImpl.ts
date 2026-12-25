@@ -4,7 +4,6 @@ import { Style, StatusBar } from "@capacitor/status-bar";
 import { registerPlugin } from "@capacitor/core";
 import type { FsEntry } from "./types";
 import type { WorkspaceStats } from "../settings/VaultStatsPanel";
-import { mapWithConcurrency } from "./concurrency";
 import { buildPrintDocument } from "../export/printNote";
 import { buildExportDocument } from "../export/exportNoteHtml";
 
@@ -189,46 +188,82 @@ function pathBasename(path: string): string {
 
 const pathToUri = new Map<string, string>();
 
-interface WalkCacheEntry {
+interface CachedWalk<T> {
   timestamp: number;
-  allFiles: NativeFile[] | null;
-  markdownFiles: NativeMarkdownFile[] | null;
-  allEntries: NativeAllEntry[] | null;
+  items: T[];
 }
 
-const walkCache = new Map<string, WalkCacheEntry>();
-const WALK_CACHE_TTL_MS = 30_000;
+interface WalkedItem {
+  relativePath: string;
+  uri: string;
+}
 
-function getWalkCache(rootPath: string): WalkCacheEntry | null {
-  const entry = walkCache.get(rootPath);
+const allFilesCache = new Map<string, CachedWalk<NativeFile>>();
+const markdownFilesCache = new Map<string, CachedWalk<NativeMarkdownFile>>();
+const allEntriesCache = new Map<string, CachedWalk<NativeAllEntry>>();
+const WALK_CACHE_TTL_MS = 30_000;
+let walkGeneration = 0;
+
+function invalidateWalkCache(): void {
+  walkGeneration++;
+  allFilesCache.clear();
+  markdownFilesCache.clear();
+  allEntriesCache.clear();
+}
+
+async function mutateWorkspace<T>(mutation: () => Promise<T>): Promise<T> {
+  invalidateWalkCache();
+  try {
+    return await mutation();
+  } finally {
+    invalidateWalkCache();
+  }
+}
+
+function getCachedWalk<T>(
+  cache: Map<string, CachedWalk<T>>,
+  rootPath: string,
+): T[] | null {
+  const entry = cache.get(rootPath);
   if (!entry) return null;
   if (Date.now() - entry.timestamp > WALK_CACHE_TTL_MS) {
-    walkCache.delete(rootPath);
+    cache.delete(rootPath);
     return null;
   }
-  return entry;
+  return entry.items;
 }
 
-function setWalkCache(
-  rootPath: string,
-  allFiles: NativeFile[] | null,
-  markdownFiles: NativeMarkdownFile[] | null,
-  allEntries: NativeAllEntry[] | null,
-): void {
-  const entry = getWalkCache(rootPath);
-  if (entry) {
-    entry.timestamp = Date.now();
-    if (allFiles !== null) entry.allFiles = allFiles;
-    if (markdownFiles !== null) entry.markdownFiles = markdownFiles;
-    if (allEntries !== null) entry.allEntries = allEntries;
-  } else {
-    walkCache.set(rootPath, {
-      timestamp: Date.now(),
-      allFiles,
-      markdownFiles,
-      allEntries,
-    });
+function rememberUris(rootPath: string, items: WalkedItem[]): void {
+  for (const { relativePath, uri } of items) {
+    pathToUri.set(`${rootPath}/${relativePath}`, uri);
   }
+}
+
+async function walkThroughCache<T extends WalkedItem>(
+  cache: Map<string, CachedWalk<T>>,
+  rootPath: string,
+  walk: () => Promise<T[]>,
+): Promise<T[]> {
+  const cached = getCachedWalk(cache, rootPath);
+  if (cached) {
+    rememberUris(rootPath, cached);
+    return cached;
+  }
+  const generation = walkGeneration;
+  const items = await walk();
+  if (generation === walkGeneration) {
+    cache.set(rootPath, { timestamp: Date.now(), items });
+    rememberUris(rootPath, items);
+  }
+  return items;
+}
+
+function toFileEntry(
+  rootPath: string,
+  { relativePath, mtime, size }: NativeFile,
+): FsEntry {
+  const path = `${rootPath}/${relativePath}`;
+  return { name: pathBasename(path), path, isDir: false, mtime, size };
 }
 
 function isUriCacheSubtree(path: string, root: string): boolean {
@@ -270,7 +305,9 @@ async function ensureDirUri(path: string): Promise<string> {
     pathToUri.set(path, existing.uri);
     return existing.uri;
   }
-  const created = await FolderAccess.createDir({ parentUri, name });
+  const created = await mutateWorkspace(() =>
+    FolderAccess.createDir({ parentUri, name }),
+  );
   pathToUri.set(path, created.uri);
   return created.uri;
 }
@@ -284,7 +321,7 @@ export async function pickWorkspaceFolder(): Promise<{
   if (!result.uri) return null;
   pathToUri.clear();
   pathToUri.set(WORKSPACE_ROOT, result.uri);
-  walkCache.clear();
+  invalidateWalkCache();
   return {
     path: WORKSPACE_ROOT,
     token: result.uri,
@@ -299,7 +336,7 @@ export async function restoreWorkspaceAccess(
   if (path === WORKSPACE_ROOT && token) {
     pathToUri.clear();
     pathToUri.set(WORKSPACE_ROOT, token);
-    walkCache.clear();
+    invalidateWalkCache();
   }
 }
 
@@ -376,16 +413,16 @@ export async function writeTextFile(
   if (isWorkspacePath(path)) {
     const existingUri = pathToUri.get(path);
     if (existingUri) {
-      await FolderAccess.writeTextFile({ uri: existingUri, contents });
+      await mutateWorkspace(() =>
+        FolderAccess.writeTextFile({ uri: existingUri, contents }),
+      );
       return;
     }
     const parentUri = await ensureDirUri(pathDirname(path));
     const name = pathBasename(path);
-    const created = await FolderAccess.writeTextFile({
-      parentUri,
-      name,
-      contents,
-    });
+    const created = await mutateWorkspace(() =>
+      FolderAccess.writeTextFile({ parentUri, name, contents }),
+    );
     pathToUri.set(path, created.uri);
     return;
   }
@@ -425,16 +462,16 @@ export async function writeBinaryFile(
   if (isWorkspacePath(path)) {
     const existingUri = pathToUri.get(path);
     if (existingUri) {
-      await FolderAccess.writeBinaryFile({ uri: existingUri, base64Data });
+      await mutateWorkspace(() =>
+        FolderAccess.writeBinaryFile({ uri: existingUri, base64Data }),
+      );
       return;
     }
     const parentUri = await ensureDirUri(pathDirname(path));
     const name = pathBasename(path);
-    const created = await FolderAccess.writeBinaryFile({
-      parentUri,
-      name,
-      base64Data,
-    });
+    const created = await mutateWorkspace(() =>
+      FolderAccess.writeBinaryFile({ parentUri, name, base64Data }),
+    );
     pathToUri.set(path, created.uri);
     return;
   }
@@ -462,7 +499,9 @@ export async function renamePath(from: string, to: string): Promise<void> {
   const uri = await resolveUri(from);
   const newName = pathBasename(to);
   try {
-    const renamed = await FolderAccess.renamePath({ uri, newName });
+    const renamed = await mutateWorkspace(() =>
+      FolderAccess.renamePath({ uri, newName }),
+    );
     evictUriSubtree(from);
     evictUriSubtree(to);
     pathToUri.set(to, renamed.uri);
@@ -494,28 +533,54 @@ export async function trashPath(
   const trashTargetPath = `${trashParentPath}/${finalName}`;
   const sourceUri = await resolveUri(path);
   const sourceParentUri = await resolveUri(pathDirname(path));
+  const moveToTrash = (uri: string) =>
+    mutateWorkspace(() =>
+      FolderAccess.movePath({
+        uri,
+        fromParentUri: sourceParentUri,
+        toParentUri: trashParentUri,
+      }),
+    );
   try {
-    const moved = await FolderAccess.movePath({
-      uri: sourceUri,
-      fromParentUri: sourceParentUri,
-      toParentUri: trashParentUri,
-    });
-    if (finalName !== name) {
-      await FolderAccess.renamePath({ uri: moved.uri, newName: finalName });
+    if (finalName === name) {
+      await moveToTrash(sourceUri);
+      return;
     }
+    const renamed = await mutateWorkspace(() =>
+      FolderAccess.renamePath({ uri: sourceUri, newName: finalName }),
+    );
+    try {
+      await moveToTrash(renamed.uri);
+    } catch (error) {
+      await restoreNameAfterFailedTrash(renamed.uri, name, finalName);
+      throw error;
+    }
+  } finally {
     evictUriSubtree(path);
     evictUriSubtree(trashTargetPath);
-  } catch (error) {
-    evictUriSubtree(path);
-    evictUriSubtree(trashTargetPath);
-    throw error;
+  }
+}
+
+async function restoreNameAfterFailedTrash(
+  uri: string,
+  originalName: string,
+  currentName: string,
+): Promise<void> {
+  try {
+    await mutateWorkspace(() =>
+      FolderAccess.renamePath({ uri, newName: originalName }),
+    );
+  } catch {
+    throw new Error(
+      `"${originalName}" could not be moved to the trash and is now named "${currentName}".`,
+    );
   }
 }
 
 export async function deletePathPermanent(path: string): Promise<void> {
   const uri = await resolveUri(path);
   try {
-    await FolderAccess.deletePath({ uri });
+    await mutateWorkspace(() => FolderAccess.deletePath({ uri }));
     evictUriSubtree(path);
   } catch (error) {
     evictUriSubtree(path);
@@ -546,11 +611,13 @@ export async function createWorkspaceTextFileNew(
 ): Promise<void> {
   const path = `${workspaceRoot}/${relativePath}`;
   const parentUri = await ensureDirUri(pathDirname(path));
-  const created = await FolderAccess.createTextFileNew({
-    parentUri,
-    name: pathBasename(path),
-    contents,
-  });
+  const created = await mutateWorkspace(() =>
+    FolderAccess.createTextFileNew({
+      parentUri,
+      name: pathBasename(path),
+      contents,
+    }),
+  );
   pathToUri.set(path, created.uri);
 }
 
@@ -561,11 +628,13 @@ export async function createWorkspaceBinaryFileNew(
 ): Promise<void> {
   const path = `${workspaceRoot}/${relativePath}`;
   const parentUri = await ensureDirUri(pathDirname(path));
-  const created = await FolderAccess.createBinaryFileNew({
-    parentUri,
-    name: pathBasename(path),
-    base64Data: bytesToBase64(data),
-  });
+  const created = await mutateWorkspace(() =>
+    FolderAccess.createBinaryFileNew({
+      parentUri,
+      name: pathBasename(path),
+      base64Data: bytesToBase64(data),
+    }),
+  );
   pathToUri.set(path, created.uri);
 }
 
@@ -582,10 +651,9 @@ export async function createWorkspaceDirNew(
 ): Promise<void> {
   const path = `${workspaceRoot}/${relativePath}`;
   const parentUri = await ensureDirUri(pathDirname(path));
-  const created = await FolderAccess.createDirNew({
-    parentUri,
-    name: pathBasename(path),
-  });
+  const created = await mutateWorkspace(() =>
+    FolderAccess.createDirNew({ parentUri, name: pathBasename(path) }),
+  );
   pathToUri.set(path, created.uri);
 }
 
@@ -607,11 +675,13 @@ export async function renameWorkspacePathNoReplace(
   const uri = await resolveUri(fromPath);
   const parentUri = await resolveUri(pathDirname(fromPath));
   try {
-    const renamed = await FolderAccess.renamePathNoReplace({
-      uri,
-      parentUri,
-      newName: pathBasename(toPath),
-    });
+    const renamed = await mutateWorkspace(() =>
+      FolderAccess.renamePathNoReplace({
+        uri,
+        parentUri,
+        newName: pathBasename(toPath),
+      }),
+    );
     evictUriSubtree(fromPath);
     evictUriSubtree(toPath);
     pathToUri.set(toPath, renamed.uri);
@@ -653,30 +723,20 @@ export async function findMarkdownFiles(
   rootPath: string,
   deps: { walk: typeof walkWorkspace } = { walk: walkWorkspace },
 ): Promise<FsEntry[]> {
-  const cached = getWalkCache(rootPath);
-  if (cached?.allFiles) {
-    const markdownFiles = cached.allFiles.filter((f) =>
-      f.relativePath.endsWith(".md"),
+  const cachedFiles = getCachedWalk(allFilesCache, rootPath);
+  if (cachedFiles) {
+    const markdownFiles = cachedFiles.filter((f) =>
+      f.relativePath.toLowerCase().endsWith(".md"),
     );
-    return markdownFiles.map(({ relativePath, uri, mtime, size }) => {
-      const path = `${rootPath}/${relativePath}`;
-      pathToUri.set(path, uri);
-      return { name: pathBasename(path), path, isDir: false, mtime, size };
-    });
+    rememberUris(rootPath, markdownFiles);
+    return markdownFiles.map((f) => toFileEntry(rootPath, f));
   }
-  const { markdownFiles } = await deps.walk(rootPath);
-  const allFilesResult = markdownFiles.map((f) => ({
-    relativePath: f.relativePath,
-    uri: f.uri,
-    mtime: f.mtime,
-    size: f.size,
-  }));
-  setWalkCache(rootPath, allFilesResult, markdownFiles, null);
-  return markdownFiles.map(({ relativePath, uri, mtime, size }) => {
-    const path = `${rootPath}/${relativePath}`;
-    pathToUri.set(path, uri);
-    return { name: pathBasename(path), path, isDir: false, mtime, size };
-  });
+  const files = await walkThroughCache(
+    markdownFilesCache,
+    rootPath,
+    async () => (await deps.walk(rootPath)).markdownFiles,
+  );
+  return files.map((f) => toFileEntry(rootPath, f));
 }
 
 async function walkWorkspaceAllFiles(
@@ -692,21 +752,12 @@ export async function findAllFiles(
     walk: walkWorkspaceAllFiles,
   },
 ): Promise<FsEntry[]> {
-  const cached = getWalkCache(rootPath);
-  if (cached?.allFiles) {
-    return cached.allFiles.map(({ relativePath, uri, mtime, size }) => {
-      const path = `${rootPath}/${relativePath}`;
-      pathToUri.set(path, uri);
-      return { name: pathBasename(path), path, isDir: false, mtime, size };
-    });
-  }
-  const { files } = await deps.walk(rootPath);
-  setWalkCache(rootPath, files, cached?.markdownFiles ?? null, null);
-  return files.map(({ relativePath, uri, mtime, size }) => {
-    const path = `${rootPath}/${relativePath}`;
-    pathToUri.set(path, uri);
-    return { name: pathBasename(path), path, isDir: false, mtime, size };
-  });
+  const files = await walkThroughCache(
+    allFilesCache,
+    rootPath,
+    async () => (await deps.walk(rootPath)).files,
+  );
+  return files.map((f) => toFileEntry(rootPath, f));
 }
 
 async function walkWorkspaceAllEntries(
@@ -722,44 +773,63 @@ export async function findAllEntries(
     walk: walkWorkspaceAllEntries,
   },
 ): Promise<FsEntry[]> {
-  const cached = getWalkCache(rootPath);
-  if (cached?.allEntries) {
-    return cached.allEntries.map(({ relativePath, uri, isDir, mtime }) => {
-      const path = `${rootPath}/${relativePath}`;
-      pathToUri.set(path, uri);
-      return { name: pathBasename(path), path, isDir, mtime };
-    });
-  }
-  const { entries } = await deps.walk(rootPath);
-  setWalkCache(rootPath, null, null, entries);
-  return entries.map(({ relativePath, uri, isDir, mtime }) => {
+  const entries = await walkThroughCache(
+    allEntriesCache,
+    rootPath,
+    async () => (await deps.walk(rootPath)).entries,
+  );
+  return entries.map(({ relativePath, isDir, mtime }) => {
     const path = `${rootPath}/${relativePath}`;
-    pathToUri.set(path, uri);
     return { name: pathBasename(path), path, isDir, mtime };
   });
 }
 
-const WORKSPACE_STATS_READ_CONCURRENCY = 8;
+const STATS_BATCH_MAX_BYTES = 8 * 1024 * 1024;
+const STATS_BATCH_MAX_FILES = 40;
+const STATS_UNKNOWN_FILE_BYTES = 4 * 1024 * 1024;
+
+function batchForReading(files: NativeMarkdownFile[]): NativeMarkdownFile[][] {
+  const batches: NativeMarkdownFile[][] = [];
+  let batch: NativeMarkdownFile[] = [];
+  let batchBytes = 0;
+  for (const file of files) {
+    const size = file.size ?? STATS_UNKNOWN_FILE_BYTES;
+    if (
+      batch.length === STATS_BATCH_MAX_FILES ||
+      (batch.length > 0 && batchBytes + size >= STATS_BATCH_MAX_BYTES)
+    ) {
+      batches.push(batch);
+      batch = [];
+      batchBytes = 0;
+    }
+    batch.push(file);
+    batchBytes += size;
+  }
+  if (batch.length > 0) batches.push(batch);
+  return batches;
+}
 
 export async function getWorkspaceStats(
   rootPath: string,
-  deps: { walk: typeof walkWorkspace; readTextFile: typeof readTextFile } = {
+  deps: {
+    walk: typeof walkWorkspace;
+    readTextFilesBatch: typeof readTextFilesBatch;
+  } = {
     walk: walkWorkspace,
-    readTextFile,
+    readTextFilesBatch,
   },
 ): Promise<WorkspaceStats> {
   const { markdownFiles, folderCount, imageCount } = await deps.walk(rootPath);
+  rememberUris(rootPath, markdownFiles);
   let totalNoteLines = 0;
-  await mapWithConcurrency(
-    markdownFiles,
-    WORKSPACE_STATS_READ_CONCURRENCY,
-    async (note) => {
-      const contents = await deps.readTextFile(
-        `${rootPath}/${note.relativePath}`,
-      );
-      totalNoteLines += contents.length === 0 ? 0 : contents.split("\n").length;
-    },
-  );
+  for (const batch of batchForReading(markdownFiles)) {
+    const contents = await deps.readTextFilesBatch(
+      batch.map((note) => `${rootPath}/${note.relativePath}`),
+    );
+    for (const content of contents) {
+      if (content) totalNoteLines += content.split("\n").length;
+    }
+  }
   return {
     folderCount,
     noteCount: markdownFiles.length,

@@ -1,5 +1,10 @@
 package com.leonardschwier.leotheca;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
+
 /**
  * Pure (no android.* imports) decisions made at the native boundary, kept in
  * one class so JVM unit tests can exercise them without Robolectric.
@@ -82,5 +87,14 @@ final class NativeBoundaryPolicy {
      */
     static String charSequenceToString(CharSequence value) {
         return value == null ? null : value.toString();
+    }
+
+    static String decodeUtf8Strict(byte[] bytes) throws CharacterCodingException {
+        return StandardCharsets.UTF_8
+            .newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+            .decode(ByteBuffer.wrap(bytes))
+            .toString();
     }
 }

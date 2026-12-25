@@ -258,11 +258,6 @@
       "count": 1
     }
   },
-  "src/workspace/capacitorBridgeImpl.test.ts": {
-    "no-restricted-globals": {
-      "count": 1
-    }
-  },
   "src/workspace/fileTreeStore.ts": {
     "no-restricted-globals": {
       "count": 1

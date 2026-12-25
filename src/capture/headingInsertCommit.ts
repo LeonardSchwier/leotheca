@@ -1,5 +1,6 @@
 import { readTextFile, writeWorkspaceTextFile } from "../workspace/tauriBridge";
 import { insertUnderHeading } from "../headingInsert";
+import { isMissingFileError } from "../settings/globalConfig";
 
 export interface HeadingInsertCommitOptions {
   path: string;
@@ -25,8 +26,11 @@ export async function headingInsertCommit(
   let existing: string;
   try {
     existing = await readTextFile(path);
-  } catch {
-    throw new Error(`headingInsertCommit: note not found: ${path}`);
+  } catch (error) {
+    if (!isMissingFileError(error)) throw error;
+    throw new Error(`headingInsertCommit: note not found: ${path}`, {
+      cause: error,
+    });
   }
 
   const result = insertUnderHeading({

@@ -11,7 +11,9 @@ describe("appendToInboxNote", () => {
   });
 
   it("creates a new inbox note when file doesn't exist", async () => {
-    mockReadTextFile.mockRejectedValue(new Error("File not found"));
+    mockReadTextFile.mockRejectedValue(
+      new Error("No such file or directory (os error 2)"),
+    );
     mockWriteTextFile.mockResolvedValue(undefined);
 
     vi.doMock("../workspace/tauriBridge", () => ({
@@ -37,6 +39,40 @@ describe("appendToInboxNote", () => {
       expect.stringContaining("Test capture content"),
     );
   });
+
+  it.each([
+    "Permission denied (os error 13)",
+    "File exceeds the maximum readable size",
+  ])(
+    "writes nothing and propagates when reading the inbox fails with %j",
+    async (message) => {
+      const readBinaryFile = vi.fn();
+      const writeWorkspaceBinaryFile = vi.fn();
+      mockReadTextFile.mockRejectedValue(new Error(message));
+
+      vi.resetModules();
+      vi.doMock("../workspace/tauriBridge", () => ({
+        readTextFile: mockReadTextFile,
+        writeTextFile: mockWriteTextFile,
+        listDir: vi.fn(async () => []),
+        readBinaryFile,
+        writeWorkspaceBinaryFile,
+      }));
+
+      const { appendToInboxNote } = await import("./captureCommit");
+
+      await expect(
+        appendToInboxNote({
+          inboxNotePath: "/workspace/Inbox.md",
+          content: "New capture content",
+          attachments: [{ fileName: "a.png", filePath: "/tmp/a.png" } as never],
+        }),
+      ).rejects.toThrow(message);
+
+      expect(mockWriteTextFile).not.toHaveBeenCalled();
+      expect(writeWorkspaceBinaryFile).not.toHaveBeenCalled();
+    },
+  );
 
   it("appends to existing inbox note with LF line endings", async () => {
     const existingContent = "# Inbox\n\nSome existing content";
@@ -565,7 +601,7 @@ describe("verbatim (template-shaped) captures", () => {
 
   it("append without verbatim keeps the built-in header (regression)", async () => {
     const { appendToInboxNote, readTextFile, writeTextFile } = await load();
-    readTextFile.mockRejectedValue(new Error("missing"));
+    readTextFile.mockRejectedValue(new Error('"Inbox.md" was not found.'));
     await appendToInboxNote({
       inboxNotePath: "/workspace/Inbox.md",
       content: "plain",

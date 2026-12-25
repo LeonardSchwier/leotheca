@@ -360,6 +360,54 @@ describe("editor-layout persistence", () => {
   });
 });
 
+describe("an unreadable last active note", () => {
+  it("still opens the workspace and the other pinned tabs", async () => {
+    workspacePath.value = null;
+    settingsLoaded.value = false;
+    closeAllTabs();
+    vi.clearAllMocks();
+    readTextFile.mockImplementation(async (path) => {
+      if (path === "/config/config.json") {
+        return JSON.stringify({
+          lastWorkspacePath: "/workspaceA",
+          theme: "system",
+        });
+      }
+      if (path === "/workspaceA/.leotheca/settings.json") {
+        return JSON.stringify({
+          ...DEFAULT_WORKSPACE_SETTINGS,
+          lastOpenPaths: ["/workspaceA/latin1.md", "/workspaceA/pinned.md"],
+          lastActivePath: "/workspaceA/latin1.md",
+          editorLayout: {
+            activeGroupId: "primary",
+            splitEnabled: false,
+            preferredRatio: 0.5,
+            compactVisibleGroupId: "primary",
+            groups: {
+              primary: {
+                id: "primary",
+                tabPaths: ["/workspaceA/latin1.md", "/workspaceA/pinned.md"],
+                pinnedPaths: ["/workspaceA/pinned.md"],
+                activePath: "/workspaceA/latin1.md",
+                viewMode: "source",
+              },
+            },
+          },
+        });
+      }
+      if (path === "/workspaceA/pinned.md") return "pinned note";
+      throw new Error("File is not valid UTF-8");
+    });
+
+    await initSettings();
+
+    expect(workspacePath.value).toBe("/workspaceA");
+    expect(openTabs.value.map((tab) => tab.path)).toEqual([
+      "/workspaceA/pinned.md",
+    ]);
+  });
+});
+
 describe("settings hydration", () => {
   it("does not persist default tabs before restored workspace settings are loaded", async () => {
     vi.clearAllMocks();

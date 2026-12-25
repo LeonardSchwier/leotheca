@@ -61,6 +61,28 @@ describe("wikilink index", () => {
     ).toEqual(["Note Name", "another note"]);
   });
 
+  it.each([
+    "[[Target|label]]",
+    "[[Target#Heading]]",
+    "[[Target#^block]]",
+    "![[Target#Heading|label]]",
+  ])("counts %s as a backlink of the target", async (link) => {
+    findMarkdownFiles.mockResolvedValue([
+      { name: "Source.md", path: "/workspace/Source.md", isDir: false },
+      { name: "Target.md", path: "/workspace/Target.md", isDir: false },
+    ]);
+    readTextFile.mockImplementation(async (path: string) => {
+      if (path === CACHE_PATH) throw new Error("no cache file yet");
+      return path === "/workspace/Source.md" ? `See ${link}.` : "Body";
+    });
+
+    await rebuildLinkIndex("/workspace");
+
+    expect(linkIndex.value.backlinksByPath.get("/workspace/Target.md")).toEqual(
+      ["/workspace/Source.md"],
+    );
+  });
+
   it("indexes case-insensitive links and backlinks", async () => {
     findMarkdownFiles.mockResolvedValue([
       { name: "Alpha.md", path: "/workspace/Alpha.md", isDir: false },
@@ -420,7 +442,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
         return JSON.stringify({
-          version: 8,
+          version: 9,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -511,7 +533,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
         return JSON.stringify({
-          version: 8,
+          version: 9,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -552,7 +574,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
         return JSON.stringify({
-          version: 8,
+          version: 9,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -596,7 +618,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
         return JSON.stringify({
-          version: 8,
+          version: 9,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -667,7 +689,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     ]);
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
-        return JSON.stringify({ version: 8, entries: ["not", "a", "record"] });
+        return JSON.stringify({ version: 9, entries: ["not", "a", "record"] });
       }
       return "[[c]]";
     });
@@ -700,7 +722,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     expect(savedRoot).toBe("/workspace");
     expect(savedRelativePath).toBe(CACHE_RELATIVE_PATH);
     const saved = JSON.parse(savedContent);
-    expect(saved.version).toBe(8);
+    expect(saved.version).toBe(9);
     expect(saved.entries["/workspace/a.md"]).toEqual({
       mtime: 1000,
       size: 5,
@@ -1306,7 +1328,7 @@ describe("F09 Phase 1: mtime and frontmatter property indexing", () => {
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
         return JSON.stringify({
-          version: 8,
+          version: 9,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -1501,7 +1523,7 @@ describe("rebuildLinkIndex: wikiLinksByPath/headingsByPath (F03 Phase 1)", () =>
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
         return JSON.stringify({
-          version: 8,
+          version: 9,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -1541,7 +1563,7 @@ describe("rebuildLinkIndex: wikiLinksByPath/headingsByPath (F03 Phase 1)", () =>
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
         return JSON.stringify({
-          version: 8,
+          version: 9,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -1706,7 +1728,7 @@ describe("rebuildLinkIndex: blocksByPath (F04 Phase 5c)", () => {
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
         return JSON.stringify({
-          version: 8,
+          version: 9,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,

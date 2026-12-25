@@ -395,10 +395,12 @@ export async function initSettings(): Promise<void> {
         }
         const active = lastActivePath ?? lastOpenPaths[0] ?? null;
         if (active) {
-          const content = await readTextFile(active);
           const name = active.split("/").pop() ?? active;
           const kind = classifyWorkspaceResource(active);
-          openOrFocusTab(active, name, content, kind);
+          try {
+            const content = await readTextFile(active);
+            openOrFocusTab(active, name, content, kind);
+          } catch {}
         }
         const pinnedPaths = persistedLayout?.groups.primary.pinnedPaths ?? [];
         for (const path of pinnedPaths) {

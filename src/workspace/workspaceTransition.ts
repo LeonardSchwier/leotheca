@@ -25,7 +25,7 @@ export interface WorkspaceTransitionSteps<T> {
     error: unknown,
     phase: WorkspaceTransitionPhase,
     isCurrent: () => boolean,
-  ) => void;
+  ) => void | Promise<void>;
   afterPublish?: (isCurrent: () => boolean) => Promise<void>;
 }
 
@@ -93,7 +93,7 @@ export function createWorkspaceTransitionCoordinator() {
         phase,
         message: errorMessage(error),
       };
-      steps.publishFailure?.(error, phase, isCurrent);
+      await steps.publishFailure?.(error, phase, isCurrent);
       throw error;
     }
   }

@@ -35,6 +35,10 @@ export interface SaveCoordinator {
   ): Promise<void>;
   resetForSession(currentSession: string | number | null): void;
   retry(session: string | number | null, path: string): Promise<void>;
+  holdPath(
+    session: string | number | null,
+    path: string,
+  ): (renamedPath: string | null) => void;
   getError(session: string | number | null, path: string): string | null;
   hasUnsavedWork(session: string | number | null): boolean;
   entryCount(): number;
@@ -83,6 +87,17 @@ export function createSaveCoordinator(
     return blockedSessions.has(sessionKey(session));
   }
 
+  const heldKeys = new Set<string>();
+
+  function covers(heldKey: string, key: string): boolean {
+    return key === heldKey || key.startsWith(`${heldKey}/`);
+  }
+
+  function isHeld(session: string | number | null, path: string): boolean {
+    const key = makeKey(session, path);
+    return [...heldKeys].some((heldKey) => covers(heldKey, key));
+  }
+
   function getOrCreate(
     session: string | number | null,
     path: string,
@@ -121,7 +136,7 @@ export function createSaveCoordinator(
     entry: SaveEntry,
     revision: number,
   ): void {
-    if (isBlocked(session)) return;
+    if (isBlocked(session) || isHeld(session, path)) return;
     if (entry.timer) clearTimeout(entry.timer);
     entry.timer = setTimeout(() => {
       entry.timer = null;
@@ -138,7 +153,8 @@ export function createSaveCoordinator(
     revision: number,
     bypassBlockGate = false,
   ): Promise<void> {
-    if (!bypassBlockGate && isBlocked(session)) return;
+    if (!bypassBlockGate && (isBlocked(session) || isHeld(session, path)))
+      return;
     entry.inFlight = true;
     entry.inFlightRevision = revision;
     if (!isBlocked(session)) cbs?.onSaveStart?.(path);
@@ -302,6 +318,38 @@ export function createSaveCoordinator(
     await writeRevision(session, path, entry, revision);
   }
 
+  function holdPath(
+    session: string | number | null,
+    path: string,
+  ): (renamedPath: string | null) => void {
+    const heldKey = makeKey(session, path);
+    const prefix = `${sessionKey(session)}::`;
+    const heldEntries = () =>
+      [...entries].filter(([key]) => covers(heldKey, key));
+    const cancelTimer = (entry: SaveEntry) => {
+      if (entry.timer) clearTimeout(entry.timer);
+      entry.timer = null;
+    };
+    heldKeys.add(heldKey);
+    for (const [, entry] of heldEntries()) cancelTimer(entry);
+
+    return (renamedPath) => {
+      heldKeys.delete(heldKey);
+      for (const [key, entry] of heldEntries()) {
+        const heldPath = key.slice(prefix.length);
+        cancelTimer(entry);
+        if (renamedPath !== null) entries.delete(key);
+        if (entry.revision === entry.savedRevision) continue;
+        if (renamedPath === null) {
+          schedule(session, heldPath, entry, entry.revision);
+        } else {
+          const movedPath = renamedPath + heldPath.slice(path.length);
+          change(session, movedPath, entry.latestContent);
+        }
+      }
+    };
+  }
+
   function getError(
     session: string | number | null,
     path: string,
@@ -346,6 +394,7 @@ export function createSaveCoordinator(
     prepareForTransition,
     resetForSession,
     retry,
+    holdPath,
     getError,
     hasUnsavedWork,
     entryCount,

@@ -449,3 +449,47 @@ describe("resetForSession zombie-entry cleanup", () => {
     expect(saves.entryCount()).toBe(1);
   });
 });
+
+describe("save coordinator held paths during a rename", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    writeTextFile.mockReset();
+    writeTextFile.mockResolvedValue();
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it("moves edits of notes under a renamed folder to their new paths", async () => {
+    const saves = createSaveCoordinator();
+    saves.change(1, "/vault/dir/note.md", "before hold");
+    const release = saves.holdPath(1, "/vault/dir");
+    saves.change(1, "/vault/dirty.md", "unrelated");
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(writeTextFile.mock.calls).toEqual([
+      ["/vault/dirty.md", "unrelated"],
+    ]);
+
+    release("/vault/renamed");
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(writeTextFile.mock.calls[1]).toEqual([
+      "/vault/renamed/note.md",
+      "before hold",
+    ]);
+    expect(saves.hasUnsavedWork(1)).toBe(false);
+  });
+
+  it("saves to the old path again when the rename failed", async () => {
+    const saves = createSaveCoordinator();
+    const release = saves.holdPath(1, "/vault/note.md");
+    saves.change(1, "/vault/note.md", "typed");
+    await saves.flush(1, "/vault/note.md");
+    expect(writeTextFile).not.toHaveBeenCalled();
+
+    release(null);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(writeTextFile.mock.calls).toEqual([["/vault/note.md", "typed"]]);
+  });
+});

@@ -501,6 +501,51 @@ async function rollbackOperation(
   }
 }
 
+interface NoteRewrite {
+  path: string;
+  before: string;
+  after: string;
+}
+
+async function prepareNoteRewrites(
+  edits: {
+    path: string;
+    from: number;
+    to: number;
+    oldText: string;
+    newText: string;
+  }[],
+  readNote: (path: string) => Promise<string>,
+): Promise<NoteRewrite[]> {
+  const byPath = new Map<string, typeof edits>();
+  for (const edit of edits) {
+    const existing = byPath.get(edit.path);
+    if (existing) existing.push(edit);
+    else byPath.set(edit.path, [edit]);
+  }
+
+  const rewrites: NoteRewrite[] = [];
+  for (const [path, pathEdits] of byPath) {
+    const before = await readNote(path);
+    let after = before;
+    let untouchedEnd = before.length;
+    for (const edit of [...pathEdits].sort((a, b) => b.from - a.from)) {
+      if (
+        edit.to > untouchedEnd ||
+        before.slice(edit.from, edit.to) !== edit.oldText
+      ) {
+        throw new Error(
+          `"${path}" changed since the preview, so no links were rewritten.`,
+        );
+      }
+      after = after.slice(0, edit.from) + edit.newText + after.slice(edit.to);
+      untouchedEnd = edit.from;
+    }
+    rewrites.push({ path, before, after });
+  }
+  return rewrites;
+}
+
 export async function applyRenamePlan(
   plan: RenamePlan,
   options: {
@@ -560,50 +605,32 @@ export async function applyRenamePlan(
 
   renameJournal.push(journalEntry);
 
+  const attempted: NoteRewrite[] = [];
   try {
-    if (edits.length > 0) {
-      await applyRangeReplacementsGroupedByPath(
-        edits.map((e) => ({
-          path: e.path,
-          from: e.from,
-          length: e.to - e.from,
-          text: e.newText,
-        })),
-        options,
-      );
-    }
-
-    if (markdownEdits.length > 0) {
-      await applyRangeReplacementsGroupedByPath(
-        markdownEdits.map((e) => ({
-          path: e.path,
-          from: e.from,
-          length: e.to - e.from,
-          text: e.newText,
-        })),
-        options,
-      );
+    const rewrites = await prepareNoteRewrites(
+      [...edits, ...markdownEdits],
+      options.readNote,
+    );
+    for (const rewrite of rewrites) {
+      attempted.push(rewrite);
+      await options.writeNote(rewrite.path, rewrite.after);
     }
 
     journalEntry.completed = true;
     journalEntry.step = "completed";
     return { success: true };
   } catch (error) {
-    try {
-      await applyRangeReplacementsGroupedByPath(
-        computeRollbackReplacements([
-          ...originalWikilinks,
-          ...originalMarkdown,
-        ]),
-        options,
-        {
-          continueOnError: true,
-          log: (path, err) =>
-            console.error(`Failed to rollback wikilink(s) in ${path}:`, err),
-        },
-      );
-    } catch (rollbackError) {
-      console.error("Rollback of applyRenamePlan failed:", rollbackError);
+    for (const rewrite of attempted) {
+      try {
+        if ((await options.readNote(rewrite.path)) === rewrite.after) {
+          await options.writeNote(rewrite.path, rewrite.before);
+        }
+      } catch (rollbackError) {
+        console.error(
+          `Failed to rollback wikilink(s) in ${rewrite.path}:`,
+          rollbackError,
+        );
+      }
     }
 
     journalEntry.completed = false;

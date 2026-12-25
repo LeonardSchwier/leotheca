@@ -92,6 +92,7 @@ const {
 
 vi.mock("../workspace/tauriBridge", () => ({
   readTextFile,
+  isNativePlatform: () => false,
   writeTextFile,
   pickWorkspaceFolder: vi.fn(),
   restoreWorkspaceAccess: vi.fn(),

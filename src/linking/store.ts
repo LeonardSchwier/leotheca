@@ -370,15 +370,42 @@ async function savePersistedCache(
 }
 
 export function resetLinkIndexCache(): void {
+  latestIndexRequest += 1;
+  linkIndexBuilding.value = false;
+  linkIndex.value = emptyLinkIndex();
   wikilinkCache = new Map();
   loadedCacheRoots.clear();
   linkIndexUnreadablePaths.value = [];
 }
 
-export async function rebuildLinkIndex(
+let newestRebuild: Promise<void> = Promise.resolve();
+
+export function rebuildLinkIndex(
   rootPath: string,
   aliasesEnabled = true,
   tagsEnabled = true,
+): Promise<void> {
+  newestRebuild = runLinkIndexRebuild(rootPath, aliasesEnabled, tagsEnabled);
+  return newestRebuild;
+}
+
+export async function ensureFreshLinkIndex(
+  rootPath: string,
+  aliasesEnabled = true,
+  tagsEnabled = true,
+): Promise<void> {
+  let awaited = rebuildLinkIndex(rootPath, aliasesEnabled, tagsEnabled);
+  await awaited;
+  while (awaited !== newestRebuild) {
+    awaited = newestRebuild;
+    await awaited;
+  }
+}
+
+async function runLinkIndexRebuild(
+  rootPath: string,
+  aliasesEnabled: boolean,
+  tagsEnabled: boolean,
 ): Promise<void> {
   const request = ++latestIndexRequest;
   const isCurrentRequest = () => request === latestIndexRequest;

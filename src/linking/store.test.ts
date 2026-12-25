@@ -1808,3 +1808,31 @@ describe("rebuildLinkIndex: blocksByPath (F04 Phase 5c)", () => {
     expect(readTextFile).toHaveBeenCalledWith("/workspace/a.md");
   });
 });
+
+describe("resetLinkIndexCache during a rebuild", () => {
+  it("discards the old workspace's index and ignores its late result", async () => {
+    resetLinkIndexCache();
+    isNativePlatform.mockReturnValue(false);
+    readTextFile.mockImplementation(async () => "");
+    findMarkdownFiles.mockResolvedValueOnce([
+      { name: "first.md", path: "/a/first.md", isDir: false },
+    ]);
+    await rebuildLinkIndex("/a");
+    let release: (entries: unknown[]) => void = () => {};
+    findMarkdownFiles.mockImplementationOnce(
+      () => new Promise((resolve) => (release = resolve)),
+    );
+    const pending = rebuildLinkIndex("/a");
+    await vi.waitFor(() =>
+      expect(findMarkdownFiles).toHaveBeenLastCalledWith("/a"),
+    );
+
+    resetLinkIndexCache();
+    release([{ name: "late.md", path: "/a/late.md", isDir: false }]);
+    await pending;
+
+    expect(resolveWikilink("first")).toBeNull();
+    expect(resolveWikilink("late")).toBeNull();
+    expect(linkIndexBuilding.value).toBe(false);
+  });
+});

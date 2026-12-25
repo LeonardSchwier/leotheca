@@ -53,6 +53,7 @@ const noSave: SaveCoordinator = {
   prepareForTransition: vi.fn(async () => {}),
   resetForSession: vi.fn(),
   retry: vi.fn(async () => {}),
+  holdPath: vi.fn(() => () => {}),
   getError: vi.fn(() => null),
   hasUnsavedWork: vi.fn(() => false),
   entryCount: vi.fn(() => 0),

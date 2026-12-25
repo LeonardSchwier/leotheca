@@ -40,6 +40,11 @@ import {
 } from "./searchQuery";
 import { mapWithConcurrency } from "./concurrency";
 import {
+  alreadyExistsMessage,
+  assertRenameAllowed,
+  assertValidEntryName,
+} from "./entryNames";
+import {
   updateRecentNotesWidget,
   type RecentNotesWidgetEntry,
 } from "./capacitorBridgeImpl";
@@ -294,21 +299,11 @@ function initialNoteContent(): string {
   return `---\ncreated: ${now}\n---\n\n`;
 }
 
-function alreadyExistsMessage(name: string): Error {
-  return new Error(`"${name}" already exists in this folder.`);
-}
-
 function rethrowCreateCollision(error: unknown, name: string): never {
   if (isWorkspaceMutationError(error, "already_exists")) {
     throw alreadyExistsMessage(name);
   }
   throw error;
-}
-
-function assertValidEntryName(name: string): void {
-  if (name.includes("/") || name.includes("\\")) {
-    throw new Error(`"${name}" may not contain "/" or "\\".`);
-  }
 }
 
 export async function createNote(
@@ -765,10 +760,7 @@ export async function renameEntry(
   assertValidEntryName(newName);
   const parent = dirname(oldPath);
   const root = requireWorkspacePath();
-  const siblings = await listDir(root, parent);
-  if (siblings.some((e) => e.name === newName)) {
-    throw alreadyExistsMessage(newName);
-  }
+  await assertRenameAllowed(root, oldPath, newName);
   const newPath = `${parent}/${newName}`;
   try {
     await renameWorkspacePathNoReplace(

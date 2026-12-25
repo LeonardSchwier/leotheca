@@ -208,6 +208,43 @@ describe("App: tab rename while an autosave is still pending", () => {
   });
 });
 
+describe("App: typing while the rename itself is still running", () => {
+  it("saves the edit to the new path and never recreates the old file", async () => {
+    let finishRename: (path: string) => void = () => {};
+    renameEntry.mockImplementation(
+      () => new Promise<string>((resolve) => (finishRename = resolve)),
+    );
+    openOrFocusTab("/vault/note.md", "note.md", "initial content", "text");
+    const { container, getByRole } = render(<App />);
+
+    fireEvent.contextMenu(container.querySelector(".tab")!);
+    fireEvent.click(getByRole("button", { name: "Rename" }));
+    const nameInput =
+      container.querySelector<HTMLInputElement>(".name-prompt input")!;
+    fireEvent.input(nameInput, { target: { value: "renamed.md" } });
+    fireEvent.click(getByRole("button", { name: "Rename" }));
+    await waitFor(() => expect(renameEntry).toHaveBeenCalled());
+
+    vi.useFakeTimers();
+    fireEvent.input(container.querySelector('[data-testid="mock-editor"]')!, {
+      target: { value: "typed during rename" },
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(writeTextFile).not.toHaveBeenCalled();
+
+    finishRename("/vault/renamed.md");
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(writeTextFile.mock.calls).toEqual([
+      ["/vault/renamed.md", "typed during rename"],
+    ]);
+    expect(openTabs.value[0]).toMatchObject({
+      path: "/vault/renamed.md",
+      dirty: false,
+    });
+  });
+});
+
 describe("App: rename shows a link-impact preview when a reference exists (F03 Phase 2b-i)", () => {
   function withReferrerIndex(): void {
     linkIndex.value = {

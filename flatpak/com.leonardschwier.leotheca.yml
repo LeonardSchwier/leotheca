@@ -53,7 +53,7 @@ modules:
       # checked-out tree (see the flatpak job in .github/workflows/release.yml).
       - type: git
         url: https://github.com/LeonardSchwier/leotheca.git
-        commit: f87bc5acca789566d5712b2c0396330b541d38e0
+        commit: 3753600bc5e914df5a9f6fcc88f420b128d56916
       # Keep submission metadata alongside the manifest so the same files
       # can be copied to the external submission repository unchanged.
       - type: file

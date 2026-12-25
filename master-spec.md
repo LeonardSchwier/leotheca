@@ -678,7 +678,7 @@ The URL parser is not the security boundary. The native gate on the eventual rea
 | FR-REN-002 | Edits that cannot be safely rewritten MUST be reported as blocked. | Given an ambiguous reference, When planned, Then it is in the blocked list. | `src/refactor/renamePlan.test.ts` |
 | FR-REN-003 | One mutation lock per workspace MUST prevent concurrent rename operations. | Given the lock held, When acquired again, Then false. | `src/refactor/renameExecutor.test.ts` |
 | FR-REN-004 | On partial failure the executor MUST roll back using its in-memory journal. | Given a failing file rename, When executed, Then wikilink edits are restored. | `src/refactor/renameExecutor.test.ts` |
-| FR-REN-005 | Metadata migration MUST update known path-bearing app metadata and preserve unknown fields. | Given a bookmark for the old path, When migrated, Then it points to the new path. | `src/refactor/metadataMigrator.test.ts` |
+| FR-REN-005 | Metadata migration MUST update known path-bearing app metadata and preserve unknown fields. | Given a bookmark for the old path, When migrated, Then it points to the new path. | `src/refactor/renameLinks.test.ts` |
 | FR-REN-006 | Folder rename planning MUST map every contained file and enforce limits of 100 file moves and 1000 edits by default. | No dedicated test file exists for folderOperations.ts. | NONE |
 | FR-REN-007 | Create and rename-no-replace MUST surface already_exists as a typed error. | Given a colliding target, When renaming, Then the error code is already_exists. | `src-tauri/src/workspace_mutations.rs` |
 
@@ -1050,7 +1050,7 @@ Generated from section 8 by `python3 scripts/check_master_spec.py --update-trace
 | FR-COLL | Smart collections | 9 | 9 | 0 | `src/collections/collectionDecode.test.ts`, `src/collections/collectionQuery.test.ts`, `src/collections/collectionTypesInference.test.ts`, `src/collections/filterRows.test.ts`, `src/collections/groupOrder.test.ts`, `src/settings/workspaceSettings.test.ts` |
 | FR-CAP | Quick capture | 14 | 11 | 3 | `android/app/src/test/java/com/getcapacitor/myapp/WidgetResourcesUnitTest.java`, `android/app/src/test/java/com/leonardschwier/leotheca/QuickCaptureLaunchTest.java`, `src-tauri/src/quick_capture_launch.rs`, `src/app/App.test.tsx`, `src/app/CaptureSheet.test.tsx`, `src/capture/PendingCapturesPanel.test.tsx`, `src/capture/androidShareBridge.test.ts`, `src/capture/captureCommit.test.ts`, `src/capture/captureDestinations.test.ts`, `src/capture/captureTemplate.test.ts`, `src/capture/pendingCaptures.test.ts` |
 | FR-AUTO | Automation URLs | 6 | 6 | 0 | `src/app/automationCommands.test.ts`, `src/capture/headingInsertCommit.test.ts`, `src/headingInsert.test.ts` |
-| FR-REN | Rename and refactor | 7 | 6 | 1 | `src-tauri/src/workspace_mutations.rs`, `src/refactor/metadataMigrator.test.ts`, `src/refactor/renameExecutor.test.ts`, `src/refactor/renamePlan.test.ts` |
+| FR-REN | Rename and refactor | 7 | 6 | 1 | `src-tauri/src/workspace_mutations.rs`, `src/refactor/renameExecutor.test.ts`, `src/refactor/renameLinks.test.ts`, `src/refactor/renamePlan.test.ts` |
 | FR-DIAG | Diagnostics and health | 3 | 3 | 0 | `src/diagnostics/DiagnosticsPanel.test.tsx`, `src/diagnostics/diagnostics.test.ts`, `src/diagnostics/healthAudit.test.ts` |
 | FR-GRAPH | Graph | 5 | 5 | 0 | `src/graph/layoutBudget.test.ts`, `src/graph/layoutCoordinator.test.ts`, `src/graph/noteTimeline.test.ts`, `src/graph/transform.test.ts`, `src/settings/workspaceSettings.test.ts` |
 | FR-CANVAS | Canvas | 3 | 2 | 1 | `src/canvas/canvasDocument.test.ts` |

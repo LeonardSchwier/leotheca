@@ -7,3 +7,9 @@ Post-merge runs on main: Rules 42434080537, Release 42434080568, CodeQL 42434080
 Open hazard found on the way, fixed under the next item: a failed local e2e run leaves tests/e2e/playwright-report, which eslint then walks (4000 errors), so the pre-push gate fails after any failed e2e run.
 
 Reflection: see the archived spec.
+
+## Hosted runs on main (added 2026-12-25)
+
+The finish note names no run id. Looked up through the API by the merged commit.
+
+- Commit da143f95: CI 42434080536 success

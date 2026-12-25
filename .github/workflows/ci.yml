@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main]
     # Lease heartbeats and handoffs change no application code. The separate
     # agent-policy workflow validates ROADMAP state without native rebuilds.
     paths-ignore:
@@ -10,6 +11,10 @@ on:
   pull_request:
   merge_group:
   workflow_call:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || format('{0}-{1}', github.ref, github.sha) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   frontend:
@@ -47,9 +52,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - uses: LeonardSchwier/agentic-pdlc@v1
+      - uses: LeonardSchwier/agentic-pdlc@bd0e2846b96947b5d40aeec50ec54ecabf69adc1 # v1.4.0
         with:
-          checks: comments,escape-hatches,fix-proof
+          checks: comments,escape-hatches,baselines,fix-proof
           fix-proof-test-command: npx vitest run {files}
 
   e2e:
@@ -86,10 +91,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: rustfmt,clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: src-tauri
       - name: Install Linux dependencies
@@ -119,7 +124,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
         with:
           # Google removed the legacy "tools" package from the SDK repository
           # (2026-09-15); the action's own default ("tools platform-tools")
@@ -151,7 +156,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Install debug APK in emulator
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 35
           target: default
@@ -170,8 +175,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: src-tauri
       - name: Install Linux dependencies
@@ -184,7 +189,7 @@ jobs:
           key: tauri-tools-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: Build AppImage
         run: |
-          cd src-tauri && cargo clean && cd ..
+          rm -rf src-tauri/target/release/bundle
           scripts/retry.sh npx tauri build --bundles appimage || {
             test -x src-tauri/target/release/bundle/appimage/Leotheca.AppDir/AppRun
             test -x src-tauri/target/release/bundle/appimage/Leotheca.AppDir/usr/bin/leotheca
@@ -205,7 +210,8 @@ jobs:
           timeout 15s xvfb-run -a dbus-run-session -- ./squashfs-root/AppRun > /tmp/leotheca-appimage.log 2>&1 || status=$?
           cat /tmp/leotheca-appimage.log
           if [ "$status" -ne 124 ]; then
-            exit "$status"
+            echo "The app exited with status $status before the 15 second timeout." >&2
+            exit 1
           fi
 
   validation:

@@ -32,7 +32,7 @@ jobs:
         run: flatpak-builder-lint manifest flatpak/com.leonardschwier.leotheca.yml
 
       - name: Build submission candidate
-        uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6
         with:
           bundle: leotheca-${{ matrix.arch }}.flatpak
           manifest-path: flatpak/com.leonardschwier.leotheca.yml

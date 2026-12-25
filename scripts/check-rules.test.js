@@ -125,6 +125,20 @@ describe("workflow action pinning", () => {
     expect(workflowRefProblems("  - uses: a/b")).toHaveLength(1);
     expect(workflowRefProblems("  - uses: ./.github/actions/x")).toEqual([]);
   });
+
+  it("requires a full commit SHA for actions outside the actions and github owners", () => {
+    expect(workflowRefProblems("  - uses: a/b@v1")).toHaveLength(1);
+    expect(workflowRefProblems("  - uses: a/b@stable")).toHaveLength(1);
+    expect(workflowRefProblems("  - uses: a/b/c@v6")).toHaveLength(1);
+    expect(
+      workflowRefProblems("  - uses: github/codeql-action/init@v4"),
+    ).toEqual([]);
+    expect(
+      workflowRefProblems(
+        "  - uses: a/b/c@0123456789abcdef0123456789abcdef01234567 # v6",
+      ),
+    ).toEqual([]);
+  });
 });
 
 describe("secret scan", () => {

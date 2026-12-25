@@ -36,7 +36,7 @@ Not verified in the repository: the Gradle signing block, the throw-away key ste
 1. A real release tag. The F-Droid metadata still names commit `v1.0.0`, which no longer exists, so its build cannot be reproduced until a fresh tag is cut and the metadata is updated to it.
 2. SHA-256 checksums of the released artifacts for the Homebrew Cask.
 3. A decision on macOS code signing and notarization (unsigned builds trigger a Gatekeeper warning).
-4. Snap: a Snap Store account and the registered name. The snap has been built in CI, but not installed and started.
+4. Snap: a Snap Store account and the registered name. CI builds, installs and starts the snap.
 5. Homebrew: replace the placeholder checksum and confirm the macOS asset name once a macOS build exists.
 
 ## Next steps, once a release tag exists

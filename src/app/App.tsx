@@ -1268,13 +1268,13 @@ export function App() {
                     );
                     return;
                   }
-                  void exportNotePdf(current.name, container.innerHTML).catch(
-                    (e) => {
-                      window.alert(
-                        `Couldn't export note: ${e instanceof Error ? e.message : String(e)}`,
-                      );
-                    },
-                  );
+                  void exportNotePdf(current.name, container.innerHTML, {
+                    workspaceRoot: workspacePath.value,
+                  }).catch((e) => {
+                    window.alert(
+                      `Couldn't export note: ${e instanceof Error ? e.message : String(e)}`,
+                    );
+                  });
                 },
               },
               {
@@ -1293,7 +1293,9 @@ export function App() {
                   const bodyHtml = container.innerHTML;
                   void (async () => {
                     try {
-                      const inlined = await inlineLocalImages(bodyHtml);
+                      const inlined = await inlineLocalImages(bodyHtml, {
+                        workspaceRoot: workspacePath.value,
+                      });
                       await exportTextFileViaDialog(
                         `${current.name}.html`,
                         buildExportDocument(current.name, inlined),
@@ -1483,7 +1485,7 @@ export function App() {
     async (newName: string) => {
       if (!tabRename) return;
       try {
-        if (rootPath && tabRename.path.toLowerCase().endsWith(".md")) {
+        if (rootPath) {
           await ensureFreshLinkIndex(
             rootPath,
             workspaceSettings.value.frontmatterAliasesEnabled,

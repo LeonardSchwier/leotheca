@@ -147,6 +147,26 @@ describe("renaming a folder", () => {
   });
 });
 
+describe("renaming an image", () => {
+  it("updates the links to it and leaves similar names alone", async () => {
+    put({
+      "Home.md":
+        "![a](files/my%20pic.png) [open](/files/my%20pic.png) ![b](files/my%20pic.png.md) ![c](files/My%20pic.png)",
+      "Deep/Note.md": "![a](../files/my%20pic.png) [[my pic.png]]",
+      "files/my pic.png": "bytes",
+    });
+
+    const plan = await rename("files/my pic.png", "trip.png");
+
+    expect(read("Home.md")).toBe(
+      "![a](files/trip.png) [open](/files/trip.png) ![b](files/my%20pic.png.md) ![c](files/My%20pic.png)",
+    );
+    expect(read("Deep/Note.md")).toBe("![a](../files/trip.png) [[my pic.png]]");
+    expect(read("files/trip.png")).toBe("bytes");
+    expect(plan?.markdownEdits).toHaveLength(3);
+  });
+});
+
 describe("renaming a note", () => {
   it("updates a note that only has Markdown links to it, reading it once", async () => {
     put({ "Old.md": "text", "Home.md": "[x](Old.md) and ![y](Old.md)" });

@@ -16,6 +16,7 @@ import {
   type CaptureCommitResult,
 } from "./captureCommit";
 import { removeStagedFiles } from "./stagedFiles";
+import { processAndroidPendingShareData } from "./androidShareBridge";
 import { t } from "../i18n";
 import { workspacePath, workspaceSettings } from "../settings/store";
 import { resolvePathWithinWorkspace } from "../workspace/paths";
@@ -163,6 +164,7 @@ export function PendingCapturesPanel() {
       );
     } else {
       removePendingCapture(capture.id);
+      void processAndroidPendingShareData();
     }
     await removeStagedFiles(
       (capture.attachments ?? []).filter((a) => !failed.includes(a)),
@@ -181,6 +183,7 @@ export function PendingCapturesPanel() {
       )
     ) {
       removePendingCapture(captureId);
+      void processAndroidPendingShareData();
       void removeStagedFiles(capture?.attachments ?? []);
       announcePendingCapturesMessage(`Pending capture discarded`);
     }

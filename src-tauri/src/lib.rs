@@ -3,6 +3,8 @@ mod external_links;
 mod external_open;
 mod markdown_import;
 mod quick_capture_launch;
+#[cfg(target_os = "macos")]
+mod quit_menu;
 mod workspace_files;
 mod workspace_grants;
 mod workspace_mutations;
@@ -42,6 +44,13 @@ pub fn run() {
                 let _ = app.emit(quick_capture_launch::QUICK_CAPTURE_EVENT, ());
             }
         }));
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder
+            .menu(quit_menu::build)
+            .on_menu_event(quit_menu::handle);
     }
 
     builder = builder.manage(commands::ActiveWorkspaceRoot::default());

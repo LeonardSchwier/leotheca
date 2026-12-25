@@ -10,6 +10,10 @@
 
 ### Changed
 
+- **Long shared texts are kept**: Text over 32 KiB that you share to the Android app is no longer lost.
+- **Cmd+Q saves first**: On macOS, Quit in the app menu now saves your changes before the app ends, as the close button does.
+- **Images in exported HTML and PDF**: On the desktop, the export now contains the local images of a note.
+- **Renamed images keep their links**: When you rename an image, Leotheca shows and updates the links to it.
 - **Images shared to the Android app are saved**: The image goes into the attachments folder and the note links to it. If one image cannot be saved, it stays in the list of pending captures.
 - **Sharing works while the app is open**: Leotheca now receives a share when it already runs, and several shares in a row are all kept.
 - **Pending captures survive a restart**: The list of pending captures was emptied each time the app started.

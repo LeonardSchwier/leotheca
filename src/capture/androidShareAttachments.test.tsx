@@ -272,6 +272,59 @@ describe("shared images reach the note", () => {
     );
   });
 
+  it("keeps a long shared text", async () => {
+    const text = "x".repeat(400 * 1024);
+    bridge.getPendingShareData.mockResolvedValueOnce(share(text, []));
+
+    await processAndroidPendingShareData();
+
+    expect(pendingCapturesStore.value.map((c) => c.text)).toEqual([text]);
+  });
+
+  it("leaves shares in the Android queue while the list is full", async () => {
+    const text = "x".repeat(500 * 1024);
+    bridge.getPendingShareData.mockReset();
+    bridge.getPendingShareData.mockImplementation(async () => ({
+      ...share(text, []),
+      remaining: 5,
+    }));
+
+    await processAndroidPendingShareData();
+    const taken = pendingCapturesStore.value.map((c) => c.id);
+    expect(bridge.getPendingShareData).toHaveBeenCalledTimes(taken.length);
+
+    await processAndroidPendingShareData();
+    expect(pendingCapturesStore.value.map((c) => c.id)).toEqual(taken);
+    expect(bridge.getPendingShareData).toHaveBeenCalledTimes(taken.length);
+    bridge.getPendingShareData.mockReset();
+    bridge.getPendingShareData.mockResolvedValue({ data: null, timestamp: 0 });
+  });
+
+  it("evicts nothing when two calls compete for the last place", async () => {
+    pendingCapturesStore.value = Array.from({ length: 49 }, (_, i) => ({
+      id: `c${i}`,
+      receivedAt: "2026-01-01T00:00:00Z",
+      source: "in-app" as const,
+      text: "kept",
+      mode: "new" as const,
+      status: "pending" as const,
+    }));
+    bridge.getPendingShareData.mockImplementation(async () => ({
+      ...share("shared", []),
+      remaining: 5,
+    }));
+
+    await Promise.all([
+      processAndroidPendingShareData(),
+      processAndroidPendingShareData(),
+    ]);
+
+    expect(pendingCapturesStore.value).toHaveLength(50);
+    expect(pendingCapturesStore.value[0].id).toBe("c0");
+    bridge.getPendingShareData.mockReset();
+    bridge.getPendingShareData.mockResolvedValue({ data: null, timestamp: 0 });
+  });
+
   it("drains every queued share", async () => {
     bridge.getPendingShareData
       .mockResolvedValueOnce({ ...share("one", []), remaining: 1 })

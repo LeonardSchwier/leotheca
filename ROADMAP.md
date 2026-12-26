@@ -232,6 +232,20 @@ Items that wait for access or a decision outside the repository.
 
 - ⬜ **Make a copy (duplicate note)**: A "Make a copy" action in the file explorer and Quick switcher duplicates a note as a new plain markdown file, preserving the original. Pure file operation on the user's vault, no new format or convention. (Competitor scan, Market Solution #2 changelog 1.16.2 Desktop, 2026-12-21)
 
+## Competitor scan 2026-12-26
+
+- ⬜ **Date/time property picker and format settings**: A calendar plus time picker for date and time properties that follows the theme, with local settings for date format, first day of week, 24-hour time, and digit script. The values stay in the note's frontmatter as plain text the user owns; the picker and formatting are local-only convenience with no proprietary store. (Competitor scan, Market Solution #2 1.16.2, 2026-12-22)
+
+- ⬜ **Default template for new notes**: A setting that picks a template file (a plain markdown file in the user's own vault) applied automatically whenever a blank note is created: from "New note", the file explorer, or a link to a note that does not exist yet. Pure plain-file functionality, off by default, no network, no account; it reuses the template convention already in Quick Capture. (Competitor scan, Market Solution #2 1.16.2, 2026-12-22)
+
+- ⬜ **Tag rename, move-to, and drag-to-nest**: In the Tags view, rename a tag in every note that uses it (including nested variants), move it under a parent, and nest tags by drag-and-drop. A bulk edit of the plain markdown `tags:` frontmatter across the user's own files: no new convention, no network, no account, standing on the existing tag convention. (Competitor scan, Market Solution #2 1.16.2, 2026-12-22)
+
+- ⬜ **Merge N notes**: When two or more notes are selected, merge their contents into the first note in selection order, with a confirmation step and an "into new note" option that keeps all originals. Pure plain-file editing of the user's own markdown: no proprietary store, no network, no account; a standard consolidation action for the user's notes. (Competitor scan, Market Solution #2 1.16.2, 2026-12-22)
+
+- ⬜ **Image embedding: invert flag for dark mode**: An optional `#invert` flag on an image embed flips its colors for dark mode, so drawings and scans stay legible without editing the file. Plain file reference; the flag is a view hint, not a new format. (Competitor scan, Market Solution #2 1.16.2, 2026-12-22)
+
+- ⬜ **Table: delete table command**: An editor command removes a table in one step, closing the gap beside the existing row and column add/delete commands. Tables stay plain Markdown pipe tables on disk. (Competitor scan, Market Solution #2 1.16.2, 2026-12-22)
+
 ## Implemented
 
 - ✅ **Run the e2e smoke suite in the pre-push gate and retire the old UI script**: scripts/verify-fast.sh already runs e2e when a root `test:e2e` script exists, but package.json has none, so the gate skips it. Add `"test:e2e": "npm --prefix tests/e2e test"`, correct hooks/README.md, and delete tests/ui once every journey it covers exists in tests/e2e.

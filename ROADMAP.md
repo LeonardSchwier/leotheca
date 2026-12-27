@@ -27,6 +27,9 @@ Items with an owner. An expired lease means the item can be recovered.
 
 ### Available
 
+- 🚧 **Address Codex review feedback on workspace files and indexing**: Keep atomic writes inside the workspace, restore image tabs, preserve legacy backlinks and remove duplicate roadmap entries from the main snapshot. Verify the four review cases from PRs #187, #188 and #201.
+  <!-- agent-state: {"schema":1,"id":"rm-86f09b9f1e0ee583","state":"claimed","touch":["CHANGELOG.md","ROADMAP.md","master-spec.md","spec","src-tauri/src/commands.rs","src/linking","src/settings"],"resources":["editor-state","workspace-lifecycle"],"owner":"codex-20261227-review-1798403211","token":"5bd0ac21d00b867965cfa4d31c9e7efa","branch":"agent/rm-86f09b9f1e0ee583/5bd0ac21d00b","claimed_at":"2026-12-27T20:26:51Z","heartbeat_at":"2026-12-27T20:26:51Z","lease_until":"2026-12-27T21:56:51Z"} -->
+  Agent: codex-20261227-review-1798403211 | item: rm-86f09b9f1e0ee583 | lease until: 2026-12-27T21:56:51Z
 
 - ⏸ **Clear the serde_json advisories that fail cargo-audit**: The `cargo-audit` job fails on main and on every pull request that runs it, because `serde_json` 1.0.154 is reported under RUSTSEC-2026-0649 and RUSTSEC-2026-0650. Update the lockfile and `flatpak/cargo-sources.json`, and confirm that the audit reports no vulnerabilities.
   <!-- agent-state: {"schema":1,"id":"rm-037d112584598d01","state":"blocked","touch":["CHANGELOG.md","flatpak/cargo-sources.json","master-spec.md","spec","src-tauri/Cargo.lock"],"resources":["dependency-versions"],"note":"PR 170 open with all checks green, waiting for the owner to merge. After the merge: check the runs on main, then archive the spec.","blocked_at":"2026-12-08T06:31:11Z","retry_at":"2026-12-08T07:31:11Z"} -->

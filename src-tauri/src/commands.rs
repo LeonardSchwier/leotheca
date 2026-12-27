@@ -2808,7 +2808,10 @@ mod tests {
             config_dir: None,
         };
         let destination = roots.save_target(&root.join("link.md")).unwrap();
-        assert_eq!(destination, fs::canonicalize(root.join("notes/real.md")).unwrap());
+        assert_eq!(
+            destination,
+            fs::canonicalize(root.join("notes/real.md")).unwrap()
+        );
         assert!(write_file_atomically(&root.join("link.md"), b"unresolved").is_err());
         write_file_atomically(&destination, b"updated").unwrap();
 

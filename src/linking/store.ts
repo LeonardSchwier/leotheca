@@ -593,7 +593,25 @@ async function runLinkIndexRebuild(
     if (!isCurrentRequest()) return;
 
     for (const [path, wikilinks] of wikilinksByPath) {
-      for (const targetName of wikilinks) {
+      const records = wikiLinksByPath.get(path);
+      const targets = records
+        ? records
+            .map((link) => {
+              const key = link.noteTarget.toLocaleLowerCase();
+              if (
+                key &&
+                link.parseStatus !== "malformed" &&
+                (link.fragment || link.label) &&
+                !pathsByNoteName.has(key) &&
+                !pathsByAlias.has(key)
+              ) {
+                return link.legacyRaw;
+              }
+              return link.noteTarget;
+            })
+            .filter(Boolean)
+        : wikilinks;
+      for (const targetName of targets) {
         const key = targetName.toLocaleLowerCase();
         const targetPaths =
           pathsByNoteName.get(key) ?? pathsByAlias.get(key) ?? [];

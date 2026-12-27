@@ -1237,3 +1237,7 @@ Newest first. Each entry is `YYYY-MM-DD: what changed in behavior, contracts, fo
 - 2026-12-25: Remaining review findings. Shared text up to 512 Ki characters is queued; before, text over 32 KiB was lost. A full list leaves further shares in the Android queue. On macOS, Quit in the application menu closes the window through the same save check as the close button (`src-tauri/src/quit_menu.rs`); quitting from the Dock or by logging out still ends the app at once. The HTML and PDF export read images through the file bridge, because the page policy blocks requests to the `asset` scheme, and accept the Windows form of its addresses. Only visible image files inside the active workspace are embedded. Renaming an image updates the Markdown links to it. `snap-build.yml` installs and starts the snap.
 - 2026-12-25: `snap-build.yml` starts the installed snap in the systemd user session of the runner, because `snap run` needs one, and waits for a visible window.
 <!-- change-log:end -->
+
+### Workspace restore and link compatibility
+
+Image tabs restore without a text read. Backlinks prefer the structured note target, then try the literal link when no note or alias matches. Desktop text and binary saves validate the resolved destination and refuse a new symbolic link at the final write.

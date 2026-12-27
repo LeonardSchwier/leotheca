@@ -201,6 +201,14 @@ impl UnscopedRoots {
         }
     }
 
+    fn save_target(&self, target: &Path) -> Result<PathBuf, String> {
+        self.check(target)?;
+        let destination = canonicalize_existing_or_ancestor(target)
+            .ok_or_else(|| "Cannot resolve the save destination".to_string())?;
+        self.check(&destination)?;
+        Ok(destination)
+    }
+
     fn check(&self, target: &Path) -> Result<(), String> {
         check_unscoped_path_allowed(
             target,
@@ -723,15 +731,6 @@ fn temp_file_path(target: &Path, stamp_millis: u128, pid: u32, sequence: u64) ->
     Some(parent.join(format!(".{}{suffix}", &file_name[..kept_bytes])))
 }
 
-fn symlink_destination(target: &Path) -> PathBuf {
-    match fs::symlink_metadata(target) {
-        Ok(metadata) if metadata.file_type().is_symlink() => {
-            fs::canonicalize(target).unwrap_or_else(|_| target.to_path_buf())
-        }
-        _ => target.to_path_buf(),
-    }
-}
-
 fn keep_existing_permissions(temp_file: &fs::File, target: &Path) {
     if !cfg!(unix) {
         return;
@@ -768,11 +767,14 @@ fn write_file_atomically(target: &Path, bytes: &[u8]) -> Result<(), String> {
         .map(|d| d.as_millis())
         .unwrap_or(0);
     let sequence = TEMP_FILE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    let destination = symlink_destination(target);
-    let temp_path = temp_file_path(&destination, stamp, std::process::id(), sequence)
+    if fs::symlink_metadata(target).is_ok_and(|meta| meta.file_type().is_symlink()) {
+        return Err("The save destination changed. Reopen the file.".to_string());
+    }
+    let destination = target;
+    let temp_path = temp_file_path(destination, stamp, std::process::id(), sequence)
         .ok_or_else(|| "target has no file name".to_string())?;
 
-    replace_through_temp_file(&temp_path, &destination, |file| file.write_all(bytes))
+    replace_through_temp_file(&temp_path, destination, |file| file.write_all(bytes))
         .map_err(|e| e.to_string())
 }
 
@@ -937,8 +939,8 @@ pub fn write_text_file(
     workspace_root: tauri::State<'_, ActiveWorkspaceRoot>,
 ) -> Result<(), String> {
     let target = Path::new(&path);
-    UnscopedRoots::current(&app, &workspace_root).check(target)?;
-    write_unscoped_file(target, contents.as_bytes())
+    let destination = UnscopedRoots::current(&app, &workspace_root).save_target(target)?;
+    write_unscoped_file(&destination, contents.as_bytes())
 }
 
 #[tauri::command(async)]
@@ -949,8 +951,8 @@ pub fn write_binary_file(
     workspace_root: tauri::State<'_, ActiveWorkspaceRoot>,
 ) -> Result<(), String> {
     let target = Path::new(&path);
-    UnscopedRoots::current(&app, &workspace_root).check(target)?;
-    write_unscoped_file(target, &data)
+    let destination = UnscopedRoots::current(&app, &workspace_root).save_target(target)?;
+    write_unscoped_file(&destination, &data)
 }
 
 #[tauri::command]
@@ -2801,7 +2803,14 @@ mod tests {
     fn write_file_atomically_updates_the_target_of_a_symlinked_destination() {
         let root = workspace_with_internal_link("atomicwrite-link");
 
-        write_file_atomically(&root.join("link.md"), b"updated").unwrap();
+        let roots = UnscopedRoots {
+            workspace: Some(root.clone()),
+            config_dir: None,
+        };
+        let destination = roots.save_target(&root.join("link.md")).unwrap();
+        assert_eq!(destination, fs::canonicalize(root.join("notes/real.md")).unwrap());
+        assert!(write_file_atomically(&root.join("link.md"), b"unresolved").is_err());
+        write_file_atomically(&destination, b"updated").unwrap();
 
         assert!(fs::symlink_metadata(root.join("link.md"))
             .unwrap()

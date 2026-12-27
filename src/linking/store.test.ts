@@ -83,6 +83,30 @@ describe("wikilink index", () => {
     );
   });
 
+  it("falls back to literal filenames only when a structured target is missing", async () => {
+    const names = ["Source", "Foo#1", "Bar|2", "Note", "Note#1"];
+    findMarkdownFiles.mockResolvedValue(
+      names.map((name) => ({
+        name: name + ".md",
+        path: "/workspace/" + name + ".md",
+        isDir: false,
+      })),
+    );
+    readTextFile.mockImplementation(async (path: string) => {
+      if (path === CACHE_PATH) throw new Error("no cache");
+      return path.endsWith("Source.md") ? "[[Foo#1]] [[Bar|2]] [[Note#1]]" : "";
+    });
+    await rebuildLinkIndex("/workspace");
+    for (const name of ["Foo#1", "Bar|2", "Note"]) {
+      expect(
+        linkIndex.value.backlinksByPath.get("/workspace/" + name + ".md"),
+      ).toEqual(["/workspace/Source.md"]);
+    }
+    expect(linkIndex.value.backlinksByPath.get("/workspace/Note#1.md")).toEqual(
+      [],
+    );
+  });
+
   it("indexes case-insensitive links and backlinks", async () => {
     findMarkdownFiles.mockResolvedValue([
       { name: "Alpha.md", path: "/workspace/Alpha.md", isDir: false },

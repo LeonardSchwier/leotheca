@@ -1241,4 +1241,4 @@ Newest first. Each entry is `YYYY-MM-DD: what changed in behavior, contracts, fo
 
 ### Workspace restore and link compatibility
 
-Image tabs restore without a text read. Backlinks prefer the structured note target, then try the literal link when no note or alias matches. Desktop text and binary saves validate the resolved destination and refuse a new symbolic link at the final write.
+Image tabs restore without a text read. Backlinks prefer the structured note target, then try the literal link when no note or alias matches. Desktop text and binary saves validate the resolved destination and refuse a new symbolic link at the final write. If the original link changes after validation, the save still uses the previously validated destination. This check does not lock parent directories.

@@ -27,9 +27,6 @@ Items with an owner. An expired lease means the item can be recovered.
 
 ### Available
 
-- 🚧 **Address Codex review feedback on workspace files and indexing**: Keep atomic writes inside the workspace, restore image tabs, preserve legacy backlinks and remove duplicate roadmap entries from the main snapshot. Verify the four review cases from PRs #187, #188 and #201.
-  <!-- agent-state: {"schema":1,"id":"rm-86f09b9f1e0ee583","state":"claimed","touch":["CHANGELOG.md","ROADMAP.md","master-spec.md","spec","src-tauri/src/commands.rs","src/linking","src/settings"],"resources":["editor-state","workspace-lifecycle"],"owner":"codex-20261227-review-1798403211","token":"5bd0ac21d00b867965cfa4d31c9e7efa","branch":"agent/rm-86f09b9f1e0ee583/5bd0ac21d00b","claimed_at":"2026-12-27T20:26:51Z","heartbeat_at":"2026-12-27T20:52:13Z","lease_until":"2026-12-27T22:22:13Z"} -->
-  Agent: codex-20261227-review-1798403211 | item: rm-86f09b9f1e0ee583 | lease until: 2026-12-27T22:22:13Z
 
 - ⏸ **Clear the serde_json advisories that fail cargo-audit**: The `cargo-audit` job fails on main and on every pull request that runs it, because `serde_json` 1.0.154 is reported under RUSTSEC-2026-0649 and RUSTSEC-2026-0650. Update the lockfile and `flatpak/cargo-sources.json`, and confirm that the audit reports no vulnerabilities.
   <!-- agent-state: {"schema":1,"id":"rm-037d112584598d01","state":"blocked","touch":["CHANGELOG.md","flatpak/cargo-sources.json","master-spec.md","spec","src-tauri/Cargo.lock"],"resources":["dependency-versions"],"note":"PR 170 open with all checks green, waiting for the owner to merge. After the merge: check the runs on main, then archive the spec.","blocked_at":"2026-12-08T06:31:11Z","retry_at":"2026-12-08T07:31:11Z"} -->
@@ -395,6 +392,11 @@ Items that wait for access or a decision outside the repository.
 - ⏸ **Compatibility layer**: Load community extension manifests; gated on maintainer approval of the third-party-code security model.
 
 ## Implemented
+
+- ✅ **Address Codex review feedback on workspace files and indexing**: Keep atomic writes inside the workspace, restore image tabs, preserve legacy backlinks and remove duplicate roadmap entries from the main snapshot. Verify the four review cases from PRs #187, #188 and #201.
+  <!-- agent-state: {"schema":1,"id":"rm-86f09b9f1e0ee583","state":"done","touch":["CHANGELOG.md","ROADMAP.md","master-spec.md","spec","src-tauri/src/commands.rs","src/linking","src/settings"],"resources":["editor-state","workspace-lifecycle"],"note":"Merged PR #202 at ca03b89eb596cafbe6dc0f374d12d492c48c45b1. CI 52169798759 passed including Rust, Android, AppImage and e2e. Local npm test passed 3792 tests. Reflection: check native dialog exports alongside workspace saves.","completed_at":"2026-12-27T20:58:14Z","completed_by":"codex-20261227-review-1798403211","branch":"agent/rm-86f09b9f1e0ee583/5bd0ac21d00b"} -->
+  Agent: completed by codex-20261227-review-1798403211 | item: rm-86f09b9f1e0ee583
+
 
 - ✅ **Translate the Settings and sidebar texts that other files own**: With German active, the Settings panel and the sidebar still show English for the shortcut names and key labels, the Link Diagnostics list in Health, the "Open with" steps, the workspace icon names in the profile select, and the Cancel button of the name prompts and of the shared confirm dialog.
   <!-- agent-state: {"schema":1,"id":"rm-7af92ee3169469c9","state":"done","touch":["CHANGELOG.md","master-spec.md","src/app","src/diagnostics","src/i18n","src/settings","src/workspace/NamePrompt.test.tsx","src/workspace/NamePrompt.tsx"],"resources":[],"note":"Merged as PR 179 (621a64aeb796472800311b88e8369111af6c7105); local gate (tsc, eslint, full vitest, version, roadmap format, e2e 18) green before each push; PR checks green; main runs on the merge commit all success: CI 49108189962. Spec archived with evidence.","completed_at":"2026-12-13T13:28:46Z","completed_by":"claude-code-20261212T114424Z-fd92ee09","branch":"agent/rm-7af92ee3169469c9/4f2e70572e5d"} -->

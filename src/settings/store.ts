@@ -398,7 +398,7 @@ export async function initSettings(): Promise<void> {
           const name = active.split("/").pop() ?? active;
           const kind = classifyWorkspaceResource(active);
           try {
-            const content = await readTextFile(active);
+            const content = kind === "image" ? "" : await readTextFile(active);
             openOrFocusTab(active, name, content, kind);
           } catch {}
         }

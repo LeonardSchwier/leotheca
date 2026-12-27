@@ -1132,6 +1132,8 @@ These are current behavior, recorded honestly. None was fixed by the change that
 Newest first. Each entry is `YYYY-MM-DD: what changed in behavior, contracts, formats, build or release`. See `skills/master-spec-maintenance.md`.
 
 <!-- change-log:start -->
+- 2026-12-27: HTML exports follow existing links selected through the native save dialog and preserve the link itself.
+- 2026-12-27: Restore image tabs without decoding, retain literal backlinks and validate resolved workspace save destinations.
 - 2026-12-12: CI: the Semgrep scan command moved to `scripts/semgrep-scan.sh`, which the Semgrep workflow and the pre-push gate (`scripts/verify-fast.sh`, when semgrep is installed) both run. Semgrep and CodeQL stay non-required checks. No application behavior changed.
 - 2026-12-12: Dependencies: npm minor and patch updates that do not involve the Tauri stack (`@codemirror/lang-markdown` 6.5.3, `@codemirror/view` 6.44.3, `@types/node` 22.20.8 in the root and `tests/e2e`, `dompurify` 3.5.1, `eslint` 10.17.0, `prettier` 3.10.2, `typescript-eslint` 8.75.0) and Rust `serde` 1.0.230; `flatpak/node-sources.json` and `flatpak/cargo-sources.json` regenerated. No application behavior changed.
 - 2026-12-08: CI: the workflows moved to the current action majors (checkout 7, setup-node 7, setup-python 7, setup-java 6, upload-artifact 7, download-artifact 8, cache 6, setup-android 4, action-gh-release 3), all on Node 24. No application behavior changed.
@@ -1237,3 +1239,7 @@ Newest first. Each entry is `YYYY-MM-DD: what changed in behavior, contracts, fo
 - 2026-12-25: Remaining review findings. Shared text up to 512 Ki characters is queued; before, text over 32 KiB was lost. A full list leaves further shares in the Android queue. On macOS, Quit in the application menu closes the window through the same save check as the close button (`src-tauri/src/quit_menu.rs`); quitting from the Dock or by logging out still ends the app at once. The HTML and PDF export read images through the file bridge, because the page policy blocks requests to the `asset` scheme, and accept the Windows form of its addresses. Only visible image files inside the active workspace are embedded. Renaming an image updates the Markdown links to it. `snap-build.yml` installs and starts the snap.
 - 2026-12-25: `snap-build.yml` starts the installed snap in the systemd user session of the runner, because `snap run` needs one, and waits for a visible window.
 <!-- change-log:end -->
+
+### Workspace restore and link compatibility
+
+Image tabs restore without a text read. Backlinks prefer the structured note target, then try the literal link when no note or alias matches. Desktop text and binary saves validate the resolved destination and refuse a new symbolic link at the final write. If the original link changes after validation, the save still uses the previously validated destination. This check does not lock parent directories.

@@ -361,6 +361,53 @@ describe("editor-layout persistence", () => {
 });
 
 describe("an unreadable last active note", () => {
+  it("restores an unpinned active image without trying to read text", async () => {
+    workspacePath.value = null;
+    settingsLoaded.value = false;
+    closeAllTabs();
+    vi.clearAllMocks();
+    readTextFile.mockImplementation(async (path) => {
+      if (path === "/config/config.json") {
+        return JSON.stringify({
+          lastWorkspacePath: "/workspaceA",
+          theme: "system",
+        });
+      }
+      if (path === "/workspaceA/.leotheca/settings.json") {
+        return JSON.stringify({
+          ...DEFAULT_WORKSPACE_SETTINGS,
+          lastOpenPaths: ["/workspaceA/image.png", "/workspaceA/pinned.md"],
+          lastActivePath: "/workspaceA/image.png",
+          editorLayout: {
+            activeGroupId: "primary",
+            splitEnabled: false,
+            preferredRatio: 0.5,
+            compactVisibleGroupId: "primary",
+            groups: {
+              primary: {
+                id: "primary",
+                tabPaths: ["/workspaceA/image.png", "/workspaceA/pinned.md"],
+                pinnedPaths: ["/workspaceA/pinned.md"],
+                activePath: "/workspaceA/image.png",
+                viewMode: "source",
+              },
+            },
+          },
+        });
+      }
+      if (path === "/workspaceA/pinned.md") return "pinned note";
+      throw new Error("File is not valid UTF-8");
+    });
+
+    await initSettings();
+
+    expect(workspacePath.value).toBe("/workspaceA");
+    expect(readTextFile).not.toHaveBeenCalledWith("/workspaceA/image.png");
+    expect(openTabs.value.map((tab) => tab.path)).toContain(
+      "/workspaceA/image.png",
+    );
+  });
+
   it("still opens the workspace and the other pinned tabs", async () => {
     workspacePath.value = null;
     settingsLoaded.value = false;

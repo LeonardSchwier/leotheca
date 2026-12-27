@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Active image tabs reopen without text decoding. Backlinks support literal note names with a hash or pipe. Desktop saves use the validated destination of an internal link.
+
 ### Added
 
 - **Interface language: shortcuts, Health and shared buttons**: With German chosen, the shortcut names (Settings and the Markdown help), the Link Diagnostics list in Health, the "Open with" steps, the workspace icon names in the profile select and the Cancel button of the name prompts and of the confirm dialog now speak German. English stays exactly as it was, and the settings search finds a shortcut by its name in either language. Still English: the editor, the other dialogs and menus, the command palette and the error text that the settings store reports.

@@ -955,6 +955,12 @@ pub fn write_binary_file(
     write_unscoped_file(&destination, &data)
 }
 
+fn write_dialog_export(target: &Path, contents: &str) -> Result<(), String> {
+    let destination = canonicalize_existing_or_ancestor(target)
+        .ok_or_else(|| "Cannot resolve the export destination".to_string())?;
+    write_unscoped_file(&destination, contents.as_bytes())
+}
+
 #[tauri::command]
 pub async fn export_text_file_via_dialog(
     default_file_name: String,
@@ -973,7 +979,7 @@ pub async fn export_text_file_via_dialog(
         None => return Ok(false),
     };
     let target = file_path.into_path().map_err(|e| e.to_string())?;
-    write_unscoped_file(&target, contents.as_bytes())?;
+    write_dialog_export(&target, &contents)?;
     Ok(true)
 }
 
@@ -2796,6 +2802,17 @@ mod tests {
         assert_eq!(mode, 0o600);
         assert_eq!(fs::read(&target).unwrap(), b"new");
         fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn dialog_export_preserves_an_existing_link() {
+        let root = workspace_with_internal_link("export-link");
+        let link = root.join("link.md");
+        write_dialog_export(&link, "html").unwrap();
+        assert!(link.is_symlink());
+        assert_eq!(fs::read(root.join("notes/real.md")).unwrap(), b"html");
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

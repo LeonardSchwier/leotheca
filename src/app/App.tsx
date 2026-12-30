@@ -1,3 +1,5 @@
+import { CompactTools } from "./layout/CompactTools";
+import { WorkspaceHome } from "./layout/WorkspaceHome";
 import {
   batch,
   computed,
@@ -26,7 +28,7 @@ import { MarkdownPreview } from "../editor/MarkdownPreview";
 import { FrontmatterPropertiesPanel } from "../editor/FrontmatterPropertiesPanel";
 import { ImageViewer } from "../editor/ImageViewer";
 import { ImageViewerOverlay } from "../editor/ImageViewerOverlay";
-import { PdfViewer } from "../pdf/PdfViewer";
+import { DeferredPdfViewer as PdfViewer } from "../pdf/DeferredPdfViewer";
 import { printNoteHtml } from "../export/printNote";
 import { exportNotePdf } from "../export/pdfExport";
 import {
@@ -269,7 +271,9 @@ const graphOpen = signal(false);
 const outlineOpen = signal(false);
 const markdownHelpOpen = signal(false);
 const commandPaletteOpen = signal(false);
-const sidebarOpen = signal(!Capacitor.isNativePlatform());
+const sidebarOpen = signal(
+  !Capacitor.isNativePlatform() && !isNarrowViewport(window.innerWidth),
+);
 const inspectorOpen = signal(false);
 const inspectorTab = signal<InspectorTab>("properties");
 
@@ -1006,6 +1010,15 @@ export function App() {
     if (navPanelOverlay && inspectorOpen.value) sidebarOpen.value = false;
   };
 
+  const searchInput = useRef<HTMLInputElement | null>(null);
+  const focusOnMount = useRef(false);
+  const registerSearch = useCallback((input: HTMLInputElement | null) => {
+    searchInput.current = input;
+    if (input && focusOnMount.current) {
+      focusOnMount.current = false;
+      input.focus();
+    }
+  }, []);
   const openFilesPanel = () => {
     const filesAlreadyActive =
       sidebarOpen.value &&
@@ -1552,6 +1565,249 @@ export function App() {
     });
   }, [current, rootPath]);
 
+  const [detailsVisible, setDetailsVisible] = useState(false);
+  const outlineVisible =
+    outlineOpen.value && (showActivityRailNav || sidebarIsOpen);
+  const renderTools = () => (
+    <>
+      {!showActivityRailNav && current?.kind === "text" && (
+        <button
+          class="icon-button"
+          aria-label={t(detailsVisible ? "home.hideDetails" : "home.details")}
+          aria-pressed={detailsVisible}
+          onClick={() => {
+            sidebarOpen.value = false;
+            setDetailsVisible(!detailsVisible);
+          }}
+        >
+          <RegistryIcon name="outline" size={18} />
+        </button>
+      )}
+      {rootPath && (
+        <button
+          class="icon-button"
+          aria-label={
+            editorLayout.value.splitEnabled
+              ? "Close reference group"
+              : "Split right"
+          }
+          title={
+            editorLayout.value.splitEnabled
+              ? "Close reference group"
+              : "Split right"
+          }
+          onClick={() => {
+            if (editorLayout.value.splitEnabled) attemptCloseSecondaryGroup();
+            else {
+              splitRight();
+              refresh();
+            }
+          }}
+        >
+          {editorLayout.value.splitEnabled ? (
+            <RegistryIcon name="close" size={16} />
+          ) : (
+            <RegistryIcon name="columns" size={16} />
+          )}
+        </button>
+      )}
+      {editorLayout.value.splitEnabled && (
+        <button
+          class="icon-button"
+          aria-label="Move active tab to the other group"
+          title="Move active tab to the other group"
+          disabled={!activeGroupTab()}
+          onClick={() => {
+            moveActiveTabToOtherGroup();
+            refresh();
+          }}
+        >
+          <RegistryIcon name="swapGroups" size={16} />
+        </button>
+      )}
+      {!showActivityRailNav && current?.kind === "text" && (
+        <div class="view-mode-switch">
+          {(["source", "split", "preview"] as ViewMode[]).map((mode) => {
+            const label = mode[0].toUpperCase() + mode.slice(1);
+            return (
+              <button
+                key={mode}
+                class={viewMode.value === mode ? "active" : ""}
+                title={label}
+                aria-label={label}
+                onClick={() => {
+                  sidebarOpen.value = false;
+                  viewMode.value = mode;
+                }}
+              >
+                <RegistryIcon name={VIEW_MODE_ICONS[mode]} size={16} />
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {current?.kind === "text" && (
+        <>
+          <button
+            class="icon-button"
+            aria-label="Decrease font size"
+            title={`Decrease font size (${workspaceSettings.value.fontSize}px)`}
+            onClick={() => {
+              const next = nextFontSize(
+                workspaceSettings.value.fontSize,
+                "out",
+              );
+              if (next !== workspaceSettings.value.fontSize)
+                void updateWorkspaceSettings({ fontSize: next });
+            }}
+          >
+            <span
+              aria-hidden="true"
+              style={{ fontSize: 14, fontWeight: 600, lineHeight: 1 }}
+            >
+              A−
+            </span>
+          </button>
+          <button
+            class="icon-button"
+            aria-label="Increase font size"
+            title={`Increase font size (${workspaceSettings.value.fontSize}px)`}
+            onClick={() => {
+              const next = nextFontSize(workspaceSettings.value.fontSize, "in");
+              if (next !== workspaceSettings.value.fontSize)
+                void updateWorkspaceSettings({ fontSize: next });
+            }}
+          >
+            <span
+              aria-hidden="true"
+              style={{ fontSize: 14, fontWeight: 600, lineHeight: 1 }}
+            >
+              A+
+            </span>
+          </button>
+        </>
+      )}
+      <div class="toolbar-spacer" />
+      {!showActivityRailNav && current?.kind === "text" && (
+        <button
+          class={`icon-button ${currentBookmark ? "active" : ""}`}
+          aria-label={
+            currentBookmark ? "Remove bookmark" : "Bookmark this note"
+          }
+          title={currentBookmark ? "Remove bookmark" : "Bookmark this note"}
+          onClick={toggleCurrentNoteBookmark}
+        >
+          {currentBookmark ? (
+            <RegistryIcon name="bookmarkFilled" size={16} />
+          ) : (
+            <RegistryIcon name="bookmark" size={16} />
+          )}
+        </button>
+      )}
+      {!showActivityRailNav && (
+        <button
+          class={`icon-button ${bookmarksOpen.value ? "active" : ""}`}
+          aria-label="View bookmarks"
+          title="View bookmarks"
+          onClick={() => toggleSidebarPanel(bookmarksOpen)}
+        >
+          <RegistryIcon name="bookmark" size={16} />
+        </button>
+      )}
+      {!showActivityRailNav && workspaceSettings.value.tagsEnabled && (
+        <button
+          class={`icon-button ${tagsOpen.value ? "active" : ""}`}
+          aria-label="View tags"
+          title="View tags"
+          onClick={openTagsPanel}
+        >
+          <RegistryIcon name="tag" size={16} />
+        </button>
+      )}
+      <button
+        class={`icon-button ${taskHubOpen.value ? "active" : ""}`}
+        aria-label="Open Task Hub"
+        title="Open Task Hub"
+        onClick={openTaskHubPanel}
+      >
+        <RegistryIcon name="task" size={16} />
+      </button>
+      {workspaceSettings.value.collectionsEnabled && (
+        <button
+          class={`icon-button ${collectionsOpen.value ? "active" : ""}`}
+          aria-label="Open Collections"
+          title="Open Collections"
+          onClick={openCollectionsPanel}
+        >
+          <RegistryIcon name="collections" size={16} />
+        </button>
+      )}
+      {current?.kind === "text" && (
+        <button
+          class={`icon-button ${outlineVisible ? "active" : ""}`}
+          aria-label={
+            outlineVisible ? "Hide note outline" : "Show note outline"
+          }
+          title={outlineVisible ? "Hide note outline" : "Show note outline"}
+          onClick={() => {
+            outlineOpen.value = !outlineVisible;
+            if (
+              !showActivityRailNav &&
+              !outlineVisible &&
+              activeNavDestination !== "files"
+            )
+              openFilesPanel();
+          }}
+        >
+          <RegistryIcon name="outline" size={16} />
+        </button>
+      )}
+      {!showActivityRailNav && rootPath && (
+        <button
+          class="icon-button"
+          aria-label="Graph view"
+          title="Graph view"
+          onClick={() => {
+            if (rootPath)
+              void rebuildLinkIndex(
+                rootPath,
+                workspaceSettings.value.frontmatterAliasesEnabled,
+                workspaceSettings.value.tagsEnabled,
+              );
+            graphOpen.value = true;
+          }}
+        >
+          <RegistryIcon name="graph" size={16} />
+        </button>
+      )}
+      <button
+        class="icon-button"
+        aria-label="Command palette"
+        title="Command palette (Ctrl+K)"
+        onClick={() => (commandPaletteOpen.value = true)}
+      >
+        <RegistryIcon name="command" size={16} />
+      </button>
+      <button
+        class="icon-button"
+        aria-label="Markdown formatting help"
+        title="Markdown formatting help"
+        onClick={() => (markdownHelpOpen.value = true)}
+      >
+        ?
+      </button>
+      {!showActivityRailNav && (
+        <button
+          class="icon-button"
+          aria-label="Settings"
+          title="Settings (Ctrl+,)"
+          onClick={() => (settingsPanelOpen.value = true)}
+        >
+          <RegistryIcon name="settings" size={16} />
+        </button>
+      )}
+    </>
+  );
   return (
     <div class={`app-shell ${rtlWorkspaceEnabled.value ? "rtl" : ""}`}>
       <OutlineLiveRegion />
@@ -1593,222 +1849,58 @@ export function App() {
                 : `${linkIndexUnreadablePaths.value.length} notes couldn't be indexed`}
             </StatusIndicator>
           )}
-        {rootPath && (
-          <button
-            class="icon-button"
-            aria-label={
-              editorLayout.value.splitEnabled
-                ? "Close reference group"
-                : "Split right"
-            }
-            title={
-              editorLayout.value.splitEnabled
-                ? "Close reference group"
-                : "Split right"
-            }
-            onClick={() => {
-              if (editorLayout.value.splitEnabled) attemptCloseSecondaryGroup();
-              else {
-                splitRight();
-                refresh();
-              }
-            }}
-          >
-            {editorLayout.value.splitEnabled ? (
-              <RegistryIcon name="close" size={16} />
-            ) : (
-              <RegistryIcon name="columns" size={16} />
-            )}
-          </button>
-        )}
-        {editorLayout.value.splitEnabled && (
-          <button
-            class="icon-button"
-            aria-label="Move active tab to the other group"
-            title="Move active tab to the other group"
-            disabled={!activeGroupTab()}
-            onClick={() => {
-              moveActiveTabToOtherGroup();
-              refresh();
-            }}
-          >
-            <RegistryIcon name="swapGroups" size={16} />
-          </button>
-        )}
-        {!showActivityRailNav && current?.kind === "text" && (
-          <div class="view-mode-switch">
-            {(["source", "split", "preview"] as ViewMode[]).map((mode) => {
-              const label = mode[0].toUpperCase() + mode.slice(1);
-              return (
-                <button
-                  key={mode}
-                  class={viewMode.value === mode ? "active" : ""}
-                  title={label}
-                  aria-label={label}
-                  onClick={() => (viewMode.value = mode)}
-                >
-                  <RegistryIcon name={VIEW_MODE_ICONS[mode]} size={16} />
-                </button>
-              );
-            })}
-          </div>
-        )}
-        {current?.kind === "text" && (
+        {showActivityRailNav ? (
+          renderTools()
+        ) : (
           <>
-            <button
-              class="icon-button"
-              aria-label="Decrease font size"
-              title={`Decrease font size (${workspaceSettings.value.fontSize}px)`}
-              onClick={() => {
-                const next = nextFontSize(
-                  workspaceSettings.value.fontSize,
-                  "out",
-                );
-                if (next !== workspaceSettings.value.fontSize)
-                  void updateWorkspaceSettings({ fontSize: next });
-              }}
-            >
-              <span
-                aria-hidden="true"
-                style={{ fontSize: 14, fontWeight: 600, lineHeight: 1 }}
+            {current?.kind === "text" && !sidebarIsOpen && (
+              <button
+                class="icon-button"
+                aria-label={viewMode.value === "preview" ? "Source" : "Preview"}
+                onClick={() =>
+                  (viewMode.value =
+                    viewMode.value === "preview" ? "source" : "preview")
+                }
               >
-                A−
-              </span>
-            </button>
-            <button
-              class="icon-button"
-              aria-label="Increase font size"
-              title={`Increase font size (${workspaceSettings.value.fontSize}px)`}
-              onClick={() => {
-                const next = nextFontSize(
-                  workspaceSettings.value.fontSize,
-                  "in",
-                );
-                if (next !== workspaceSettings.value.fontSize)
-                  void updateWorkspaceSettings({ fontSize: next });
-              }}
-            >
-              <span
-                aria-hidden="true"
-                style={{ fontSize: 14, fontWeight: 600, lineHeight: 1 }}
-              >
-                A+
-              </span>
-            </button>
-          </>
-        )}
-        <div class="toolbar-spacer" />
-        {!showActivityRailNav && current?.kind === "text" && (
-          <button
-            class={`icon-button ${currentBookmark ? "active" : ""}`}
-            aria-label={
-              currentBookmark ? "Remove bookmark" : "Bookmark this note"
-            }
-            title={currentBookmark ? "Remove bookmark" : "Bookmark this note"}
-            onClick={toggleCurrentNoteBookmark}
-          >
-            {currentBookmark ? (
-              <RegistryIcon name="bookmarkFilled" size={16} />
-            ) : (
-              <RegistryIcon name="bookmark" size={16} />
+                <RegistryIcon
+                  name={
+                    VIEW_MODE_ICONS[
+                      viewMode.value === "preview" ? "source" : "preview"
+                    ]
+                  }
+                  size={20}
+                />
+              </button>
             )}
-          </button>
-        )}
-        {!showActivityRailNav && (
-          <button
-            class={`icon-button ${bookmarksOpen.value ? "active" : ""}`}
-            aria-label="View bookmarks"
-            title="View bookmarks"
-            onClick={() => toggleSidebarPanel(bookmarksOpen)}
-          >
-            <RegistryIcon name="bookmark" size={16} />
-          </button>
-        )}
-        {!showActivityRailNav && workspaceSettings.value.tagsEnabled && (
-          <button
-            class={`icon-button ${tagsOpen.value ? "active" : ""}`}
-            aria-label="View tags"
-            title="View tags"
-            onClick={openTagsPanel}
-          >
-            <RegistryIcon name="tag" size={16} />
-          </button>
-        )}
-        <button
-          class={`icon-button ${taskHubOpen.value ? "active" : ""}`}
-          aria-label="Open Task Hub"
-          title="Open Task Hub"
-          onClick={openTaskHubPanel}
-        >
-          <RegistryIcon name="task" size={16} />
-        </button>
-        {workspaceSettings.value.collectionsEnabled && (
-          <button
-            class={`icon-button ${collectionsOpen.value ? "active" : ""}`}
-            aria-label="Open Collections"
-            title="Open Collections"
-            onClick={openCollectionsPanel}
-          >
-            <RegistryIcon name="collections" size={16} />
-          </button>
-        )}
-        {current?.kind === "text" && (
-          <button
-            class={`icon-button ${outlineOpen.value ? "active" : ""}`}
-            aria-label={
-              outlineOpen.value ? "Hide note outline" : "Show note outline"
-            }
-            title={
-              outlineOpen.value ? "Hide note outline" : "Show note outline"
-            }
-            onClick={() => (outlineOpen.value = !outlineOpen.value)}
-          >
-            <RegistryIcon name="outline" size={16} />
-          </button>
-        )}
-        {!showActivityRailNav && rootPath && (
-          <button
-            class="icon-button"
-            aria-label="Graph view"
-            title="Graph view"
-            onClick={() => {
-              if (rootPath)
-                void rebuildLinkIndex(
-                  rootPath,
-                  workspaceSettings.value.frontmatterAliasesEnabled,
-                  workspaceSettings.value.tagsEnabled,
-                );
-              graphOpen.value = true;
-            }}
-          >
-            <RegistryIcon name="graph" size={16} />
-          </button>
-        )}
-        <button
-          class="icon-button"
-          aria-label="Command palette"
-          title="Command palette (Ctrl+K)"
-          onClick={() => (commandPaletteOpen.value = true)}
-        >
-          <RegistryIcon name="command" size={16} />
-        </button>
-        <button
-          class="icon-button"
-          aria-label="Markdown formatting help"
-          title="Markdown formatting help"
-          onClick={() => (markdownHelpOpen.value = true)}
-        >
-          ?
-        </button>
-        {!showActivityRailNav && (
-          <button
-            class="icon-button"
-            aria-label="Settings"
-            title="Settings (Ctrl+,)"
-            onClick={() => (settingsPanelOpen.value = true)}
-          >
-            <RegistryIcon name="settings" size={16} />
-          </button>
+            {rootPath && (
+              <button
+                class="icon-button"
+                aria-label={t("home.search")}
+                onClick={() => {
+                  if (searchInput.current) searchInput.current.focus();
+                  else {
+                    focusOnMount.current = true;
+                    openFilesPanel();
+                  }
+                }}
+              >
+                <svg
+                  width="21"
+                  height="21"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="10.5" cy="10.5" r="6.8" />
+                  <path d="m16 16 5 5" />
+                </svg>
+              </button>
+            )}
+            <CompactTools>{renderTools}</CompactTools>
+          </>
         )}
       </header>
       <div class="app-body">
@@ -1874,6 +1966,7 @@ export function App() {
                       />
                     ) : (
                       <Sidebar
+                        searchRef={registerSearch}
                         rootPath={rootPath}
                         onOpenFile={(path, name, searchQuery) =>
                           handleOpenFile(
@@ -1893,6 +1986,7 @@ export function App() {
                       noteTitle={current.name}
                       canInsertLink={viewMode.value !== "preview"}
                       onNavigated={() => {
+                        if (!showActivityRailNav) sidebarOpen.value = false;
                         if (viewMode.value === "preview")
                           viewMode.value = "split";
                       }}
@@ -2040,46 +2134,48 @@ export function App() {
                   />
                 ) : (
                   <>
-                    <HeadingBreadcrumbs
-                      key={current.path}
-                      noteTitle={current.name}
-                      content={current.content}
-                      activeSource={
-                        viewMode.value === "preview" ||
-                        (viewMode.value === "split" &&
-                          splitAuthority === "preview")
-                          ? previewActiveIndex !== undefined
-                            ? {
-                                kind: "previewIndex",
-                                index: previewActiveIndex,
-                              }
-                            : { kind: "none" }
-                          : cursorPos !== null
-                            ? { kind: "cursor", offset: cursorPos }
-                            : { kind: "none" }
-                      }
-                      onSelectRoot={() => {
-                        requestOutlineReveal(0, 0);
-                        announceOutline(
-                          `Navigated to ${current.name}, line 1.`,
-                        );
-                      }}
-                      onSelectHeading={(heading) => {
-                        requestOutlineReveal(
-                          heading.contentFrom,
-                          heading.contentTo,
-                        );
-                        announceOutline(
-                          headingNavigationAnnouncement(
-                            heading.displayText || "heading",
-                            current.content,
+                    {(showActivityRailNav || detailsVisible) && (
+                      <HeadingBreadcrumbs
+                        key={current.path}
+                        noteTitle={current.name}
+                        content={current.content}
+                        activeSource={
+                          viewMode.value === "preview" ||
+                          (viewMode.value === "split" &&
+                            splitAuthority === "preview")
+                            ? previewActiveIndex !== undefined
+                              ? {
+                                  kind: "previewIndex",
+                                  index: previewActiveIndex,
+                                }
+                              : { kind: "none" }
+                            : cursorPos !== null
+                              ? { kind: "cursor", offset: cursorPos }
+                              : { kind: "none" }
+                        }
+                        onSelectRoot={() => {
+                          requestOutlineReveal(0, 0);
+                          announceOutline(
+                            `Navigated to ${current.name}, line 1.`,
+                          );
+                        }}
+                        onSelectHeading={(heading) => {
+                          requestOutlineReveal(
                             heading.contentFrom,
-                          ),
-                        );
-                      }}
-                      canInsertLink={viewMode.value !== "preview"}
-                    />
-                    {!showActivityRailNav && (
+                            heading.contentTo,
+                          );
+                          announceOutline(
+                            headingNavigationAnnouncement(
+                              heading.displayText || "heading",
+                              current.content,
+                              heading.contentFrom,
+                            ),
+                          );
+                        }}
+                        canInsertLink={viewMode.value !== "preview"}
+                      />
+                    )}
+                    {!showActivityRailNav && detailsVisible && (
                       <FrontmatterPropertiesPanel
                         key={current.path}
                         source={current.content}
@@ -2156,6 +2252,20 @@ export function App() {
                     </div>
                   </>
                 )
+              ) : rootPath ? (
+                <WorkspaceHome
+                  key={rootPath}
+                  root={rootPath}
+                  onOpen={handleOpenFile}
+                  onCreate={() =>
+                    createAndOpen(
+                      "note",
+                      () => createNoteQuick(rootPath),
+                      handleOpenFile,
+                      reportToUser,
+                    )
+                  }
+                />
               ) : (
                 <EmptyEditorState />
               )}

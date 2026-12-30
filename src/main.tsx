@@ -9,3 +9,4 @@ import "./styles/nordic.css";
 import "./styles/mermaid.css";
 
 render(<App />, document.getElementById("app")!);
+import "./app/workspace.css";

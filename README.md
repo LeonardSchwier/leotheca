@@ -107,7 +107,7 @@ There are no versioned releases yet. Every build comes from the single [rolling 
 
 - **Direct APK**: when the release carries `leotheca-dev-build-android.apk`, download and install it manually. It is signed with the project's own release key. While the signing secrets are not configured the release carries `leotheca-dev-build-android-TEST-ephemeral-key.apk` instead, a test build you can use to try the app. It is signed with a different random key on every build, so Android treats each build as a different app: uninstall the previous one before installing the next, there are no in-place updates, and your app data does not carry over. A debug-signed build is never published. If you installed an older debug-signed APK, uninstall it once first: the signature changed.
 - **Obtainium**: add this repository's URL. The rolling release is marked Latest, is not a prerelease, and carries an Android APK asset (`leotheca-dev-build-android.apk`) once the signing secrets exist, which is what Obtainium reads. The TEST build (`-TEST-ephemeral-key.apk`) changes its signing key on every build, so Obtainium and F-Droid cannot track it as updates. Whether Obtainium detects each rebuild as an update, given that the tag name `dev-build` never changes, is unverified: nothing in this repository's CI or tests exercises Obtainium. Each push replaces the release, so expect frequent updates.
-- **F-Droid**: not submitted. A build recipe is kept in [`packaging/f-droid/`](packaging/f-droid/), but it still names a `v1.0.0` tag that was deleted and has not been recreated, so it cannot be built as it stands.
+- **F-Droid**: not submitted. A build recipe is kept in [`packaging/f-droid/`](packaging/f-droid/), and requires the planned `v2.0.0` tag before it can be built.
 
 Minimum Android version: API 29 (Android 10), set in [`android/variables.gradle`](android/variables.gradle).
 
@@ -120,7 +120,11 @@ CI builds the macOS and Windows artifacts but does not launch them, so those two
 
 ### Rolling release
 
-Every push to `main` that passes CI rebuilds the artifacts (AppImage, Flatpak, Android APK, macOS DMG, Windows MSI) and replaces the single [`dev-build` release](https://github.com/LeonardSchwier/leotheca/releases/tag/dev-build) (see [`.github/workflows/release.yml`](.github/workflows/release.yml)). A version-tag path exists in the same workflow, but no tag has been published. File names such as the MSI and DMG contain the app version `1.0.0` from [`VERSION`](VERSION); that is a build label, not a versioned release.
+Every push to `main` that passes CI rebuilds the artifacts (AppImage, Flatpak, Android APK, macOS DMG, Windows MSI) and replaces the single [`dev-build` release](https://github.com/LeonardSchwier/leotheca/releases/tag/dev-build) (see [`.github/workflows/release.yml`](.github/workflows/release.yml)). A version-tag path exists in the same workflow, but no tag has been published. File names such as the MSI and DMG contain the app version `2.0.0` from [`VERSION`](VERSION); that is a build label, not a versioned release.
+
+## Finding your way around on a phone
+
+Tap the top left button to browse files or the magnifying glass to search. With no note open, tap **New note** to write in the workspace root or choose a note from the list. While writing, tap the eye to read the rendered note. Open **More actions** (•••) for split view, note details, bookmarks, the outline and settings.
 
 ## 🔄 Sync
 

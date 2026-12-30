@@ -124,8 +124,10 @@ describe("useRenamePreview", () => {
 
     act(() => result.current.continueRename());
 
-    await waitFor(() => expect(proceed).toBe(true));
-    expect(result.current.preview).toBeNull();
+    await waitFor(() => {
+      expect(proceed).toBe(true);
+      expect(result.current.preview).toBeNull();
+    });
   });
 
   it("resolves false and clears the preview when the user cancels", async () => {
@@ -146,8 +148,10 @@ describe("useRenamePreview", () => {
 
     act(() => result.current.cancelRename());
 
-    await waitFor(() => expect(proceed).toBe(false));
-    expect(result.current.preview).toBeNull();
+    await waitFor(() => {
+      expect(proceed).toBe(false);
+      expect(result.current.preview).toBeNull();
+    });
   });
 
   it("shows a preview when the plan has only Markdown-link edits, with zero wikilink edits/blocked", async () => {
@@ -206,8 +210,10 @@ describe("useRenamePreview", () => {
     expect(proceed).toBeUndefined();
 
     act(() => result.current.continueRename());
-    await waitFor(() => expect(proceed).toBe(true));
-    expect(result.current.preview).toBeNull();
+    await waitFor(() => {
+      expect(proceed).toBe(true);
+      expect(result.current.preview).toBeNull();
+    });
 
     expect(writeTextFile).toHaveBeenCalledTimes(1);
     const [writtenPath, writtenContent] = writeTextFile.mock.calls[0];
@@ -240,8 +246,10 @@ describe("useRenamePreview", () => {
     expect(proceed).toBeUndefined();
 
     act(() => result.current.continueRename());
-    await waitFor(() => expect(proceed).toBe(true));
-    expect(result.current.preview).toBeNull();
+    await waitFor(() => {
+      expect(proceed).toBe(true);
+      expect(result.current.preview).toBeNull();
+    });
   });
 
   it("reads an open tab's live content instead of disk for a candidate note", async () => {

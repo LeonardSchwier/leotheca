@@ -1,7 +1,7 @@
 {
   "name": "leotheca",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "license": "MIT",
   "scripts": {
@@ -61,8 +61,8 @@
   },
   "overrides": {
     "semver": "^7.5.2",
-    "minimatch": "^11.0.10",
-    "tar": "^8.0.5",
+    "minimatch": "^11.0.31",
+    "tar": "^8.2.3",
     "node-html-parser": "^9.0.23"
   },
   "devDependencies": {

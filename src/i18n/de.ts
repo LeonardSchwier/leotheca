@@ -1,6 +1,14 @@
 import type { MessageKey } from "./en";
 
 export const de: Record<MessageKey, string> = {
+  "home.workspace": "Im Arbeitsbereich",
+  "home.notes": "Notizen",
+  "home.recent": "Zuletzt bearbeitet",
+  "home.more": "Weitere Aktionen",
+  "home.close": "Schließen",
+  "home.search": "Notizen suchen",
+  "home.details": "Notizdetails",
+  "home.hideDetails": "Notizdetails ausblenden",
   "welcome.title": "Willkommen bei Leotheca",
   "welcome.chooseFolderHint":
     "Wähle einen Ordner auf deinem Gerät als Hauptarbeitsbereich. Du kannst ihn später in den Einstellungen ändern.",

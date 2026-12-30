@@ -1092,16 +1092,22 @@ describe("App: Tags toolbar button gated by tagsEnabled (2026-09-04)", () => {
     });
     workspacePath.value = "/vault";
     const { queryByLabelText } = render(<App />);
+    fireEvent.click(queryByLabelText("More actions")!);
     expect(queryByLabelText("View tags")).toBeTruthy();
   });
 
   it("hides the Tags toolbar button once a workspace has tagsEnabled turned off", () => {
+    Object.defineProperty(window, "innerWidth", {
+      configurable: true,
+      value: 600,
+    });
     workspacePath.value = "/vault";
     workspaceSettings.value = {
       ...DEFAULT_WORKSPACE_SETTINGS,
       tagsEnabled: false,
     };
     const { queryByLabelText } = render(<App />);
+    fireEvent.click(queryByLabelText("More actions")!);
     expect(queryByLabelText("View tags")).toBeNull();
   });
 });
@@ -2153,6 +2159,7 @@ describe("App: F07 Phase 4 -- compact layout and group switching", () => {
     });
     const { container, getByRole } = render(<App />);
 
+    fireEvent.click(getByRole("button", { name: "More actions" }));
     fireEvent.click(getByRole("button", { name: "Split right" }));
     const activeGroupBefore = editorLayout.value.activeGroupId;
     expect(editorLayout.value.compactVisibleGroupId).toBe("primary");
@@ -2242,6 +2249,8 @@ describe("App: UX-01 Activity Rail (Medium+ layout)", () => {
 
     expect(container.querySelector(".activity-rail")).toBeNull();
     expect(getByLabelText("Toggle file browser")).toBeTruthy();
+    expect(queryByLabelText("View bookmarks")).toBeNull();
+    fireEvent.click(getByLabelText("More actions"));
     expect(getByLabelText("View bookmarks")).toBeTruthy();
     expect(getByLabelText("View tags")).toBeTruthy();
     expect(queryByLabelText("Files")).toBeNull();
@@ -2445,6 +2454,7 @@ describe("App: UX-01 Document Header (Medium+ layout)", () => {
     const { container } = render(<App />);
 
     expect(container.querySelector(".document-header")).toBeNull();
+    fireEvent.click(container.querySelector(".tools-trigger")!);
     expect(container.querySelectorAll(".view-mode-switch").length).toBe(1);
     expect(container.querySelector(".toolbar .view-mode-switch")).toBeTruthy();
   });
@@ -2730,6 +2740,9 @@ describe("App: UX-01 Inspector (Medium+ layout, spec 13.7)", () => {
       "text",
     );
     const { container, getByLabelText } = render(<App />);
+    expect(container.querySelector(".frontmatter-properties")).toBeNull();
+    fireEvent.click(getByLabelText("More actions"));
+    fireEvent.click(getByLabelText("Note details"));
     if (!container.querySelector(".sidebar")) {
       fireEvent.click(getByLabelText("Toggle file browser"));
     }
@@ -2967,7 +2980,7 @@ describe("App: a failing quick new note, canvas or drawing is reported, not left
 
   const runPaletteCommand = async (
     getByPlaceholderText: (t: string) => HTMLElement,
-    getByText: (t: string) => HTMLElement,
+    getByText: (t: string, options?: { selector: string }) => HTMLElement,
     query: string,
     label: string,
   ) => {
@@ -2981,7 +2994,9 @@ describe("App: a failing quick new note, canvas or drawing is reported, not left
       target: { value: query },
     });
     await act(async () => {
-      fireEvent.click(getByText(label));
+      fireEvent.click(
+        getByText(label, { selector: ".command-palette-list button" }),
+      );
       await Promise.resolve();
     });
     await flush();

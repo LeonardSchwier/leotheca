@@ -66,6 +66,7 @@ function NewFolderIcon() {
 }
 
 interface SidebarProps {
+  searchRef?: (input: HTMLInputElement | null) => void;
   rootPath: string;
   onOpenFile: (
     path: string,
@@ -87,6 +88,7 @@ interface RenamePromptState {
 }
 
 export function Sidebar({
+  searchRef,
   rootPath,
   onOpenFile,
   flushPendingAutosave,
@@ -256,6 +258,7 @@ export function Sidebar({
       </div>
       <div class="sidebar-search">
         <input
+          ref={searchRef}
           type="text"
           placeholder={t("sidebar.searchPlaceholder")}
           title={t("sidebar.searchHelp")}

@@ -27,6 +27,8 @@ Items with an owner. An expired lease means the item can be recovered.
 
 ### Available
 
+- ⬜ **Simplify the workspace for version 2**: Give phones a focused start screen, reachable navigation and more space to write. Verify small screens, desktop, keyboard access and startup cost. Update release metadata.
+
 
 - ⏸ **Clear the serde_json advisories that fail cargo-audit**: The `cargo-audit` job fails on main and on every pull request that runs it, because `serde_json` 1.0.154 is reported under RUSTSEC-2026-0649 and RUSTSEC-2026-0650. Update the lockfile and `flatpak/cargo-sources.json`, and confirm that the audit reports no vulnerabilities.
   <!-- agent-state: {"schema":1,"id":"rm-037d112584598d01","state":"blocked","touch":["CHANGELOG.md","flatpak/cargo-sources.json","master-spec.md","spec","src-tauri/Cargo.lock"],"resources":["dependency-versions"],"note":"PR 170 open with all checks green, waiting for the owner to merge. After the merge: check the runs on main, then archive the spec.","blocked_at":"2026-12-08T06:31:11Z","retry_at":"2026-12-08T07:31:11Z"} -->

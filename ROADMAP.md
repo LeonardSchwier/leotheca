@@ -27,9 +27,9 @@ Items with an owner. An expired lease means the item can be recovered.
 
 ### Available
 
-- ⬜ **Simplify the workspace for version 2**: Give phones a focused start screen, reachable navigation and more space to write. Verify small screens, desktop, keyboard access and startup cost. Update release metadata.
-  <!-- agent-state: {"schema":1,"id":"rm-4d6df6e9b70a81d0","state":"open","touch":["CHANGELOG.md","VERSION","android/app/build.gradle","extensions","flatpak","index.html","master-spec.md","package-lock.json","package.json","packaging","spec/completed/v2.md","spec/v2.md","src","src-tauri","tests"],"resources":["release-version","workspace-layout"],"note":"Include the Snap version and the release documentation in the same version change.","released_at":"2026-12-30T11:01:16Z"} -->
-  Agent: unclaimed | item: rm-4d6df6e9b70a81d0
+- 🚧 **Simplify the workspace for version 2**: Give phones a focused start screen, reachable navigation and more space to write. Verify small screens, desktop, keyboard access and startup cost. Update release metadata.
+  <!-- agent-state: {"schema":1,"id":"rm-4d6df6e9b70a81d0","state":"claimed","touch":["CHANGELOG.md","README.md","VERSION","android/app/build.gradle","documentation/ARCHITECTURE.md","extensions","flatpak","index.html","master-spec.md","package-lock.json","package.json","packaging","snap","spec/completed/v2.md","spec/v2.md","src","src-tauri","tests"],"resources":["release-version","workspace-layout"],"note":"Include the Snap version and the release documentation in the same version change.","owner":"codex-v2-1798628477","token":"54994165fa7458c204db847574711c72","branch":"agent/rm-4d6df6e9b70a81d0/54994165fa74","claimed_at":"2026-12-30T11:01:18Z","heartbeat_at":"2026-12-30T11:01:18Z","lease_until":"2026-12-30T12:31:18Z"} -->
+  Agent: codex-v2-1798628477 | item: rm-4d6df6e9b70a81d0 | lease until: 2026-12-30T12:31:18Z
 
 
 - ⏸ **Clear the serde_json advisories that fail cargo-audit**: The `cargo-audit` job fails on main and on every pull request that runs it, because `serde_json` 1.0.154 is reported under RUSTSEC-2026-0649 and RUSTSEC-2026-0650. Update the lockfile and `flatpak/cargo-sources.json`, and confirm that the audit reports no vulnerabilities.

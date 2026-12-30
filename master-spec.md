@@ -919,7 +919,7 @@ Screen-reader behavior on real assistive technology is **Unverified**. No WCAG c
 
 ### 9.7 Compact and Android behavior
 
-- In an open workspace with no primary note, the home view offers root note creation and up to five notes from the link index, ordered by modification time when available. Without timestamps it lists workspace entries without claiming recency.
+- In an open workspace with no primary note, the home view offers root note creation and up to five notes from the link index, ordered by modification time when available. Without timestamps it lists workspace entries without claiming recency. A failed open announces the note name and lets the user retry or choose another note.
 - Below 720 px, the toolbar keeps the file browser, workspace switcher, search, preview toggle for text and More actions in one row. The sheet includes view modes, note details (breadcrumbs and enabled properties), font controls and workspace tools. Escape and Android Back dismiss the sheet.
 - The PDF viewer loads from a bundled module on first use with a loading status and a retry action on failure.
 
@@ -1136,6 +1136,7 @@ These are current behavior, recorded honestly. None was fixed by the change that
 Newest first. Each entry is `YYYY-MM-DD: what changed in behavior, contracts, formats, build or release`. See `skills/master-spec-maintenance.md`.
 
 <!-- change-log:start -->
+- 2026-12-30: Home reports failed reads of suggested notes and clears the alert on the next attempt.
 - 2026-12-30: The Android build tooling uses updated tar and minimatch overrides. The Flatpak npm cache follows the lockfile.
 - 2026-12-30: Version 2.0.0 adds workspace home, a compact tools sheet and on-demand PDF viewing. The first launch and recovery screens share a new layout.
 - 2026-12-27: HTML exports follow existing links selected through the native save dialog and preserve the link itself.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- See which suggested note could not be opened and try another from the workspace home.
+
 ## 2.0.0
 
 - Start a note or reopen a recently edited file from the workspace home screen.

@@ -25,7 +25,7 @@ export function WorkspaceHome({
   onCreate,
 }: {
   root: string;
-  onOpen: (path: string, name: string) => void;
+  onOpen: (path: string, name: string) => void | Promise<void>;
   onCreate: () => Promise<boolean>;
 }) {
   const index = linkIndex.value;
@@ -39,6 +39,7 @@ export function WorkspaceHome({
     }
     return { paths, recent: false };
   }, [index, root]);
+  const [failedName, setFailedName] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   return (
     <section class="workspace-home">
@@ -48,6 +49,7 @@ export function WorkspaceHome({
           class="home-create"
           disabled={creating}
           onClick={async () => {
+            setFailedName(null);
             setCreating(true);
             try {
               await onCreate();
@@ -68,7 +70,17 @@ export function WorkspaceHome({
                 const name = relative.slice(relative.lastIndexOf("/") + 1);
                 const folder = relative.slice(0, relative.lastIndexOf("/"));
                 return (
-                  <button key={path} onClick={() => onOpen(path, name)}>
+                  <button
+                    key={path}
+                    onClick={async () => {
+                      setFailedName(null);
+                      try {
+                        await onOpen(path, name);
+                      } catch {
+                        setFailedName(name);
+                      }
+                    }}
+                  >
                     <svg
                       width="22"
                       height="22"
@@ -91,6 +103,15 @@ export function WorkspaceHome({
               })}
             </div>
           </>
+        )}
+        {failedName && (
+          <p
+            role="alert"
+            class="file-tree-open-error"
+            style={{ overflowWrap: "anywhere" }}
+          >
+            {t("sidebar.openFailed", { name: failedName })}
+          </p>
         )}
       </div>
     </section>

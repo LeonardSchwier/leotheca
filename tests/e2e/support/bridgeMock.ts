@@ -24,6 +24,7 @@ declare global {
     __e2eBridge: {
       calls: BridgeCall[];
       unhandled: string[];
+      removeFile(path: string): boolean;
       snapshot(): BridgeState;
     };
   }
@@ -302,6 +303,7 @@ export function bridgeMockInPage(opts: BridgeMockOptions): void {
   window.__e2eBridge = {
     calls,
     unhandled,
+    removeFile: (path) => files.delete(path),
     snapshot: () => ({
       calls: calls.slice(),
       unhandled: unhandled.slice(),

@@ -27,9 +27,6 @@ Items with an owner. An expired lease means the item can be recovered.
 
 ### Available
 
-- 🚧 **Simplify the workspace for version 2**: Give phones a focused start screen, reachable navigation and more space to write. Verify small screens, desktop, keyboard access and startup cost. Update release metadata.
-  <!-- agent-state: {"schema":1,"id":"rm-4d6df6e9b70a81d0","state":"claimed","touch":["CHANGELOG.md","README.md","VERSION","android/app/build.gradle","documentation/ARCHITECTURE.md","extensions","flatpak","index.html","master-spec.md","package-lock.json","package.json","packaging","snap","spec/completed/v2.md","spec/v2.md","src","src-tauri","tests"],"resources":["release-version","workspace-layout"],"note":"Include the Snap version and the release documentation in the same version change.","owner":"codex-v2-1798628477","token":"54994165fa7458c204db847574711c72","branch":"agent/rm-4d6df6e9b70a81d0/54994165fa74","claimed_at":"2026-12-30T11:01:18Z","heartbeat_at":"2026-12-30T11:28:42Z","lease_until":"2026-12-30T12:58:42Z"} -->
-  Agent: codex-v2-1798628477 | item: rm-4d6df6e9b70a81d0 | lease until: 2026-12-30T12:58:42Z
 
 
 - ⏸ **Clear the serde_json advisories that fail cargo-audit**: The `cargo-audit` job fails on main and on every pull request that runs it, because `serde_json` 1.0.154 is reported under RUSTSEC-2026-0649 and RUSTSEC-2026-0650. Update the lockfile and `flatpak/cargo-sources.json`, and confirm that the audit reports no vulnerabilities.
@@ -396,6 +393,11 @@ Items that wait for access or a decision outside the repository.
 - ⏸ **Compatibility layer**: Load community extension manifests; gated on maintainer approval of the third-party-code security model.
 
 ## Implemented
+
+- ✅ **Simplify the workspace for version 2**: Give phones a focused start screen, reachable navigation and more space to write. Verify small screens, desktop, keyboard access and startup cost. Update release metadata.
+  <!-- agent-state: {"schema":1,"id":"rm-4d6df6e9b70a81d0","state":"done","touch":["CHANGELOG.md","README.md","VERSION","android/app/build.gradle","documentation/ARCHITECTURE.md","extensions","flatpak","index.html","master-spec.md","package-lock.json","package.json","packaging","snap","spec/completed/v2.md","spec/v2.md","src","src-tauri","tests"],"resources":["release-version","workspace-layout"],"note":"PR #204 merged e127312a. Compact navigation, home and deferred PDF bundle verified by the production browser suite, Android unit tests and emulator launch. Hosted CI pending on main.","completed_at":"2026-12-30T11:33:16Z","completed_by":"codex-v2-1798628477","branch":"agent/rm-4d6df6e9b70a81d0/54994165fa74"} -->
+  Agent: completed by codex-v2-1798628477 | item: rm-4d6df6e9b70a81d0
+
 
 - ✅ **Address Codex review feedback on workspace files and indexing**: Keep atomic writes inside the workspace, restore image tabs, preserve legacy backlinks and remove duplicate roadmap entries from the main snapshot. Verify the four review cases from PRs #187, #188 and #201.
   <!-- agent-state: {"schema":1,"id":"rm-86f09b9f1e0ee583","state":"done","touch":["CHANGELOG.md","ROADMAP.md","master-spec.md","spec","src-tauri/src/commands.rs","src/linking","src/settings"],"resources":["editor-state","workspace-lifecycle"],"note":"Merged PR #202 at ca03b89eb596cafbe6dc0f374d12d492c48c45b1. CI 52169798759 passed including Rust, Android, AppImage and e2e. Local npm test passed 3792 tests. Reflection: check native dialog exports alongside workspace saves.","completed_at":"2026-12-27T20:58:14Z","completed_by":"codex-20261227-review-1798403211","branch":"agent/rm-86f09b9f1e0ee583/5bd0ac21d00b"} -->

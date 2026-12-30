@@ -27,9 +27,9 @@ Items with an owner. An expired lease means the item can be recovered.
 
 ### Available
 
-- ⬜ **Report unreadable notes on the workspace home**: A suggested note can disappear before it opens. Show the existing opening error and allow another attempt. Cover rejected reads and retry.
-  <!-- agent-state: {"schema":1,"id":"rm-b3339879a940643a","state":"open","touch":["CHANGELOG.md","master-spec.md","spec/completed/home-open.md","spec/home-open.md","src/app/layout/WorkspaceHome.test.tsx","src/app/layout/WorkspaceHome.tsx","tests/e2e"],"resources":["workspace-home"],"note":"Home failure regression fixed at 9b20dae0. Reclaim with the Android capture test path. Pre-push found a random suffix collision in its assertion.","released_at":"2026-12-30T11:59:23Z"} -->
-  Agent: unclaimed | item: rm-b3339879a940643a
+- 🚧 **Report unreadable notes on the workspace home**: A suggested note can disappear before it opens. Show the existing opening error and allow another attempt. Cover rejected reads and retry.
+  <!-- agent-state: {"schema":1,"id":"rm-b3339879a940643a","state":"claimed","touch":["CHANGELOG.md","master-spec.md","spec/completed/home-open.md","spec/home-open.md","src/app/layout/WorkspaceHome.test.tsx","src/app/layout/WorkspaceHome.tsx","src/capture/androidShareAttachments.test.tsx","tests/e2e"],"resources":["android-capture-test","workspace-home"],"note":"Home failure regression fixed at 9b20dae0. Reclaim with the Android capture test path. Pre-push found a random suffix collision in its assertion.","owner":"codex-home-check-1798631964","token":"31f72c3901847e83883c5c8c5afea9de","branch":"agent/rm-b3339879a940643a/31f72c390184","claimed_at":"2026-12-30T11:59:24Z","heartbeat_at":"2026-12-30T11:59:24Z","lease_until":"2026-12-30T13:29:24Z"} -->
+  Agent: codex-home-check-1798631964 | item: rm-b3339879a940643a | lease until: 2026-12-30T13:29:24Z
 
 
 

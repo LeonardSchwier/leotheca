@@ -238,8 +238,14 @@ describe("shared images reach the note", () => {
 
     await waitFor(() => expect(pendingCapturesStore.value).toHaveLength(0));
     expect(files.get("/workspace/files/old-photo.jpg")).toBe(other);
-    expect(bridge.createWorkspaceTextFileNew.mock.calls[0][2]).not.toContain(
-      "old-photo.jpg",
+    expect(bridge.writeWorkspaceBinaryFile).toHaveBeenCalledOnce();
+    const [root, relative, bytes] =
+      bridge.writeWorkspaceBinaryFile.mock.calls[0];
+    expect(root).toBe("/workspace");
+    expect(relative).not.toBe("files/old-photo.jpg");
+    expect(bytes).toEqual(source);
+    expect(bridge.createWorkspaceTextFileNew.mock.calls[0][2]).toContain(
+      `![](../${relative})`,
     );
   });
 

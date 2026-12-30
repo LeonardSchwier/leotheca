@@ -3,7 +3,6 @@ import { t } from "../../i18n";
 import { linkIndex } from "../../linking/store";
 import { relativePath } from "../../workspace/fileTreeStore";
 
-// Keep only five candidates even for very large workspaces.
 export function newestPaths(root: string, times?: ReadonlyMap<string, number>) {
   const paths: string[] = [];
   if (!times) return paths;
@@ -33,7 +32,6 @@ export function WorkspaceHome({
   const { paths, recent } = useMemo(() => {
     const paths = newestPaths(root, index.mtimeByPath);
     if (paths.length) return { paths, recent: true };
-    // Some storage providers omit modification times.
     const prefix = root.endsWith("/") ? root : root + "/";
     for (const path of index.backlinksByPath.keys()) {
       if (path.startsWith(prefix)) paths.push(path);

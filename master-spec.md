@@ -1136,6 +1136,7 @@ These are current behavior, recorded honestly. None was fixed by the change that
 Newest first. Each entry is `YYYY-MM-DD: what changed in behavior, contracts, formats, build or release`. See `skills/master-spec-maintenance.md`.
 
 <!-- change-log:start -->
+- 2026-12-30: The Android build tooling uses updated tar and minimatch overrides. The Flatpak npm cache follows the lockfile.
 - 2026-12-30: Version 2.0.0 adds workspace home, a compact tools sheet and on-demand PDF viewing. The first launch and recovery screens share a new layout.
 - 2026-12-27: HTML exports follow existing links selected through the native save dialog and preserve the link itself.
 - 2026-12-27: Restore image tabs without decoding, retain literal backlinks and validate resolved workspace save destinations.

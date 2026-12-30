@@ -1,3 +1,4 @@
+import "./welcome.css";
 import { useState } from "preact/hooks";
 import {
   activateWorkspaceProfile,
@@ -10,6 +11,42 @@ import {
 } from "./store";
 import { workspaceIconGlyph } from "./WorkspaceSwitcher";
 import { t } from "../i18n";
+
+function Notebook() {
+  return (
+    <svg
+      class="welcome-book"
+      viewBox="0 0 160 100"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linejoin="round"
+      stroke-linecap="round"
+      aria-hidden="true"
+    >
+      <circle
+        cx="80"
+        cy="48"
+        r="46"
+        fill="var(--color-accent-soft)"
+        stroke="none"
+      />
+      <path
+        d="M13 29L67 40H93L147 29V87L91 94H69L13 87Z"
+        fill="var(--color-accent-soft)"
+      />
+      <path
+        d="M80 34Q58 20 20 22V81Q57 79 80 90Q103 79 140 81V22Q102 20 80 34Z"
+        fill="var(--bg-raised)"
+      />
+      <path
+        d="M80 34V90M32 36Q49 36 66 42M32 46Q49 46 66 52M32 56Q43 56 53 59M94 61Q110 55 128 55M94 71Q104 67 114 66"
+        opacity=".65"
+      />
+      <path d="M112 23V45L119 39L126 45V22Z" fill="currentColor" />
+    </svg>
+  );
+}
 
 function reportRelinkFailure(error: unknown): void {
   if (error instanceof WorkspaceRelinkConflictError) {
@@ -70,16 +107,25 @@ export function WelcomeDialog() {
 
   if (profiles.length === 0) {
     return (
-      <div class="modal-overlay">
-        <div class="modal welcome-dialog">
-          <h2>{t("welcome.title")}</h2>
+      <div class="modal-overlay welcome-screen">
+        <div
+          class="modal welcome-dialog"
+          role="dialog"
+          aria-labelledby="welcome-title"
+        >
+          <Notebook />
+          <h2 id="welcome-title">{t("welcome.title")}</h2>
           <p>{t("welcome.chooseFolderHint")}</p>
           {workspaceSelectionError.value && (
             <p role="alert" class="settings-error">
               {workspaceSelectionError.value}
             </p>
           )}
-          <button onClick={handleChoose} disabled={loading}>
+          <button
+            class="welcome-primary"
+            onClick={handleChoose}
+            disabled={loading}
+          >
             {loading ? t("welcome.openingPicker") : t("welcome.chooseFolder")}
           </button>
         </div>
@@ -88,11 +134,17 @@ export function WelcomeDialog() {
   }
 
   return (
-    <div class="modal-overlay">
-      <div class="modal welcome-dialog workspace-launcher">
+    <div class="modal-overlay welcome-screen">
+      <div
+        class="modal welcome-dialog workspace-launcher"
+        role="dialog"
+        aria-labelledby="welcome-title"
+      >
         {activeProfile ? (
           <>
-            <h2>{t("welcome.failedTitle", { name: activeProfile.name })}</h2>
+            <h2 id="welcome-title">
+              {t("welcome.failedTitle", { name: activeProfile.name })}
+            </h2>
             <p>{t("welcome.failedBody")}</p>
             {workspaceSelectionError.value && (
               <p role="alert" class="settings-error">
@@ -101,6 +153,7 @@ export function WelcomeDialog() {
             )}
             <div class="workspace-launcher-actions">
               <button
+                class="welcome-primary"
                 onClick={() => void handleActivate(activeProfile.id)}
                 disabled={activatingId === activeProfile.id}
               >
@@ -118,7 +171,7 @@ export function WelcomeDialog() {
           </>
         ) : (
           <>
-            <h2>{t("welcome.openWorkspace")}</h2>
+            <h2 id="welcome-title">{t("welcome.openWorkspace")}</h2>
             {workspaceSelectionError.value && (
               <p role="alert" class="settings-error">
                 {workspaceSelectionError.value}

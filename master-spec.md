@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Status | Living specification of the current application |
-| Application version described | 1.0.0 (`VERSION`) |
+| Application version described | 2.0.0 (`VERSION`) |
 | First written | 2026-11-06, from the code on `main` |
 | Normative language | MUST, MUST NOT, SHOULD, SHOULD NOT, MAY as defined in RFC 2119 and RFC 8174 |
 | Update rule | See `CONSTITUTION.md`, "Master specification rule", and `skills/master-spec-maintenance.md` |
@@ -919,6 +919,10 @@ Screen-reader behavior on real assistive technology is **Unverified**. No WCAG c
 
 ### 9.7 Compact and Android behavior
 
+- In an open workspace with no primary note, the home view offers root note creation and up to five notes from the link index, ordered by modification time when available. Without timestamps it lists workspace entries without claiming recency.
+- Below 720 px, the toolbar keeps the file browser, workspace switcher, search, preview toggle for text and More actions in one row. The sheet includes view modes, note details (breadcrumbs and enabled properties), font controls and workspace tools. Escape and Android Back dismiss the sheet.
+- The PDF viewer loads from a bundled module on first use with a loading status and a retry action on failure.
+
 - `windowSoftInputMode` is `adjustResize`. `viewport-fit=cover` is set.
 - Status bar appearance follows theme through `setStatusBarAppearance`.
 - Sheets replace popovers in compact layouts.
@@ -1120,7 +1124,7 @@ These are current behavior, recorded honestly. None was fixed by the change that
 | --- | --- | --- |
 | DD-01 | `documentation/ARCHITECTURE.md` diagrams Tauri as Linux only. | `workspace_mutations.rs` and `release.yml` target macOS and Windows too. |
 | DD-02 | `documentation/TESTING.md`: about 2,933 tests in 152 files. | Observed 3221 tests in 171 files. |
-| DD-03 | `packaging/STATUS.md` says `VERSION` is 0.1.0, and it is in German. | `VERSION` is 1.0.0. |
+| DD-03 | `packaging/STATUS.md` says `VERSION` is 0.1.0, and it is in German. | `VERSION` is 2.0.0. |
 | DD-04 | `src/refactor/renameExecutor.ts` header and F03 spec: durable journal. | In-memory only (KG-006). |
 | DD-06 | Code comments cite CONSTITUTION.md's "Offline by design" and "Technology stack" sections. | No such headings in `CONSTITUTION.md`. The rules live in `documentation/PROJECT_RULES.md`. |
 | DD-07 | `src/app/shortcuts.ts` omits pin and unpin. | `App.tsx` handles `Ctrl+Shift+P` and `U`. |
@@ -1132,6 +1136,7 @@ These are current behavior, recorded honestly. None was fixed by the change that
 Newest first. Each entry is `YYYY-MM-DD: what changed in behavior, contracts, formats, build or release`. See `skills/master-spec-maintenance.md`.
 
 <!-- change-log:start -->
+- 2026-12-30: Version 2.0.0 adds workspace home, a compact tools sheet and on-demand PDF viewing. The first launch and recovery screens share a new layout.
 - 2026-12-27: HTML exports follow existing links selected through the native save dialog and preserve the link itself.
 - 2026-12-27: Restore image tabs without decoding, retain literal backlinks and validate resolved workspace save destinations.
 - 2026-12-12: CI: the Semgrep scan command moved to `scripts/semgrep-scan.sh`, which the Semgrep workflow and the pre-push gate (`scripts/verify-fast.sh`, when semgrep is installed) both run. Semgrep and CodeQL stay non-required checks. No application behavior changed.

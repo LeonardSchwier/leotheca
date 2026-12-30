@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 2.0.0
+
+- Start a note or reopen a recently edited file from the workspace home screen.
+- On phones, search and switch between writing and reading from one row. Open More actions for note details and other tools.
+- Choose or reconnect a folder from a simpler welcome screen.
+- Load the offline PDF viewer only when opening a PDF.
+
 ### Fixed
 
 - Active image tabs reopen without text decoding. Backlinks support literal note names with a hash or pipe. Desktop saves use the validated destination of an internal link.

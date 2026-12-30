@@ -20,7 +20,7 @@ test("boots into the saved workspace and lists its notes", async ({ app }) => {
   await expect(
     page.locator(`[data-tree-path="${abs("empty-folder")}"]`),
   ).toBeVisible();
-  await expect(page.locator(".editor-empty")).toBeVisible();
+  await expect(page.locator(".workspace-home")).toBeVisible();
   await expect(page.locator(".cm-content")).toHaveCount(0);
 
   const listings = await app.calls("list_dir");

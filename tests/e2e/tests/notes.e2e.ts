@@ -17,7 +17,7 @@ test("opening a note shows it in a tab with its text", async ({ app }) => {
 
   await page.getByRole("button", { name: "Close retro.md" }).click();
   await expect(page.locator(".tab")).toHaveCount(0);
-  await expect(page.locator(".editor-empty")).toBeVisible();
+  await expect(page.locator(".workspace-home")).toBeVisible();
 });
 
 test("creating a note writes a new file and opens it", async ({ app }) => {

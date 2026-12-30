@@ -1,4 +1,12 @@
 export const en = {
+  "home.workspace": "In this workspace",
+  "home.notes": "Notes",
+  "home.recent": "Recently edited",
+  "home.more": "More actions",
+  "home.close": "Close",
+  "home.search": "Search notes",
+  "home.details": "Note details",
+  "home.hideDetails": "Hide note details",
   "welcome.title": "Welcome to Leotheca",
   "welcome.chooseFolderHint":
     "Choose a folder on disk to use as your root workspace. You can change it later from Settings.",

@@ -5,7 +5,7 @@ cask "leotheca" do
   # non-submittable draft (see sha256 below and README.md), so it isn't part
   # of `npm run check-version`'s automated coverage; keep the number in step
   # with VERSION by hand until it is.
-  version "1.0.0"
+  version "2.0.0"
   sha256 "TODO_REPLACE_WITH_REAL_SHA256_OF_THE_RELEASED_DMG"
 
   # TODO: confirm the actual asset name/extension release.yml's future

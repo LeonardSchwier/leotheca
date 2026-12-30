@@ -1,0 +1,66 @@
+.modal-overlay.welcome-screen {
+  background: var(--color-canvas);
+}
+
+.welcome-screen .welcome-dialog {
+  width: min(460px, 100%);
+  max-height: 100%;
+  padding: clamp(20px, 6vw, 40px);
+  border: none;
+  background: var(--color-canvas);
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+
+.welcome-book {
+  display: block;
+  width: min(160px, 46vw);
+  margin: 0 auto var(--space-8);
+  color: var(--accent);
+}
+
+.welcome-screen .welcome-dialog h2 {
+  font: 600 clamp(24px, 6vw, 32px)/1.2 var(--font-reading-serif);
+  letter-spacing: -0.02em;
+  margin-bottom: var(--space-3);
+}
+
+.welcome-screen .welcome-dialog p {
+  margin: 0 auto var(--space-6);
+  font-size: 15px;
+  line-height: 1.6;
+  max-width: 36ch;
+}
+
+.welcome-screen .workspace-launcher-actions {
+  flex-wrap: wrap;
+}
+
+.welcome-screen .welcome-dialog .workspace-launcher-label {
+  margin: 0 0 var(--space-2);
+  font-size: 13px;
+}
+
+.welcome-dialog .workspace-launcher-list {
+  max-height: none;
+}
+
+.welcome-screen .welcome-dialog button {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-radius: var(--radius-md);
+}
+
+.welcome-screen .welcome-dialog .welcome-primary {
+  padding: var(--space-3) var(--space-6);
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+
+.welcome-screen .welcome-primary:hover:enabled {
+  background: var(--accent-strong);
+}

@@ -64,7 +64,10 @@ afterEach(() => {
 
 describe("WelcomeDialog: no profiles at all (spec 9.4)", () => {
   it("shows the plain first-run experience", () => {
-    const { getByText, queryByText } = render(<WelcomeDialog />);
+    const view = render(<WelcomeDialog />);
+    const dialog = view.getByRole("dialog", { name: "Welcome to Leotheca" });
+    expect(dialog.querySelectorAll("button")).toHaveLength(1);
+    const { getByText, queryByText } = view;
     expect(getByText("Welcome to Leotheca")).toBeTruthy();
     expect(getByText("Choose Folder")).toBeTruthy();
     expect(queryByText("Add workspace")).toBeNull();

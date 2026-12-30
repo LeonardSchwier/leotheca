@@ -93,6 +93,7 @@ function allowedStyle(style: string): string {
 }
 
 export const WINDOW_COVERING_CLASSES = new Set([
+  "compact-tools",
   "context-menu",
   "graph-view-overlay",
   "image-overlay",

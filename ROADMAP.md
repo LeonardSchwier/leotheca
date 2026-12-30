@@ -27,7 +27,9 @@ Items with an owner. An expired lease means the item can be recovered.
 
 ### Available
 
-- ⬜ **Simplify the workspace for version 2**: Give phones a focused start screen, reachable navigation and more space to write. Verify small screens, desktop, keyboard access and startup cost. Update release metadata.
+- 🚧 **Simplify the workspace for version 2**: Give phones a focused start screen, reachable navigation and more space to write. Verify small screens, desktop, keyboard access and startup cost. Update release metadata.
+  <!-- agent-state: {"schema":1,"id":"rm-4d6df6e9b70a81d0","state":"claimed","touch":["CHANGELOG.md","VERSION","android/app/build.gradle","extensions","flatpak","index.html","master-spec.md","package-lock.json","package.json","packaging","spec/completed/v2.md","spec/v2.md","src","src-tauri","tests"],"resources":["release-version","workspace-layout"],"owner":"codex-v2-1798627942","token":"c21264c4c7f7e7f58ec54bf1e6988bc6","branch":"agent/rm-4d6df6e9b70a81d0/c21264c4c7f7","claimed_at":"2026-12-30T10:52:22Z","heartbeat_at":"2026-12-30T10:52:22Z","lease_until":"2026-12-30T12:22:22Z"} -->
+  Agent: codex-v2-1798627942 | item: rm-4d6df6e9b70a81d0 | lease until: 2026-12-30T12:22:22Z
 
 
 - ⏸ **Clear the serde_json advisories that fail cargo-audit**: The `cargo-audit` job fails on main and on every pull request that runs it, because `serde_json` 1.0.154 is reported under RUSTSEC-2026-0649 and RUSTSEC-2026-0650. Update the lockfile and `flatpak/cargo-sources.json`, and confirm that the audit reports no vulnerabilities.

@@ -28,8 +28,8 @@ Items with an owner. An expired lease means the item can be recovered.
 ### Available
 
 - 🚧 **Report unreadable notes on the workspace home**: A suggested note can disappear before it opens. Show the existing opening error and allow another attempt. Cover rejected reads and retry.
-  <!-- agent-state: {"schema":1,"id":"rm-b3339879a940643a","state":"claimed","touch":["CHANGELOG.md","master-spec.md","spec/completed/home-open.md","spec/home-open.md","src/app/layout/WorkspaceHome.test.tsx","src/app/layout/WorkspaceHome.tsx","tests/e2e"],"resources":["workspace-home"],"owner":"codex-home-1798630852","token":"3aa4e4a8480cc86232f4a4a264e7b54d","branch":"agent/rm-b3339879a940643a/3aa4e4a8480c","claimed_at":"2026-12-30T11:40:52Z","heartbeat_at":"2026-12-30T11:40:52Z","lease_until":"2026-12-30T13:10:52Z"} -->
-  Agent: codex-home-1798630852 | item: rm-b3339879a940643a | lease until: 2026-12-30T13:10:52Z
+  <!-- agent-state: {"schema":1,"id":"rm-b3339879a940643a","state":"claimed","touch":["CHANGELOG.md","master-spec.md","spec/completed/home-open.md","spec/home-open.md","src/app/layout/WorkspaceHome.test.tsx","src/app/layout/WorkspaceHome.tsx","tests/e2e"],"resources":["workspace-home"],"owner":"codex-home-1798630852","token":"3aa4e4a8480cc86232f4a4a264e7b54d","branch":"agent/rm-b3339879a940643a/3aa4e4a8480c","claimed_at":"2026-12-30T11:40:52Z","heartbeat_at":"2026-12-30T11:52:03Z","lease_until":"2026-12-30T13:22:03Z"} -->
+  Agent: codex-home-1798630852 | item: rm-b3339879a940643a | lease until: 2026-12-30T13:22:03Z
 
 
 

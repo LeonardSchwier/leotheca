@@ -10,6 +10,8 @@ The index can go stale immediately after a refresh. Handle a failed read at the 
 
 A rejected open produced no alert before the fix. All three home tests now pass. The production Chromium test removes an indexed file, checks the alert and opens a second file. The browser fixture checks for uncaught rejections. An independent review raised overlapping reads. The existing file-open authority in App ignores superseded failures and has its own regression test.
 
+The attachment check compared a substring. A generated name ending in llbold-photo.jpg matched the unrelated old-photo.jpg. Reproduced with a fixed suffix and verified the corrected check against the actual written path and bytes. Capture behavior is unchanged.
+
 Reflection: The first home test only exercised the callback -> applied a browser check that removes a file after indexing and verifies a second read succeeds.
 
 Glossary: none

@@ -49,3 +49,24 @@ it("opens the original nested note and exposes creation when empty", async () =>
   fireEvent.click(await findByText("May"));
   expect(open).toHaveBeenCalledWith("/w/travel/May.md", "May.md");
 });
+
+it("reports a rejected read by name and clears the alert when the note is retried", async () => {
+  linkIndex.value = {
+    ...previous,
+    mtimeByPath: new Map([["/w/travel/May.md", 1]]),
+  };
+  const open = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("/w/travel/May.md"))
+    .mockResolvedValue(undefined);
+  const view = render(
+    <WorkspaceHome root="/w" onOpen={open} onCreate={vi.fn()} />,
+  );
+  fireEvent.click(view.getByRole("button", { name: /May/ }));
+  const alert = await view.findByRole("alert");
+  expect(alert.textContent).toContain('Couldn\'t open "May.md"');
+  expect(alert.textContent).not.toContain("/w/");
+  fireEvent.click(view.getByRole("button", { name: /May/ }));
+  expect(view.queryByRole("alert")).toBeNull();
+  expect(open).toHaveBeenCalledTimes(2);
+});

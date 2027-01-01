@@ -27,6 +27,8 @@ Items with an owner. An expired lease means the item can be recovered.
 
 ### Available
 
+- ⬜ **Update the KaTeX renderer and the offline build to 0.19.5**: PR #214 updates the math renderer but leaves the rolling Flatpak with the old package. Take both manifest changes and refresh the matching offline package list. Keep the independent submission at its reviewed revision.
+
 
 
 

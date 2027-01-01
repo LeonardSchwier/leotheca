@@ -1011,7 +1011,7 @@ Only numbers that exist in code, configuration or an observed run appear here. N
 
 | Layer | Location | Count on 2026-11-06 |
 | --- | --- | --- |
-| Frontend unit and component | `src/**/*.test.*`, `mermaid.smoke.test.ts`, `scripts/*.test.js`, `extensions/web-clipper/*.test.js` under Vitest | 3798 tests in 204 files, all passing (Observed) |
+| Frontend unit and component | `src/**/*.test.*`, `mermaid.smoke.test.ts`, `scripts/*.test.js`, `extensions/web-clipper/*.test.js` under Vitest | 3825 tests in 206 files, all passing (Observed) |
 | Rust | `#[cfg(test)]` modules | 94 `#[test]` attributes (counted, not run in this pass) |
 | Java | `android/app/src/test` | 3 files, run by `./gradlew testDebugUnitTest` in CI |
 | Python policy | `scripts/test_*.py` | Run by `agent-policy.yml` |
@@ -1124,7 +1124,7 @@ These are current behavior, recorded honestly. None was fixed by the change that
 | ID | Document says | Code does |
 | --- | --- | --- |
 | DD-01 | `documentation/ARCHITECTURE.md` diagrams Tauri as Linux only. | `workspace_mutations.rs` and `release.yml` target macOS and Windows too. |
-| DD-02 | `documentation/TESTING.md`: about 2,933 tests in 152 files. | Observed 3798 tests in 204 files. |
+| DD-02 | `documentation/TESTING.md`: about 2,933 tests in 152 files. | Observed 3825 tests in 206 files. |
 | DD-03 | `packaging/STATUS.md` says `VERSION` is 0.1.0, and it is in German. | `VERSION` is 2.0.0. |
 | DD-04 | `src/refactor/renameExecutor.ts` header and F03 spec: durable journal. | In-memory only (KG-006). |
 | DD-06 | Code comments cite CONSTITUTION.md's "Offline by design" and "Technology stack" sections. | No such headings in `CONSTITUTION.md`. The rules live in `documentation/PROJECT_RULES.md`. |
@@ -1137,6 +1137,7 @@ These are current behavior, recorded honestly. None was fixed by the change that
 Newest first. Each entry is `YYYY-MM-DD: what changed in behavior, contracts, formats, build or release`. See `skills/master-spec-maintenance.md`.
 
 <!-- change-log:start -->
+- 2027-01-01: Desktop builds pair Tauri 2.13 with its JavaScript API and use glib 0.22. The rolling Flatpak takes offline sources from the checkout. The submission uses the source lists for its pinned commit. A regression test compares the 98 resolved main-window commands with the previous version. The AppImage launcher passes one link or file at a time.
 - 2027-01-01: The desktop window minimum width changed from 720 px to 360 px.
 - 2026-12-30: Home reports failed reads of suggested notes and clears the alert on the next attempt.
 - 2026-12-30: The Android build tooling uses updated tar and minimatch overrides. The Flatpak npm cache follows the lockfile.

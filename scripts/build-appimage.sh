@@ -27,7 +27,8 @@ cat > "$APPDIR/com.leonardschwier.leotheca.desktop" << 'DESKTOP'
 [Desktop Entry]
 Name=Leotheca
 Comment=A Tauri application
-Exec=leotheca
+Exec=leotheca %u
+MimeType=text/markdown;x-scheme-handler/leotheca;
 Icon=com.leonardschwier.leotheca
 Type=Application
 Categories=Utility;

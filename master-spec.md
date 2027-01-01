@@ -954,7 +954,7 @@ Only numbers that exist in code, configuration or an observed run appear here. N
 | NFR-LIM-003 | Walks depth 40. Embeds 3 levels, 25 instances, 1 MiB. Capture 512 Ki characters, capture link 32 KiB. | Traced | `src/editor/MarkdownPreview.test.tsx` |
 | NFR-LIM-004 | Graph layout work budget as FR-GRAPH-001. | Observed passing | `src/graph/layoutBudget.test.ts` |
 | NFR-A11Y-001 | Both themes and keyboard navigation for shell surfaces. | Partial, by component tests (Leoforma's suite includes axe checks) | `src/app/layout/DocumentHeader.test.tsx` |
-| NFR-CRASH-001 | Main MUST launch on the Linux AppImage smoke and install on an API 35 emulator. | CI | `.github/workflows/ci.yml` |
+| NFR-CRASH-001 | Main MUST launch on the Linux AppImage smoke and install on an API 35 emulator. The Linux smoke and release jobs MUST package the patched AppDir with the tool staged by the current Tauri build. A missing tool, failed command, stale image or empty output MUST fail the job. | CI | `.github/workflows/ci.yml`, `scripts/patchAppdirDesktop.test.js` |
 | NFR-CRASH-002 | Tests MUST fail on unhandled errors in jsdom, using the polyfills in `src/test/setup-jsdom.ts`. | Observed | `vitest.config.ts` |
 | NFR-CRASH-003 | A Markdown parser failure on pathological input (for example deeply nested blockquotes) MUST NOT blank the app; the Preview MUST show the text escaped in a `<pre>` and recover on the next edit. | Observed passing | `src/editor/MarkdownPreview.test.tsx` |
 | NFR-CRASH-004 | Clipboard writes, workspace search and first-level tree expansion MUST NOT produce unhandled promise rejections when the native or clipboard call fails. | Observed passing | `src/workspace/fileTreeStore.test.ts`, `src/workspace/FileContextMenu.test.tsx` |
@@ -1016,7 +1016,7 @@ Only numbers that exist in code, configuration or an observed run appear here. N
 | Java | `android/app/src/test` | 3 files, run by `./gradlew testDebugUnitTest` in CI |
 | Python policy | `scripts/test_*.py` | Run by `agent-policy.yml` |
 | End to end | `tests/e2e` | Playwright smoke suite, 21 journeys (boot, navigation, compact tools at 320 and 360 px, rendering, view modes, search, note create/edit/rename/delete, settings/theme/language) against the built frontend with an in-page stateful bridge mock; a test fails on console errors, off-site requests or unmocked native commands; required CI job `e2e` uploads traces on failure |
-| Smoke | `ci.yml` | AppImage launch for 15 s under xvfb, APK install on an API 35 emulator |
+| Smoke | `ci.yml` | Extract the rebuilt AppImage, check the single-URL launcher and run it for 15 s under Xvfb. Install the APK on an API 35 emulator. |
 
 Vitest uses jsdom, except the files listed in `nodeEnvironmentTests` in `vitest.config.ts`, which run under Node. DOMPurify requires jsdom: happy-dom strips all tags. `src/test/setup-jsdom.ts` provides DOM polyfills. Bridge tests use faithful fakes at the boundary (`capacitorMutationContract.test.ts`, `tauriBridge.test.ts`). A bug fix MUST include a regression test shown to fail without the fix.
 
@@ -1137,6 +1137,7 @@ These are current behavior, recorded honestly. None was fixed by the change that
 Newest first. Each entry is `YYYY-MM-DD: what changed in behavior, contracts, formats, build or release`. See `skills/master-spec-maintenance.md`.
 
 <!-- change-log:start -->
+- 2027-01-01: The Linux smoke and release builds repackage the desktop entry with the plugin staged in `bundle/appimage/tools`. Each build requires a new, non-empty image.
 - 2027-01-01: Desktop builds pair Tauri 2.13 with its JavaScript API and use glib 0.22. The rolling Flatpak takes offline sources from the checkout. The submission uses the source lists for its pinned commit. A regression test compares the 98 resolved main-window commands with the previous version. The AppImage launcher passes one link or file at a time.
 - 2027-01-01: The desktop window minimum width changed from 720 px to 360 px.
 - 2026-12-30: Home reports failed reads of suggested notes and clears the alert on the next attempt.

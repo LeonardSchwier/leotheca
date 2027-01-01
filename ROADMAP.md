@@ -28,8 +28,8 @@ Items with an owner. An expired lease means the item can be recovered.
 ### Available
 
 - 🚧 **Update the KaTeX renderer and the offline build to 0.19.5**: PR #214 updates the math renderer but leaves the rolling Flatpak with the old package. Take both manifest changes and refresh the matching offline package list. Keep the independent submission at its reviewed revision.
-  <!-- agent-state: {"schema":1,"id":"rm-f48b65fb64fd1180","state":"claimed","touch":["CHANGELOG.md","flatpak/node-sources.json","master-spec.md","package-lock.json","package.json","spec/completed/update-the-katex-renderer-and-the-offline-build-to-0-19-5.md","spec/update-the-katex-renderer-and-the-offline-build-to-0-19-5.md"],"resources":["dependency-lockfiles","flatpak-sources","math-rendering"],"owner":"codex-20270101T180117Z-06fba0bd","token":"2f1f5f467366b96fa75272c2ac793a61","branch":"agent/rm-f48b65fb64fd1180/2f1f5f467366","claimed_at":"2027-01-01T23:02:00Z","heartbeat_at":"2027-01-01T23:20:10Z","lease_until":"2027-01-02T00:50:10Z"} -->
-  Agent: codex-20270101T180117Z-06fba0bd | item: rm-f48b65fb64fd1180 | lease until: 2027-01-02T00:50:10Z
+  <!-- agent-state: {"schema":1,"id":"rm-f48b65fb64fd1180","state":"claimed","touch":["CHANGELOG.md","flatpak/node-sources.json","master-spec.md","package-lock.json","package.json","spec/completed/update-the-katex-renderer-and-the-offline-build-to-0-19-5.md","spec/update-the-katex-renderer-and-the-offline-build-to-0-19-5.md"],"resources":["dependency-lockfiles","flatpak-sources","math-rendering"],"owner":"codex-20270101T180117Z-06fba0bd","token":"2f1f5f467366b96fa75272c2ac793a61","branch":"agent/rm-f48b65fb64fd1180/2f1f5f467366","claimed_at":"2027-01-01T23:02:00Z","heartbeat_at":"2027-01-01T23:27:09Z","lease_until":"2027-01-02T00:57:09Z"} -->
+  Agent: codex-20270101T180117Z-06fba0bd | item: rm-f48b65fb64fd1180 | lease until: 2027-01-02T00:57:09Z
 
 
 

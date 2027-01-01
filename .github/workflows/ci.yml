@@ -196,8 +196,7 @@ jobs:
           }
           appdir=src-tauri/target/release/bundle/appimage/Leotheca.AppDir
           ln -sf Leotheca.png "$appdir/leotheca.png"
-          scripts/patch-appdir-desktop.sh "$appdir"
-          ARCH=x86_64 "$HOME/.cache/tauri/linuxdeploy-plugin-appimage.AppImage" --appimage-extract-and-run --appdir="$appdir"
+          scripts/patch-appdir-desktop.sh "$appdir" --package
       - name: Extract AppImage
         run: |
           chmod +x Leotheca-x86_64.AppImage

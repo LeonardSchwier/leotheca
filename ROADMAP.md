@@ -373,7 +373,9 @@ Items with an owner. An expired lease means the item can be recovered.
 
   </details>
 
-- ⬜ **Fit the desktop window to a portrait phone and make capture dates testable**: Deliver PR 211 with the existing compact layout at 360 px. Check the real window configuration and cover Quick Capture across midnight UTC. CI reported a fixed 2026 heading on 2027-01-01. Verify both years and retain the saved file format.
+- 🚧 **Fit the desktop window to a portrait phone and make capture dates testable**: Deliver PR 211 with the existing compact layout at 360 px. Check the real window configuration and cover Quick Capture across midnight UTC. CI reported a fixed 2026 heading on 2027-01-01. Verify both years and retain the saved file format.
+  <!-- agent-state: {"schema":1,"id":"rm-d354ff8eaf97cefb","state":"claimed","touch":["CHANGELOG.md","master-spec.md","scripts/phoneWindow.test.js","spec/completed/phone-portrait-window.md","spec/phone-portrait-window.md","src-tauri/tauri.conf.json","src/capture/captureCommit.test.ts"],"resources":["capture-tests","desktop-window"],"owner":"codex-20270101T180117Z-06fba0bd","token":"6e4f278f3a930e5364452916170cf699","branch":"agent/rm-d354ff8eaf97cefb/6e4f278f3a93","claimed_at":"2027-01-01T18:09:29Z","heartbeat_at":"2027-01-01T18:09:29Z","lease_until":"2027-01-01T19:39:29Z"} -->
+  Agent: codex-20270101T180117Z-06fba0bd | item: rm-d354ff8eaf97cefb | lease until: 2027-01-01T19:39:29Z
 
 ### Blocked
 

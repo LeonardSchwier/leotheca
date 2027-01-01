@@ -44,11 +44,6 @@ function reportWorkspaceActionFailure(action: string): void {
   window.alert(`Could not ${action} workspace. Try again.`);
 }
 
-/** F20 Phase 2b-ii, spec section 15.2/16.6: shared by both places Forget
- * appears (this switcher and `WorkspaceProfilesSettings.tsx`). Forgetting
- * the active profile can be aborted by unsaved note content; this offers
- * the spec's secondary, explicitly-confirmed "forget without saving"
- * override rather than failing silently or reporting a generic error. */
 export async function forgetWithUnsavedWorkConfirmation(
   id: string,
 ): Promise<void> {
@@ -167,21 +162,13 @@ export function WorkspaceSwitcher() {
   }, [filtered.length, highlighted]);
 
   const handleActivate = async (id: string) => {
-    // F20 Phase 2b-iii-a: matches `activateWorkspaceProfile`'s own guard.
-    // `activeWorkspaceId` alone isn't proof the workspace is actually open
-    // (section 17.2 keeps it pointed at a profile that failed to open), so
-    // re-selecting that same row must still retry rather than no-op.
     const alreadyOpen =
       id === activeWorkspaceId.value && workspacePath.value !== null;
     close();
     if (alreadyOpen) return;
     try {
       await activateWorkspaceProfile(id);
-    } catch {
-      // The store publishes workspaceSelectionError for activation failures.
-      // Swallow the rejected action here so the UI error remains the one source
-      // of truth instead of also producing an unhandled promise rejection.
-    }
+    } catch {}
   };
 
   const handleAdd = async () => {

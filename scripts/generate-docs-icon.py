@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""Generate macOS document icons (rounded-square style) from the app icon.
-
-Produces src-tauri/icons/docs-icon-<size>.png (16..1024) and a
-src-tauri/icons/docs-icon.icns container (icp4/5/6 + ic04/5/6/7).
-
-Pure stdlib: reads the RGBA source PNG, box-averages it into a rounded
-square with anti-aliased corners, and writes fresh PNGs + an ICNS file.
-Deterministic, no external dependencies, runs on Linux CI.
-"""
 import struct
 import sys
 import zlib
@@ -63,7 +54,6 @@ def read_png(path: Path):
 
 
 def png_to_icns_entry(name: str, w: int, h: int, channels: int, rows):
-    """Encode one icon entry as (icns-type, pixel-size, png-bytes)."""
     colortype = 6 if channels == 4 else 2
     raw = bytearray()
     for row in rows:
@@ -88,18 +78,12 @@ def png_to_file(path: Path, w: int, h: int, channels: int, rows) -> None:
 
 
 def _get_row(px, base, x, ch):
-    """Return a list of ints for the pixel at (row-base) x."""
     o = base + x * ch
     return [px[o + i] for i in range(ch)]
 
 
 def make_rounded(src_w: int, src_h: int, src_px, src_ch, canvas: int,
                  radius_frac: float = 0.2237, pad_frac: float = 0.10):
-    """Render the source icon onto a white rounded square.
-
-    The app icon is centered with padding so the rounded square reads as a
-    document tile. Corner alpha is anti-aliased over a 1px band.
-    """
     import math
     pad = max(1, int(canvas * pad_frac))
     icon = canvas - 2 * pad

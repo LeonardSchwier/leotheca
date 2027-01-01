@@ -106,9 +106,6 @@ describe("buildTextDirectionDecorations", () => {
     const state = stateFor("שלום one\nHello two\nשלום three");
     const line1 = state.doc.line(1);
     const line2 = state.doc.line(2);
-    // Limiting the visible range to line 2 only must not report line 1's
-    // rtl decoration, proving this is a real viewport-scoped scan and not
-    // a full-document one that merely ignores the range argument.
     const starts = decoratedLineStarts(state, {
       from: line2.from,
       to: line2.to,
@@ -164,13 +161,6 @@ describe("addAutoTextDirection", () => {
   });
 
   it("still recognizes an existing dir attribute after a quoted value containing a literal >", () => {
-    // A quoted attribute value is valid HTML even when it contains a
-    // literal ">" (e.g. title="x>y"); a naive [^>]* scan would mistake
-    // that embedded ">" for the tag's own close, hiding a real dir=
-    // attribute that appears later in the same tag and injecting a
-    // second, earlier dir="auto" that wins over the author's explicit
-    // choice once a real parser (a browser, or DOMPurify) only keeps the
-    // first of two same-named attributes.
     expect(addAutoTextDirection('<p title="x>y" dir="ltr">z</p>')).toBe(
       '<p title="x>y" dir="ltr">z</p>',
     );
@@ -186,19 +176,12 @@ describe("addAutoTextDirection", () => {
   });
 
   it('still adds dir="auto" when an unrelated attribute merely ends in "-dir"', () => {
-    // A plain word-boundary check on "dir=" would also match inside
-    // "data-dir=" (the hyphen-to-letter transition is itself a word
-    // boundary), wrongly treating the tag as already having its own dir
-    // attribute and skipping the injection.
     expect(addAutoTextDirection('<p data-dir="x">y</p>')).toBe(
       '<p dir="auto" data-dir="x">y</p>',
     );
   });
 
   it("leaves an escaped tag-like substring in rendered text content alone", () => {
-    // marked/DOMPurify already HTML-escape a literal "<p>" appearing in
-    // note text to "&lt;p&gt;"; this must never be rewritten as if it
-    // were a real tag.
     const html = "<p>literal text: &lt;p&gt;</p>";
     expect(addAutoTextDirection(html)).toBe(
       '<p dir="auto">literal text: &lt;p&gt;</p>',

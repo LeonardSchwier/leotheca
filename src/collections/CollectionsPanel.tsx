@@ -126,13 +126,6 @@ async function editIndexedProperty(
   });
 }
 
-/**
- * F09 Smart Collections panel. Query results remain a projection of the shared
- * metadata index. Phase 2 adds persisted list/table/card modes and safe table
- * property edits without introducing another note writer: mutations validate
- * the indexed field against the freshest open-tab or disk source and then use
- * the app-owned SaveCoordinator.
- */
 export function CollectionsPanel({ onOpenFile }: CollectionsPanelProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [builder, setBuilder] = useState<BuilderState>(null);

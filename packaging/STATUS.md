@@ -1,6 +1,6 @@
 # Leotheca packaging status
 
-Current as of 2026-11-07 (`VERSION` is 1.0.0). No package has been submitted to an external store or registry. Everything below is repository-side preparation.
+Current as of 2026-12-30 (`VERSION` is 2.0.0). No package has been submitted to an external store or registry. Everything below is repository-side preparation.
 
 ## Overview
 
@@ -8,11 +8,11 @@ Current as of 2026-11-07 (`VERSION` is 1.0.0). No package has been submitted to 
 | -------- | --------------------------------------------------------------------------------------- | --------------------- | ------------------- |
 | Flatpak  | Manifest, desktop entry, metainfo and generated Cargo/Node source lists                 | `flatpak/`            | Not submitted       |
 | Homebrew | Draft Cask with `TODO` placeholders; not valid to submit yet                            | `packaging/homebrew/` | Not submitted       |
-| Snap     | Draft `snapcraft.yaml` (version 1.0.0, matches `VERSION`)                               | `snap/`               | Not submitted       |
-| F-Droid  | Metadata for 1.0.0 (version code 10000) plus a verification workflow                    | `packaging/f-droid/`  | Not submitted       |
+| Snap     | `snapcraft.yaml` (version 2.0.0, matches `VERSION`), built by `snap-build.yml`          | `snap/`               | Not submitted       |
+| F-Droid  | Metadata for 2.0.0 (version code 20000) plus a verification workflow                    | `packaging/f-droid/`  | Not submitted       |
 | macOS    | App and Quick Look `Info.plist` and source; the Quick Look generator is not built by CI | `packaging/macos/`    | Not applicable      |
 
-The CI workflows that check the packaging inputs are `flathub-submission-verify.yml`, `fdroid-submission-verify.yml` and `release.yml` in `.github/workflows/`.
+The CI workflows that check the packaging inputs are in `.github/workflows/`: `release.yml` on every push to `main`, `snap-build.yml` for pull requests that change `snap/`, and `flathub-submission-verify.yml` and `fdroid-submission-verify.yml` for pull requests that change the manifest or recipe of that store.
 
 ## Release channel today
 
@@ -24,7 +24,7 @@ Published Android builds are never signed with the debug key. `android/app/build
 
 Owner checklist (an agent cannot do these):
 
-1. Generate a key, once, and keep a backup outside GitHub: `keytool -genkeypair -v -keystore leotheca-release.jks -alias leotheca -keyalg RSA -keysize 4096 -validity 10000`. Never commit it. Losing it means installed users must uninstall to update.
+1. Generate a key, once, and keep a backup outside GitHub: `keytool -genkeypair -v -keystore leotheca-release.jks -alias leotheca -keyalg RSA -keysize 4096 -validity 20000`. Never commit it. Losing it means installed users must uninstall to update.
 2. In GitHub, Settings, Secrets and variables, Actions, add four repository secrets: `ANDROID_KEYSTORE_BASE64` (output of `base64 -w0 leotheca-release.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (here `leotheca`) and `ANDROID_KEY_PASSWORD`.
 3. Push to main (or re-run the Release workflow on a push event) and confirm the log line `android-release-signing: all four secrets present` and an APK named `leotheca-dev-build-android.apk` (no `TEST` in the name) on the release. Check it with `apksigner verify --print-certs`.
 4. Anyone who installed an earlier debug-signed or TEST dev-build APK must uninstall it once, because the signature changes.
@@ -33,10 +33,10 @@ Not verified in the repository: the Gradle signing block, the throw-away key ste
 
 ## What is missing before an external request
 
-1. A real release tag. The F-Droid metadata still names commit `v1.0.0`, which no longer exists, so its build cannot be reproduced until a fresh tag is cut and the metadata is updated to it.
+1. A real release tag. The F-Droid metadata requires the planned `v2.0.0` tag before its build can be reproduced.
 2. SHA-256 checksums of the released artifacts for the Homebrew Cask.
 3. A decision on macOS code signing and notarization (unsigned builds trigger a Gatekeeper warning).
-4. Snap: a pre-built binary from CI instead of a Snapcraft source build.
+4. Snap: a Snap Store account and the registered name. CI builds, installs and starts the snap.
 5. Homebrew: replace the placeholder checksum and confirm the macOS asset name once a macOS build exists.
 
 ## Next steps, once a release tag exists

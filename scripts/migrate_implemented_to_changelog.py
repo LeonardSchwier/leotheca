@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""
-Migrate completed (✅) items from ROADMAP.md ## Implemented to CHANGELOG.md ## Unreleased.
-
-The agent system requires the ## Implemented heading to exist in ROADMAP.md,
-so we keep the heading but move all items to CHANGELOG.
-"""
-
 import re
 from pathlib import Path
 
@@ -53,22 +46,18 @@ def extract_title(item_line):
 def generate_changelog_entry(item):
     title = extract_title(item['title'])
     
-    # Get the description after the title
     desc_match = re.search(r'\*\*.+?\*\*:\s*(.+)', item['title'])
     desc = desc_match.group(1).strip() if desc_match else ""
     
-    # Also check the body for "Completed" description
     completed_desc = ""
     for line in item['body']:
         if '**Completed**' in line:
             completed_desc = line.replace('**Completed**', '').strip(': ')
             break
     
-    # Use the longer description
     if len(desc) < 20 and completed_desc:
         desc = completed_desc
     
-    # Truncate to reasonable length
     if len(desc) > 300:
         desc = desc[:297] + "..."
     
@@ -92,7 +81,6 @@ def main():
     
     entries = [generate_changelog_entry(item) for item in items]
     
-    # Insert into CHANGELOG ## Unreleased
     cl_lines = changelog_text.split('\n')
     unreleased_idx = None
     for i, line in enumerate(cl_lines):
@@ -111,7 +99,6 @@ def main():
     if unreleased_end is None:
         unreleased_end = len(cl_lines)
     
-    # Skip trailing blank lines
     insert_idx = unreleased_end
     while insert_idx > unreleased_idx + 1 and cl_lines[insert_idx - 1].strip() == '':
         insert_idx -= 1
@@ -119,7 +106,6 @@ def main():
     new_cl = cl_lines[:insert_idx] + [''] + entries + cl_lines[insert_idx:]
     changelog_text = '\n'.join(new_cl)
     
-    # Remove items from ROADMAP (keep the heading)
     rm_lines = roadmap_text.split('\n')
     new_rm = rm_lines[:impl_start + 1] + [''] + rm_lines[impl_end:]
     roadmap_text = '\n'.join(new_rm)

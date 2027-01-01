@@ -1,8 +1,3 @@
-// Interactive wrapper for a rendered Mermaid diagram in the Preview pane:
-// zoom buttons, wheel zoom, drag to pan, and a fullscreen view. The diagram
-// stays an inline SVG that scales to the note width (src/styles/mermaid.css);
-// zoom and pan are a CSS transform on a canvas element, so nothing is
-// re-rendered and nothing leaves the device.
 import { sanitizeMermaidSvgForInjection } from "./mermaid";
 
 export const MIN_SCALE = 0.25;
@@ -22,7 +17,6 @@ export function clampScale(scale: number): number {
   return Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
 }
 
-/** Zoom by `factor` keeping the point (px, py), relative to the viewport, fixed. */
 export function zoomAt(
   state: ZoomState,
   factor: number,
@@ -54,10 +48,6 @@ function button(
   return b;
 }
 
-/**
- * Replace `target` with a zoomable figure holding `svgHtml`. The SVG is run
- * through the injection-site sanitizer here, so no caller can skip it.
- */
 export function mountMermaidFigure(
   target: HTMLElement,
   svgHtml: string,
@@ -112,7 +102,6 @@ export function mountMermaidFigure(
     apply();
   });
 
-  // Ctrl/Cmd + wheel (also a trackpad pinch) zooms; a plain wheel scrolls the note.
   viewport.addEventListener(
     "wheel",
     (event) => {

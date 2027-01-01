@@ -1,10 +1,3 @@
-"""Guards for snap/snapcraft.yaml, which no CI job builds.
-
-Text checks only (no YAML dependency): the snap must not request the network
-plug, and the Node.js toolchain must come from a hash-verified archive, never
-from a piped installer script.
-"""
-
 import pathlib
 import re
 import unittest
@@ -27,7 +20,6 @@ class TestSnapcraft(unittest.TestCase):
         self.assertGreaterEqual(len(re.findall(r"\b[0-9a-f]{64}\b", self.text)), 2)
 
     def test_rust_comes_from_the_rustup_snap(self):
-        # override-build calls `rustup`; without build-snaps the builder has none.
         self.assertRegex(self.text, r"build-snaps:\s*\[\s*rustup\s*\]")
 
 

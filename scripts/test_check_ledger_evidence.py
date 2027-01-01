@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Behavioral tests for check_ledger_evidence.py.
-
-Run: PYTHONDONTWRITEBYTECODE=1 python3 scripts/test_check_ledger_evidence.py
-"""
-
 from contextlib import redirect_stderr, redirect_stdout
 import importlib.util
 import io
@@ -57,6 +52,13 @@ class PendingEvidence(unittest.TestCase):
         from datetime import datetime, timedelta, timezone
         stamp = (datetime(2026, 11, 8, 12, 0, tzinfo=timezone.utc) - timedelta(hours=hours_ago)).strftime("%Y-%m-%dT%H:%M:%SZ")
         return item(item_id, "done", note, completed_at=stamp)
+
+    def test_the_audit_accepts_run_ids_added_later_to_the_handoff(self):
+        late = self.finished("Merged as PR 1, all green.", 30)
+        self.assertEqual(len(checker.problems_for([late], self.root, now=self.now(), handoff_counts=True)), 1)
+        (self.root / ".agents" / "handoffs" / "rm-0123456789abcdef.md").write_text("Hosted CI 42340859598 success", encoding="utf-8")
+        self.assertEqual(checker.problems_for([late], self.root, now=self.now(), handoff_counts=True), [])
+        self.assertEqual(len(checker.problems_for([late], self.root, now=self.now())), 1)
 
     NOW = None
 

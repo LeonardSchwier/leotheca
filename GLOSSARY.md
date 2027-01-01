@@ -34,21 +34,22 @@ The shared vocabulary of Leotheca. Read it at session start (`AGENTS.md`). Use t
 
 ## Delivery process
 
-| Term             | Meaning                                                                                                                                | Source                            |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| Ledger           | The roadmap and handoff files on the `agent-ledger` branch; the only record of who owns what.                                          | `CONSTITUTION.md`                 |
-| Roadmap item     | One entry in the ledger roadmap, with an id and a state.                                                                               | `skills/roadmap-workflow.md`      |
-| Claim            | A pushed ledger transaction that reserves an item, its touch paths and resources for one session.                                      | `skills/roadmap-workflow.md`      |
-| Token            | The unpredictable string a claim returns; a new owner always gets a new one.                                                           | `skills/roadmap-workflow.md`      |
-| Lease            | The time limit on a claim (`lease_minutes`), kept alive by renewing every `heartbeat_minutes`.                                         | `CONSTITUTION.md`                 |
-| Touch path       | A file or directory prefix a claim reserves; overlapping live claims are rejected.                                                     | `skills/roadmap-workflow.md`      |
-| Resource         | A named shared contract, such as `editor-state`, that a claim reserves besides files.                                                  | `skills/roadmap-workflow.md`      |
-| Handoff          | The per-task file in `.agents/handoffs` that carries acceptance criteria, evidence and the merge SHA.                                  | `skills/roadmap-workflow.md`      |
-| Control worktree | A separate clean worktree used only for ledger commits.                                                                                | `skills/roadmap-workflow.md`      |
-| Work branch      | The branch `agent/<item id>/<token prefix>` that carries the code and becomes the pull request.                                        | `skills/pull-request-delivery.md` |
-| Spec             | The file `spec/<slug>.md` written before implementation; it moves to `spec/completed/` when the item is archived.                      | `skills/pdlc-playbook.md`         |
-| Grill            | Stage 3 of the playbook: questions answered in writing as rulings before building.                                                     | `skills/pdlc-playbook.md`         |
-| Evidence trailer | A commit trailer such as `Legal-Check:`, `Review:`, `Database-Review:` or `Dependency-intake:`, checked by `check-rules.mjs trailers`. | `skills/pdlc-playbook.md`         |
+| Term             | Meaning                                                                                                                                                               | Source                            |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| Ledger           | The roadmap and handoff files on the `agent-ledger` branch; the only record of who owns what.                                                                         | `CONSTITUTION.md`                 |
+| Roadmap item     | One entry in the ledger roadmap, with an id and a state.                                                                                                              | `skills/roadmap-workflow.md`      |
+| Claim            | A pushed ledger transaction that reserves an item, its touch paths and resources for one session.                                                                     | `skills/roadmap-workflow.md`      |
+| Token            | The unpredictable string a claim returns; a new owner always gets a new one.                                                                                          | `skills/roadmap-workflow.md`      |
+| Lease            | The time limit on a claim (`lease_minutes`), kept alive by renewing every `heartbeat_minutes`.                                                                        | `CONSTITUTION.md`                 |
+| Touch path       | A file or directory prefix a claim reserves; overlapping live claims are rejected.                                                                                    | `skills/roadmap-workflow.md`      |
+| Resource         | A named shared contract, such as `editor-state`, that a claim reserves besides files.                                                                                 | `skills/roadmap-workflow.md`      |
+| Handoff          | The per-task file in `.agents/handoffs` that carries acceptance criteria, evidence and the merge SHA.                                                                 | `skills/roadmap-workflow.md`      |
+| Control worktree | A separate clean worktree used only for ledger commits.                                                                                                               | `skills/roadmap-workflow.md`      |
+| Work branch      | The branch `agent/<item id>/<token prefix>` that carries the code and becomes the pull request.                                                                       | `skills/pull-request-delivery.md` |
+| Spec             | The file `spec/<slug>.md` written before implementation; it moves to `spec/completed/` when the item is archived.                                                     | `skills/pdlc-playbook.md`         |
+| Grill            | Stage 3 of the playbook: questions answered in writing as rulings before building.                                                                                    | `skills/pdlc-playbook.md`         |
+| Evidence trailer | A commit trailer such as `Legal-Check:`, `Review:`, `Database-Review:` or `Dependency-intake:`, checked by `check-rules.mjs trailers`.                                | `skills/pdlc-playbook.md`         |
+| Suppression      | An entry in `eslint-suppressions.json` that records an existing lint violation per file and rule; ESLint fails when it is no longer needed, so the file only shrinks. | `eslint.config.js`                |
 
 ## Architecture
 

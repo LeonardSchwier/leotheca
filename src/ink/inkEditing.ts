@@ -61,14 +61,6 @@ function squaredDistance(a: EraserPoint, b: InkPoint): number {
   return dx * dx + dy * dy;
 }
 
-/**
- * Removes only sampled portions of one stroke that fall under the eraser and
- * returns the surviving runs as independent strokes. The suffixes are stable
- * for a given erase operation, so saving the result never needs randomness.
- * Pointer-event/coalesced sampling keeps the persisted path dense; the later
- * UI phase may add segment-boundary interpolation if real-device testing shows
- * a visible gap at unusually sparse samples.
- */
 export function eraseStrokeParts(
   stroke: InkStroke,
   point: EraserPoint,

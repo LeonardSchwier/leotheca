@@ -1,13 +1,3 @@
-"""TDD tests: macOS document icon (docs-icon.icns + rounded-square PNGs).
-
-Covers the item "macOS document icons for `.md`": the app ships a real
-document icon (rounded-square style, like Apple's text-app document icons)
-that macOS shows for `.md`/`.markdown`/`.mdown` files instead of the
-generic blank page.
-
-Runs with: python3 -m unittest scripts.test_docs_icon -v
-(or: python3 scripts/test_docs_icon.py)
-"""
 import re
 import struct
 import subprocess
@@ -26,7 +16,6 @@ ICNS_TYPES = {16: b'icp4', 32: b'icp5', 64: b'icp6',
 
 
 def parse_icns(path: Path) -> dict:
-    """Return {pixel_size: png_bytes} for each entry in an .icns file."""
     data = path.read_bytes()
     assert data[:4] == b'icns', 'not an icns container'
     total = struct.unpack('>I', data[4:8])[0]
@@ -47,7 +36,6 @@ def parse_icns(path: Path) -> dict:
 
 
 def png_pixels(data: bytes):
-    """Decode an 8-bit RGB/RGBA PNG into (w, h, channels, list-of-row-bytes)."""
     w, h = struct.unpack('>II', data[16:24])
     colortype = data[25]
     channels = 4 if colortype == 6 else 3
@@ -127,7 +115,7 @@ class TestDocsIcon(unittest.TestCase):
             w, h = struct.unpack('>II', data[16:24])
             self.assertEqual(w, size)
             self.assertEqual(h, size)
-            png_pixels(data)  # must decode
+            png_pixels(data)
 
     def test_macos_bundle_uses_the_icon(self):
         bundle_info = ROOT / 'packaging' / 'macos' / 'app' / 'Info.plist'

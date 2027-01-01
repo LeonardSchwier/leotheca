@@ -1,16 +1,7 @@
-/**
- * Deterministic data model for the time-ordered Note Graph. This is
- * deliberately UI-free: the existing force-directed GraphView remains the
- * shipped graph until a later slice can render this model accessibly.
- */
-
 export interface TimelineNote {
   path: string;
-  /** Filesystem modification time in milliseconds, or null when unavailable. */
   modified: number | null;
-  /** UTC day for dated notes; null notes form the final undated section. */
   day: string | null;
-  /** Stable lane chosen from the note's parent folder. */
   lane: number;
   incomingLinkCount: number;
 }
@@ -41,11 +32,6 @@ function folderForPath(path: string): string {
   return slash > 0 ? path.slice(0, slash) : "";
 }
 
-/**
- * Builds the chronological model from the existing link index maps. It never
- * reads note content or invents a timestamp: invalid/missing mtime values are
- * retained as a deterministic undated section after all dated notes.
- */
 export function buildNoteTimeline(
   backlinksByPath: Map<string, string[]>,
   mtimeByPath?: Map<string, number>,

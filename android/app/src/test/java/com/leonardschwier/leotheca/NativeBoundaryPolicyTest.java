@@ -2,9 +2,12 @@ package com.leonardschwier.leotheca;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.Test;
@@ -80,5 +83,20 @@ public class NativeBoundaryPolicyTest {
         assertFalse(NativeBoundaryPolicy.isAcceptableShareUri("content", "", own));
         assertFalse(NativeBoundaryPolicy.isAcceptableShareUri("content", "10@", own));
         assertFalse(NativeBoundaryPolicy.isAcceptableShareUri("content", "media", null));
+    }
+
+    @Test
+    public void decodeUtf8StrictKeepsValidTextExactly() throws Exception {
+        String text = "Gr\u00fc\u00dfe \u20ac \ud83d\ude00\r\n";
+        assertEquals(text, NativeBoundaryPolicy.decodeUtf8Strict(text.getBytes(StandardCharsets.UTF_8)));
+        assertEquals("", NativeBoundaryPolicy.decodeUtf8Strict(new byte[0]));
+    }
+
+    @Test
+    public void decodeUtf8StrictRefusesLatin1InsteadOfReplacingCharacters() {
+        byte[] latin1 = "Gr\u00fc\u00dfe".getBytes(StandardCharsets.ISO_8859_1);
+        assertThrows(CharacterCodingException.class, () -> NativeBoundaryPolicy.decodeUtf8Strict(latin1));
+        byte[] truncated = { (byte) 0xc3 };
+        assertThrows(CharacterCodingException.class, () -> NativeBoundaryPolicy.decodeUtf8Strict(truncated));
     }
 }

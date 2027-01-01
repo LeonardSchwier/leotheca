@@ -34,7 +34,6 @@ describe("computeLayout", () => {
       const p = positions.get(path)!;
       expect(Number.isFinite(p.x)).toBe(true);
       expect(Number.isFinite(p.y)).toBe(true);
-      // Clamped in the last simulation step, see computeLayout.
       expect(p.x).toBeGreaterThanOrEqual(20);
       expect(p.x).toBeLessThanOrEqual(800 - 20);
       expect(p.y).toBeGreaterThanOrEqual(20);
@@ -53,8 +52,6 @@ describe("computeLayout", () => {
   });
 
   it("pulls linked nodes closer together than unlinked ones", () => {
-    // Six nodes on the initial circle so linked and unlinked pairs start at
-    // comparable distances; only the A-B edge should pull its pair in.
     const nodes = ["a", "b", "c", "d", "e", "f"];
     const positions = computeLayout(nodes, [["a", "b"]], 800, 600);
 

@@ -1,4 +1,12 @@
-import { batch, computed, effect, signal, useSignal } from "@preact/signals";
+import { CompactTools } from "./layout/CompactTools";
+import { WorkspaceHome } from "./layout/WorkspaceHome";
+import {
+  batch,
+  computed,
+  signal,
+  useSignal,
+  useSignalEffect,
+} from "@preact/signals";
 import {
   useCallback,
   useEffect,
@@ -20,7 +28,7 @@ import { MarkdownPreview } from "../editor/MarkdownPreview";
 import { FrontmatterPropertiesPanel } from "../editor/FrontmatterPropertiesPanel";
 import { ImageViewer } from "../editor/ImageViewer";
 import { ImageViewerOverlay } from "../editor/ImageViewerOverlay";
-import { PdfViewer } from "../pdf/PdfViewer";
+import { DeferredPdfViewer as PdfViewer } from "../pdf/DeferredPdfViewer";
 import { printNoteHtml } from "../export/printNote";
 import { exportNotePdf } from "../export/pdfExport";
 import {
@@ -29,6 +37,7 @@ import {
 } from "../export/exportNoteHtml";
 import {
   exportTextFileViaDialog,
+  openExternalFileFolder,
   pickMarkdownFileToOpen,
 } from "../workspace/tauriBridgeImpl";
 import {
@@ -43,9 +52,12 @@ import {
 import {
   PendingCapturesPanel,
   initPendingCaptures,
-  processAndroidPendingShareData,
+  watchAndroidShares,
 } from "../capture";
-import { classifyWorkspaceResource } from "../workspace/types";
+import {
+  classifyWorkspaceResource,
+  type EditorGroupId,
+} from "../workspace/types";
 import { CanvasView } from "../canvas/CanvasView";
 import { InkView } from "../ink/InkView";
 import {
@@ -71,7 +83,6 @@ import {
   openOrFocusTab,
   openTabs,
   pinTab,
-  renameOpenTab,
   reorderTabWithinGroup,
   resetSplitRatio,
   secondaryActiveTabPath,
@@ -161,6 +172,7 @@ import {
 import {
   linkIndexBuilding,
   linkIndexUnreadablePaths,
+  ensureFreshLinkIndex,
   rebuildLinkIndex,
   resetLinkIndexCache,
 } from "../linking/store";
@@ -188,21 +200,34 @@ import {
   loadChildren,
   listTemplates,
   relativePath,
-  renameEntry,
   revealPathInSidebar,
   runSearch,
   selectedDir,
   type NoteTemplate,
 } from "../workspace/fileTreeStore";
 import { confirmAction } from "./confirmDialog";
+import { t } from "../i18n";
+import {
+  confirmLosingChanges,
+  guardWindowClose,
+  mayCloseWindow,
+} from "./windowClose";
 import { MarkdownImportDialog } from "../markdownImport/MarkdownImportDialog";
 import { startMarkdownImport } from "../markdownImport/importStore";
 import { isMarkdownImportOffered } from "../markdownImport/markdownImport";
 import { NamePrompt } from "../workspace/NamePrompt";
 import { useRenamePreview } from "../refactor/useRenamePreview";
+import { renameWithOpenTabs } from "../workspace/renameWithOpenTabs";
 import { RenamePreviewDialog } from "../refactor/RenamePreviewDialog";
 import { TemplatePicker } from "../workspace/TemplatePicker";
 import { parseAutomationUrl } from "./automationCommands";
+import {
+  automationPreview,
+  confirmOutsideLink,
+  isTrustedLaunch,
+} from "./automationCommandsGate";
+import { insertUnderHeading } from "../headingInsert";
+import { headingInsertCommit } from "../capture/headingInsertCommit";
 import { createAndOpen } from "./quickCreate";
 import { useResizableSidebar } from "./useResizableSidebar";
 import "./resizable-sidebar.css";
@@ -229,10 +254,6 @@ import { createSaveCoordinator } from "../workspace/saveCoordinator";
 import { workspaceTransitions } from "../workspace/workspaceTransition";
 import { EmptyEditorState } from "./EmptyEditorState";
 
-// Workspace-scoped stores participate in the same generation-authoritative
-// transition as settings and autosave. Registration is synchronous at module
-// initialization, before App's initSettings effect or any folder picker can
-// publish a workspace. This replaces the old post-render session effects.
 workspaceTransitions.registerReset(resetWorkspaceTree);
 workspaceTransitions.registerReset(resetLinkIndexCache);
 
@@ -247,33 +268,31 @@ const tagsOpen = signal(false);
 const taskHubOpen = signal(false);
 const collectionsOpen = signal(false);
 const graphOpen = signal(false);
-// Unlike bookmarksOpen/tagsOpen, this does not swap out the file tree: the
-// outline is per-note context like BacklinksPanel, not a workspace-wide
-// list, so it renders alongside the sidebar's primary content instead of
-// replacing it.
 const outlineOpen = signal(false);
 const markdownHelpOpen = signal(false);
 const commandPaletteOpen = signal(false);
-const sidebarOpen = signal(!Capacitor.isNativePlatform());
-// UX-01 spec section 13.7: the Inspector consolidates Properties and
-// Backlinks into one on-demand panel instead of the always-visible inline
-// frontmatter box and always-visible sidebar backlinks list, per that
-// section's own "without permanently reducing editor height." Closed by
-// default, matching every other Activity Rail-adjacent overlay
-// (bookmarksOpen/tagsOpen above). Medium+ only, same scoping as
-// DocumentHeader/ActivityRail (see showsActivityRail's own doc comment);
-// Compact keeps the pre-Inspector always-visible rendering untouched (see
-// App()'s own render tree below).
+const sidebarOpen = signal(
+  !Capacitor.isNativePlatform() && !isNarrowViewport(window.innerWidth),
+);
 const inspectorOpen = signal(false);
 const inspectorTab = signal<InspectorTab>("properties");
 
-// RTL Phase 2: Derived signal for workspace-level RTL mode
 const rtlWorkspaceEnabled = computed(
   () => workspaceSettings.value.rtlWorkspaceEnabled,
 );
 
-/** How App-level commands tell the user something failed: the same native
- * alert its other commands use (for example the PDF export). */
+function groupTabPaths(groupId: EditorGroupId): string[] {
+  return (groupId === "primary" ? openTabs : secondaryOpenTabs).value.map(
+    (tab) => tab.path,
+  );
+}
+
+function unpinnedTabPaths(paths: string[]): string[] {
+  const { primary, secondary } = editorLayout.value.groups;
+  const pinned = [...primary.pinnedPaths, ...(secondary?.pinnedPaths ?? [])];
+  return paths.filter((path) => !pinned.includes(path));
+}
+
 function reportToUser(message: string): void {
   window.alert(message);
 }
@@ -293,16 +312,6 @@ export function App() {
   const refresh = useCallback(() => {
     tick.value++;
   }, [tick]);
-  // F07 Phase 4, spec 8.1's "available-width rule": whether two groups can
-  // render side by side. Tracks window.innerWidth reactively (the existing
-  // isNarrowViewport checks elsewhere in this file read it once, at an
-  // event's own call time, which doesn't re-render on its own) via the
-  // same NARROW_VIEWPORT_MAX_WIDTH breakpoint responsiveLayout.ts already
-  // defines. A disclosed simplification of the spec's own rule: measures
-  // the whole viewport, not the document-area width after the sidebar and
-  // Inspector are subtracted, and does not factor a UX-01 layout mode or
-  // platform text-scaling threshold, neither of which exists in this
-  // codebase yet.
   const viewportWidth = useSignal(window.innerWidth);
   useEffect(() => {
     function onResize() {
@@ -312,19 +321,12 @@ export function App() {
     return () => window.removeEventListener("resize", onResize);
   }, [viewportWidth]);
   const isCompactLayout = isNarrowViewport(viewportWidth.value);
-  // UX-01 spec section 12.1/13.2, Phase 2 (Wide/Expanded first): reuses the
-  // same viewportWidth signal above rather than a second subscription, per
-  // section 24.3's "one match-media subscription per application."
   const layoutClass = classifyLayout(viewportWidth.value);
   const showActivityRailNav = showsActivityRail(layoutClass);
-  // Section 12.1/12.4: at Medium width the Navigation Panel floats over
-  // the document surface (collision-safe side sheet) instead of the
-  // docked column Wide/Expanded use; the panel's own content and
-  // open/closed state (sidebarOpen, activeNavDestination below) are
-  // identical either way, only its positioning and dismissal differ.
   const navPanelOverlay = navigationPanelOverlays(layoutClass);
+  const sidebarIsOpen = sidebarOpen.value;
   useEffect(() => {
-    if (!navPanelOverlay || !sidebarOpen.value) return;
+    if (!navPanelOverlay || !sidebarIsOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -333,14 +335,10 @@ export function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- sidebarOpen.value is a signal read, not plain outer-scope state; the component (and so this effect's own deps array) already re-runs whenever it changes.
-  }, [navPanelOverlay, sidebarOpen.value]);
-  // Inspector.tsx is always an overlay in this pass (see its own doc
-  // comment), so its own Escape handling isn't gated on navPanelOverlay
-  // the way the Navigation Panel's above is -- it applies at every width
-  // Inspector can be open at.
+  }, [navPanelOverlay, sidebarIsOpen]);
+  const inspectorIsOpen = inspectorOpen.value;
   useEffect(() => {
-    if (!inspectorOpen.value) return;
+    if (!inspectorIsOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -349,14 +347,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- inspectorOpen.value is a signal read, not plain outer-scope state; the component (and so this effect's own deps array) already re-runs whenever it changes.
-  }, [inspectorOpen.value]);
-  // Matches the sidebar-content ternary chain's own precedence below
-  // exactly (tags > Task Hub > Collections > bookmarks > Files), so the
-  // rail's selected destination always agrees with what's actually shown.
-  // Task Hub and Collections have no Activity Rail slot in the base spec
-  // (see ActivityRailProps' own doc comment), so the rail shows no
-  // selection while either is open rather than a misleading one.
+  }, [inspectorIsOpen]);
   const activeNavDestination: "files" | "bookmarks" | "tags" | null =
     !sidebarOpen.value
       ? null
@@ -369,12 +360,6 @@ export function App() {
           : bookmarksOpen.value
             ? "bookmarks"
             : "files";
-  // Spec 8.2: in compact layout, only the switcher's currently-selected
-  // group is mounted (never both at once); outside compact layout, both
-  // panes and the separator render as before, unaffected by
-  // compactVisibleGroupId. Switching groups here never touches
-  // activeGroupId, so it does not affect which group a global command or a
-  // new-note open targets.
   const showPrimaryPane =
     !editorLayout.value.splitEnabled ||
     !isCompactLayout ||
@@ -389,16 +374,6 @@ export function App() {
   const save = useMemo(
     () =>
       createSaveCoordinator({
-        // Keeps the Task Hub's own `tasksByPath` projection current for an
-        // ordinary editor edit (typing a task's checkbox open/closed, or any
-        // other edit to a task line), not just a toggle driven by the Task
-        // Hub's own checkbox: without this, a note saved while the panel is
-        // already open never updates it until the panel is closed and
-        // reopened (which forces a full rebuildLinkIndex). The tab's own
-        // current content is read here rather than threaded through the
-        // coordinator's callback signature, since it is already the same
-        // content this save just wrote (a still-open tab is the only source
-        // `save.change` ever writes from).
         onSaveStart: (path: string) => markTabSaving(path),
         onSaved: (path: string) => {
           markTabSaved(path);
@@ -423,9 +398,6 @@ export function App() {
     targetDir: string;
     templates: NoteTemplate[];
   } | null>(null);
-  // ROADMAP.md's "Open a Markdown file from outside the workspace via OS
-  // file association": read-only scratch-view state for a note opened
-  // this way whose path resolves outside every currently open workspace.
   const [externalFile, setExternalFile] = useState<{
     path: string;
     name: string;
@@ -436,7 +408,6 @@ export function App() {
   const [externalFileWorkspaceError, setExternalFileWorkspaceError] = useState<
     string | null
   >(null);
-  // Fullscreen image viewer overlay state
   const [imageOverlay, setImageOverlay] = useState<{
     src: string;
     alt: string;
@@ -447,7 +418,6 @@ export function App() {
   const handleCloseImageOverlay = useCallback(() => {
     setImageOverlay(null);
   }, []);
-  // Global keyboard shortcut for Quick Capture (Cmd/Ctrl+Shift+C)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "c" && (e.metaKey || e.ctrlKey) && e.shiftKey) {
@@ -458,35 +428,17 @@ export function App() {
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, []);
-  // Source-mode cursor position for HeadingBreadcrumbs (spec section 7.3).
-  // MarkdownEditor itself reports this; it is not rendered at all in a
-  // preview-only view mode or for a non-text tab, so this can go stale
-  // while either is true. HeadingBreadcrumbs is only ever given this value
-  // guarded by the same conditions (see its render below), so a stale
-  // value is never actually read as if it reflected the current pane.
   const [cursorPos, setCursorPos] = useState<number | null>(null);
-  // Preview-mode counterpart to cursorPos (spec section 7.4): the index,
-  // among MarkdownPreview's own rendered heading elements, that has
-  // crossed the reading threshold.
   const [previewActiveIndex, setPreviewActiveIndex] = useState<
     number | undefined
   >(undefined);
-  // Split-mode breadcrumb authority (spec section 7.5): which of
-  // cursorPos/previewActiveIndex above HeadingBreadcrumbs should actually
-  // follow while both panes are visible. Only consulted when viewMode is
-  // "split" (see the activeSource prop below); fed by every real Source
-  // cursor/keyboard action and every real, direct Preview interaction
-  // regardless of the current view mode, so it already reflects the
-  // right pane the moment the user switches into Split. See
-  // src/outline/splitAuthority.ts for the transition rule itself.
   const [splitAuthority, setSplitAuthority] =
     useState<SplitAuthority>("source");
 
   useEffect(() => {
     const p = initSettings();
     initPendingCaptures();
-    // F05: Process any pending Android share intent data
-    void processAndroidPendingShareData();
+    const stopWatchingShares = watchAndroidShares();
     if (p) {
       p.catch(() => {
         settingsLoaded.value = true;
@@ -494,14 +446,24 @@ export function App() {
     } else {
       settingsLoaded.value = true;
     }
+    return stopWatchingShares;
   }, []);
 
-  effect(() => {
+  useEffect(() => {
+    if (!rootPath) return;
+    void rebuildLinkIndex(
+      rootPath,
+      workspaceSettings.value.frontmatterAliasesEnabled,
+      workspaceSettings.value.tagsEnabled,
+    ).catch(console.warn);
+  }, [rootPath, session]);
+
+  useSignalEffect(() => {
     if (bookmarksOpen.value && workspacePath.value)
       void loadBookmarks(workspacePath.value);
   });
 
-  effect(() => {
+  useSignalEffect(() => {
     if (
       collectionsOpen.value &&
       workspaceSettings.value.collectionsEnabled &&
@@ -510,7 +472,7 @@ export function App() {
       void loadCollections(workspacePath.value);
   });
 
-  effect(() => {
+  useSignalEffect(() => {
     const root = document.documentElement;
     if (!workspacePath.value || !workspaceSettings.value.themesEnabled) {
       root.removeAttribute("data-accent");
@@ -522,50 +484,6 @@ export function App() {
   const { width: sidebarWidth, onDragStart } = useResizableSidebar();
 
   const handleOpenFile = useCallback(
-    /**
-     * `options.headingKey`/`options.blockId` (F04 Phase 1 for headings,
-     * see MarkdownPreview.tsx's `onOpenFile` doc comment; F04 Phase 3a
-     * for blocks) is the raw heading text or block id a resolved
-     * cross-note `[[Note#Heading]]`/`[[Note#^block-id]]` Preview link
-     * named. It's resolved here, against the content this function just
-     * read to open the tab, rather than in MarkdownPreview: this is the
-     * one place that already reads the target note's fresh content, and
-     * the note-open (`openOrFocusTab`) and the outline reveal request are
-     * batched into one signal update together so MarkdownEditor's
-     * `reveal` effect (keyed only on the `reveal` prop's identity) never
-     * fires against the *previous* note's still-displayed content in
-     * between. A target that turns out missing or ambiguous in the
-     * freshly-read note is a silent no-op reveal: the note still opens,
-     * matching spec section 10.4's "open the note if its path still
-     * resolves."
-     *
-     * N-002: `beginFileOpenAuthority()` runs synchronously, before any
-     * await, so it invalidates every open request already in flight,
-     * including a synchronous image-tab open that never itself awaits
-     * anything. The one await below (`readTextFile`) re-checks it before
-     * touching tabs, focus, or sidebar state, so an older request that
-     * resolves after a newer one (or after a workspace switch, via the
-     * transition generation `fileOpenAuthority.ts` also captures) is a
-     * silent no-op rather than overriding the newer selection. A
-     * rejected read is only rethrown if this request was still current
-     * when it failed; a stale request's own read failure is not this
-     * call's problem to report, since a newer request already
-     * superseded it.
-     *
-     * `options.otherGroup` (F07 Phase 5, spec section 6.3's "Open link in
-     * other group" entry point) routes the open through the store's
-     * `openInOtherGroup` instead of the ordinary active-group routing --
-     * see MarkdownPreview.tsx's Ctrl/Cmd+click handling, its first real
-     * caller. `options.sourceNotePath` -- the note whose preview the link
-     * was clicked in -- is threaded through so `openInOtherGroup` can
-     * resolve "other" against the pane actually clicked rather than the
-     * possibly-stale global active group (see its own doc comment).
-     * Heading/block reveal still only targets the primary group's
-     * OutlinePanel/HeadingBreadcrumbs wiring (F07 Phase 3's own disclosed
-     * scope), so a reveal request alongside `otherGroup` still runs (the
-     * note opens correctly in the other group either way) but will only
-     * visibly scroll to the target when that group happens to be primary.
-     */
     async (
       path: string,
       name: string,
@@ -592,13 +510,6 @@ export function App() {
           throw error;
         }
         if (!isCurrentFileOpen(authority)) return;
-        // An already-open tab (in either group) keeps its own (possibly
-        // unsaved, dirty) content; the open call below only focuses/moves
-        // it rather than overwriting it with what's on disk. Reveal
-        // against whichever content is actually about to be displayed,
-        // not the disk read. openDocuments, not openTabs: the canonical
-        // document list is group-agnostic, so this also finds a tab open
-        // only in the secondary group.
         const existingDocument = openDocuments.value.find(
           (document) => document.path === path,
         );
@@ -660,7 +571,13 @@ export function App() {
       if (!command) return;
       if (command.kind === "read-current-note") {
         const activeNote = activeTab();
-        if (activeNote?.kind === "text")
+        if (activeNote?.kind !== "text") return;
+        if (
+          (await isTrustedLaunch(url)) ||
+          (await confirmOutsideLink(
+            t("automation.readNote", { name: activeNote.name }),
+          ))
+        )
           void writeClipboardText(activeNote.content);
         return;
       }
@@ -673,26 +590,6 @@ export function App() {
         return;
       }
       if (command.kind === "open-note") {
-        // Backs the Android favorites-list home-screen widget: each row's
-        // tap deep-links here with the note's own workspace-absolute path
-        // (bookmarks/store.ts's own path shape). No workspace loaded, or a
-        // path from a stale widget snapshot that no longer resolves inside
-        // the current workspace (a different workspace is now active, or
-        // the note was moved/deleted since the widget last synced), is a
-        // silent no-op, matching handleOpenFile's own "target that turns
-        // out missing is a silent no-op" convention documented above.
-        //
-        // waitForSettingsLoaded() closes the same cold-start race the
-        // "new-note" branch above guards against: a favorites-widget tap
-        // from a cold start fires this command through
-        // CapacitorApp.getLaunchUrl() before initSettings's async chain
-        // has restored workspacePath, which would otherwise make this an
-        // unconditional silent no-op even though a workspace is about to
-        // become available a moment later. It resolves immediately once
-        // settings have already loaded, so the steady-state path is
-        // unchanged; the "no workspace is open" test below still
-        // exercises the genuine no-workspace case (settings loaded, but
-        // workspacePath still null).
         await waitForSettingsLoaded();
         if (
           !workspacePath.value ||
@@ -703,31 +600,20 @@ export function App() {
         const name = command.path.slice(command.path.lastIndexOf("/") + 1);
         try {
           await handleOpenFile(command.path, name);
-        } catch {
-          // Real read failure (e.g. the note was deleted): same silent
-          // no-op as a resolved-but-missing link target above.
-        }
+        } catch {}
         return;
       }
       if (command.kind === "capture") {
-        // F05: Universal quick capture - handle different modes and parameters
         const mode = command.mode ?? "new";
         const text = command.text ?? "";
         const title = command.title;
         const sourceUrl = command.url;
-        const profile = command.profile; // F05-FR-08: Target profile UUID
+        const profile = command.profile;
         const shouldOpen = command.open ?? true;
 
-        // A cold start from the Android widget or launcher shortcut fires
-        // this command through CapacitorApp.getLaunchUrl() before
-        // initSettings has restored workspacePath. Hold it like the
-        // new-note and open-note commands do, so the capture sheet opens
-        // instead of the capture being queued as if no workspace existed.
         await waitForSettingsLoaded();
 
-        // F05-FR-03: External deep-link captures shall require user review before writing
         if (!workspacePath.value) {
-          // Queue capture if no workspace is available
           const { queueCaptureIfNoWorkspace } =
             await import("../capture/captureProcessor");
           queueCaptureIfNoWorkspace(
@@ -745,7 +631,6 @@ export function App() {
           return;
         }
 
-        // When workspace is available, open CaptureSheet for user review
         const { openCaptureSheetWithData } = await import("./CaptureSheet");
         openCaptureSheetWithData({
           content: text,
@@ -758,18 +643,17 @@ export function App() {
         return;
       }
       if (command.kind === "new-note") {
-        // Dispatched from the same mount effect as initSettings (see the
-        // useEffect below), so this can race ahead of it: a cold start from
-        // the Android "new note" home-screen widget fires this command
-        // through CapacitorApp.getLaunchUrl() before the async initSettings
-        // chain has finished restoring workspacePath, which would otherwise
-        // make this an unconditional, silent no-op even though a workspace
-        // is about to become available a moment later. Wait for the same
-        // first-load signal initSettings itself sets once it's done, so
-        // "no workspace configured at all" (workspacePath still null after
-        // that) is the only case that still silently no-ops below.
         await waitForSettingsLoaded();
         if (!workspacePath.value) return;
+        if (
+          !(await isTrustedLaunch(url)) &&
+          !(await confirmOutsideLink(
+            t("automation.newNote", {
+              text: automationPreview(command.content),
+            }),
+          ))
+        )
+          return;
         const targetDir = selectedDir.value ?? workspacePath.value;
         await createAndOpen(
           "note",
@@ -779,16 +663,60 @@ export function App() {
         );
         return;
       }
+      if (command.kind === "insert-heading") {
+        await waitForSettingsLoaded();
+        const root = workspacePath.value;
+        const { path, heading, content, position, exactLevel } = command;
+        if (
+          !root ||
+          !isPathWithinWorkspace(root, path) ||
+          path.includes("/.leotheca/") ||
+          !path.toLowerCase().endsWith(".md")
+        )
+          return;
+        if (
+          !(await confirmOutsideLink(
+            t("automation.insertHeading", {
+              path: relativePath(root, path),
+              heading,
+              text: automationPreview(content),
+            }),
+          ))
+        )
+          return;
+        try {
+          const open = openDocuments.value.find((d) => d.path === path);
+          if (open) {
+            const next = insertUnderHeading({
+              document: open.content,
+              heading,
+              content,
+              position,
+              exactLevel,
+            }).content;
+            updateTabContent(path, next);
+            save.change(workspaceSession.value, path, next);
+          } else {
+            await headingInsertCommit({
+              path,
+              heading,
+              content,
+              position,
+              exactLevel,
+              workspaceRoot: root,
+            });
+          }
+        } catch {
+          reportToUser(t("automation.insertFailed", { heading }));
+        }
+      }
     },
-    [handleOpenFile],
+    [handleOpenFile, save],
   );
 
   useEffect(() => {
     if (Capacitor.isNativePlatform()) {
       let listener: { remove: () => Promise<void> } | undefined;
-      void CapacitorApp.getLaunchUrl().then(
-        (result) => result?.url && void runAutomationUrl(result.url),
-      );
       void CapacitorApp.addListener(
         "appUrlOpen",
         ({ url }) => void runAutomationUrl(url),
@@ -808,28 +736,6 @@ export function App() {
     };
   }, [runAutomationUrl]);
 
-  /** ROADMAP.md's "Open a Markdown file from outside the workspace via OS
-   * file association". `waitForSettingsLoaded()` closes the same cold-start
-   * race `createNoteQuick`'s own automation-command handling above guards
-   * against: `workspacePath` may not have finished hydrating from disk yet
-   * when this fires at mount. A target outside every `.md` extension (the
-   * only thing `tauri.conf.json`'s `bundle.fileAssociations` registers
-   * this app to be launched with) is a silent no-op, the same convention
-   * `handleOpenFile`'s other callers already use for a target that turns
-   * out missing. Disabling the feature (`externalFileOpenEnabled`) makes
-   * the request a no-op entirely rather than un-registering the static OS
-   * association itself, per that setting's own doc comment in
-   * globalConfig.ts.
-   *
-   * `file.content` (read Rust-side -- see `ExternalMarkdownFile`'s own doc
-   * comment for why) is only used for the outside-workspace branch below.
-   * An in-workspace target still goes through the ordinary `handleOpenFile`
-   * read rather than reusing `file.content`: that keeps this path
-   * identical to any other in-workspace open (an already-open tab's own,
-   * possibly dirty, content wins; a genuine read failure -- e.g. deleted
-   * since the OS launched Leotheca with it -- is the same silent no-op
-   * `handleOpenFile`'s other callers already document) instead of growing
-   * a second, divergent way to populate a workspace tab's content. */
   const handleExternalFileOpen = useCallback(
     async (file: ExternalMarkdownFile) => {
       if (!/\.md$/i.test(file.path)) return;
@@ -844,14 +750,8 @@ export function App() {
       ) {
         try {
           await handleOpenFile(file.path, name);
-          // A second external open landing inside the workspace supersedes
-          // any scratch view still open from an earlier one.
           setExternalFile(null);
-        } catch {
-          // Real read failure (e.g. the file was deleted since the OS
-          // launched Leotheca with it): same silent no-op as
-          // handleOpenFile's other callers document above.
-        }
+        } catch {}
         return;
       }
       setExternalFile({ path: file.path, name, content: file.content });
@@ -859,19 +759,6 @@ export function App() {
     [handleOpenFile],
   );
 
-  /** ROADMAP.md's "Open files from outside the vault from within an open
-   * app": the in-app command counterpart to the OS file-association launch
-   * path `handleExternalFileOpen` above already serves. Reuses that same
-   * handler rather than a second open-and-display code path, so a picked
-   * file inside the current workspace opens as an ordinary tab and one
-   * outside it gets the same read-only `ExternalFileView` scratch view --
-   * one open path for "opened from outside the vault" regardless of how
-   * the path was obtained. A cancelled dialog (`pickMarkdownFileToOpen`
-   * resolving `null`) is a silent no-op, the same convention every other
-   * caller of `handleExternalFileOpen` already follows for a target that
-   * doesn't pan out. Desktop-only: gated at the call site the same way
-   * "Export note to HTML…" already gates itself, since this native file
-   * dialog has no Android/Capacitor counterpart yet. */
   const handleOpenExternalFileViaPicker = useCallback(async () => {
     const file = await pickMarkdownFileToOpen();
     if (file) await handleExternalFileOpen(file);
@@ -892,9 +779,6 @@ export function App() {
     };
   }, [handleExternalFileOpen]);
 
-  /** Desktop `leotheca --capture`: opens the capture sheet for review once
-   * the workspace is restored. No workspace is a silent no-op (a bare launch
-   * carries no content worth queueing), and nothing is ever written here. */
   const handleQuickCaptureLaunch = useCallback(async () => {
     await waitForSettingsLoaded();
     if (!workspacePath.value) return;
@@ -922,31 +806,14 @@ export function App() {
     setExternalFileWorkspaceError(null);
   }, []);
 
-  /** `addWorkspaceFromPath` (via `setWorkspacePath`/`workspaceTransitions.run`)
-   * rethrows on failure after already publishing a message to
-   * `workspaceSelectionError` for surfaces like WelcomeDialog that stay
-   * mounted through the failure. This scratch view is not one of those --
-   * it unmounts on success (`setExternalFile(null)`) and would otherwise
-   * unmount on failure too with nothing left to show that signal, so the
-   * failure must be caught and kept local instead: same
-   * catch-and-setState-error shape as handleTabRenameSubmit above. Without
-   * this catch, a rejection (e.g. the folder was deleted or access denied
-   * since the file was opened) left the promise returned to the plain
-   * `onClick={() => void ...}` handler unhandled, and the dialog silently
-   * reverted to its normal state with no indication anything had failed. */
   const handleOpenExternalFileAsWorkspace = useCallback(async () => {
     if (!externalFile) return;
-    const folder = externalFile.path.slice(
-      0,
-      Math.max(
-        externalFile.path.lastIndexOf("/"),
-        externalFile.path.lastIndexOf("\\"),
-      ),
-    );
     setExternalFileOpeningWorkspace(true);
     setExternalFileWorkspaceError(null);
     try {
-      await addWorkspaceFromPath(folder);
+      await addWorkspaceFromPath(
+        await openExternalFileFolder(externalFile.path),
+      );
       setExternalFile(null);
     } catch (e) {
       setExternalFileWorkspaceError(e instanceof Error ? e.message : String(e));
@@ -957,9 +824,6 @@ export function App() {
 
   const handleChange = useCallback(
     (path: string, content: string) => {
-      // openDocuments, not openTabs: the canonical document list is
-      // group-agnostic, so this also works for a path open only in the
-      // secondary group (F07 Phase 3), not just primary.
       updateTabContent(path, content);
       save.change(session, path, content);
     },
@@ -973,11 +837,58 @@ export function App() {
     [session, save],
   );
 
-  /** Spec 6.4: "If any affected document has an unresolved save error,
-   * group close first presents the existing save-recovery flow." Reuses
-   * that flow rather than building a second one: focusing the failing tab
-   * brings SecondaryEditorPane's own save-error-bar (with its Retry
-   * button) into view, the same bar the primary pane already shows. */
+  useEffect(
+    () => guardWindowClose(() => mayCloseWindow(save, workspaceSession.value)),
+    [save],
+  );
+
+  const closeUnlessUnsaved = useCallback(
+    (paths: string[], close: () => void) => {
+      const failed = openDocuments.value
+        .filter((tab) => tab.saveError && paths.includes(tab.path))
+        .map((tab) => tab.path);
+      if (failed.length === 0) {
+        close();
+        refresh();
+        return;
+      }
+      void confirmLosingChanges(failed).then((confirmed) => {
+        if (!confirmed) return;
+        for (const path of failed) void save.discard(session, path);
+        close();
+        refresh();
+      });
+    },
+    [refresh, save, session],
+  );
+
+  const handleCloseTab = useCallback(
+    (path: string) =>
+      closeUnlessUnsaved(unpinnedTabPaths([path]), () => closeTab(path)),
+    [closeUnlessUnsaved],
+  );
+  const handleUnpinAndCloseTab = useCallback(
+    (path: string) => closeUnlessUnsaved([path], () => unpinAndCloseTab(path)),
+    [closeUnlessUnsaved],
+  );
+  const handleCloseOtherTabs = useCallback(
+    (path: string, groupId: EditorGroupId) =>
+      closeUnlessUnsaved(
+        unpinnedTabPaths(groupTabPaths(groupId)).filter(
+          (other) => other !== path,
+        ),
+        () => closeOtherTabs(path),
+      ),
+    [closeUnlessUnsaved],
+  );
+  const handleCloseAllTabs = useCallback(
+    (groupId: EditorGroupId) =>
+      closeUnlessUnsaved(unpinnedTabPaths(groupTabPaths(groupId)), () =>
+        closeAllUnpinnedTabs(groupId),
+      ),
+    [closeUnlessUnsaved],
+  );
+
   const attemptCloseSecondaryGroup = useCallback(() => {
     const blocking = secondaryOpenTabs.value.find((tab) => tab.saveError);
     if (blocking) {
@@ -1016,8 +927,7 @@ export function App() {
         commandPaletteOpen.value = true;
       } else if (key === "w" && activeTabPath.value) {
         e.preventDefault();
-        closeTab(activeTabPath.value);
-        refresh();
+        handleCloseTab(activeTabPath.value);
       } else if (key === "tab" && openTabs.value.length > 1) {
         e.preventDefault();
         const tabs = openTabs.value;
@@ -1046,7 +956,7 @@ export function App() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [rootPath, handleOpenFile, refresh, flushPendingAutosave]);
+  }, [rootPath, handleOpenFile, refresh, flushPendingAutosave, handleCloseTab]);
 
   useEffect(() => {
     function onWheel(e: WheelEvent) {
@@ -1071,9 +981,6 @@ export function App() {
     current &&
     editorLayout.value.groups.primary.pinnedPaths.includes(current.path);
 
-  // F07 Phase 3: the secondary group's own active document, independent of
-  // `current` above (which stays primary-only, matching every existing
-  // caller of it -- bookmarks, pin state, breadcrumbs, the outline panel).
   const secondaryCurrent = secondaryActiveTabPath.value
     ? openDocuments.value.find(
         (document) => document.path === secondaryActiveTabPath.value,
@@ -1081,9 +988,6 @@ export function App() {
     : undefined;
   const editorGroupsShellRef = useRef<HTMLDivElement>(null);
 
-  // Reset Split-mode breadcrumb authority (spec section 7.5) whenever the
-  // active note changes: an authority carried over from a different
-  // note's Split session has nothing to do with this one.
   useEffect(() => {
     setSplitAuthority(nextSplitAuthority("note-changed"));
   }, [current?.path]);
@@ -1097,21 +1001,6 @@ export function App() {
     }
   };
 
-  // UX-01 spec section 13.2: the Activity Rail's Files destination, the
-  // one member of the sidebar's existing mutually-exclusive panel group
-  // (see toggleSidebarPanel above) that never had a dedicated toggle of
-  // its own before this -- it was only ever reachable as the implicit
-  // "none of the others" default. Mirrors toggleSidebarPanel's own
-  // click-active-again-closes-it behavior for consistency.
-  // Spec 12.4: "Opening one does not automatically close the other unless
-  // the remaining visible surface would be less than 320 CSS pixels."
-  // Rather than compute that threshold precisely against the Inspector's
-  // and Navigation Panel's own resizable widths, this pass takes the
-  // simpler, disclosed position that at Medium width the two overlays are
-  // mutually exclusive outright (there is rarely enough room for both):
-  // whichever one a click just opened wins, closing the other. Wide and
-  // Expanded (navPanelOverlay false) never call this -- there is ample
-  // room for both there, so they stay independent as today.
   const closeInspectorForMediumOverlayCollision = () => {
     if (navPanelOverlay && sidebarOpen.value) inspectorOpen.value = false;
   };
@@ -1121,6 +1010,15 @@ export function App() {
     if (navPanelOverlay && inspectorOpen.value) sidebarOpen.value = false;
   };
 
+  const searchInput = useRef<HTMLInputElement | null>(null);
+  const focusOnMount = useRef(false);
+  const registerSearch = useCallback((input: HTMLInputElement | null) => {
+    searchInput.current = input;
+    if (input && focusOnMount.current) {
+      focusOnMount.current = false;
+      input.focus();
+    }
+  }, []);
   const openFilesPanel = () => {
     const filesAlreadyActive =
       sidebarOpen.value &&
@@ -1230,8 +1128,6 @@ export function App() {
               label: "Import Markdown vault...",
               run: () =>
                 void startMarkdownImport(async () => {
-                  // Reload the root and every open folder so the imported
-                  // files show without a manual refresh.
                   const open = [rootPath, ...expandedDirs.value].filter(
                     (dir) => dirChildren.value.has(dir) || dir === rootPath,
                   );
@@ -1385,13 +1281,13 @@ export function App() {
                     );
                     return;
                   }
-                  void exportNotePdf(current.name, container.innerHTML).catch(
-                    (e) => {
-                      window.alert(
-                        `Couldn't export note: ${e instanceof Error ? e.message : String(e)}`,
-                      );
-                    },
-                  );
+                  void exportNotePdf(current.name, container.innerHTML, {
+                    workspaceRoot: workspacePath.value,
+                  }).catch((e) => {
+                    window.alert(
+                      `Couldn't export note: ${e instanceof Error ? e.message : String(e)}`,
+                    );
+                  });
                 },
               },
               {
@@ -1410,7 +1306,9 @@ export function App() {
                   const bodyHtml = container.innerHTML;
                   void (async () => {
                     try {
-                      const inlined = await inlineLocalImages(bodyHtml);
+                      const inlined = await inlineLocalImages(bodyHtml, {
+                        workspaceRoot: workspacePath.value,
+                      });
                       await exportTextFileViaDialog(
                         `${current.name}.html`,
                         buildExportDocument(current.name, inlined),
@@ -1527,10 +1425,7 @@ export function App() {
         {
           id: "close-tab",
           label: "Close current tab",
-          run: () => {
-            closeTab(current.path);
-            refresh();
-          },
+          run: () => handleCloseTab(current.path),
         },
       );
     }
@@ -1549,10 +1444,7 @@ export function App() {
               {
                 id: "unpin-and-close-tab",
                 label: "Unpin and close current tab",
-                run: () => {
-                  unpinAndCloseTab(current.path);
-                  refresh();
-                },
+                run: () => handleUnpinAndCloseTab(current.path),
               },
             ]
           : [
@@ -1571,14 +1463,10 @@ export function App() {
       list.push({
         id: "close-all-tabs",
         label: "Close all unpinned tabs",
-        run: () => {
-          closeAllUnpinnedTabs();
-          refresh();
-        },
+        run: () => handleCloseAllTabs("primary"),
       });
     }
     return list;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     rootPath,
     current,
@@ -1600,6 +1488,9 @@ export function App() {
     openTagsPanel,
     openTaskHubPanel,
     refresh,
+    handleCloseTab,
+    handleUnpinAndCloseTab,
+    handleCloseAllTabs,
     toggleCurrentNoteBookmark,
   ]);
 
@@ -1607,6 +1498,14 @@ export function App() {
     async (newName: string) => {
       if (!tabRename) return;
       try {
+        if (rootPath) {
+          await ensureFreshLinkIndex(
+            rootPath,
+            workspaceSettings.value.frontmatterAliasesEnabled,
+            workspaceSettings.value.tagsEnabled,
+          );
+          if (workspaceSession.value !== session) return;
+        }
         if (
           !(await renamePreview.confirmRenameWithPreview(
             tabRename.path,
@@ -1615,8 +1514,7 @@ export function App() {
         )
           return;
         await flushPendingAutosave(tabRename.path);
-        const newPath = await renameEntry(tabRename.path, newName);
-        renameOpenTab(tabRename.path, newPath, newName);
+        await renameWithOpenTabs(tabRename.path, newName);
         setTabRename(null);
         setTabRenameError(null);
       } catch (e) {
@@ -1627,21 +1525,13 @@ export function App() {
       tabRename,
       flushPendingAutosave,
       renamePreview,
+      rootPath,
+      session,
       setTabRename,
       setTabRenameError,
     ],
   );
 
-  // Document Header overflow menu (spec 13.5): "Copy Relative Path" and
-  // "Delete" for the currently open note, mirroring FileContextMenu.tsx's
-  // own actions for the same note reached via the sidebar instead, so
-  // both entry points offer the same capability set. Delete follows
-  // Sidebar.tsx's handleDelete exactly (confirm only for a permanent
-  // delete, flush any pending autosave first so it can't resurrect the
-  // file after this deletes it, then close every tab under the deleted
-  // path) but additionally surfaces a failure instead of leaving it an
-  // unhandled promise rejection, since this call site has no existing
-  // inline error UI to fall back to the way the rename dialog does.
   const handleDeleteCurrentNote = useCallback(async () => {
     if (!current || !rootPath) return;
     const target = current;
@@ -1675,15 +1565,253 @@ export function App() {
     });
   }, [current, rootPath]);
 
+  const [detailsVisible, setDetailsVisible] = useState(false);
+  const outlineVisible =
+    outlineOpen.value && (showActivityRailNav || sidebarIsOpen);
+  const renderTools = () => (
+    <>
+      {!showActivityRailNav && current?.kind === "text" && (
+        <button
+          class="icon-button"
+          aria-label={t(detailsVisible ? "home.hideDetails" : "home.details")}
+          aria-pressed={detailsVisible}
+          onClick={() => {
+            sidebarOpen.value = false;
+            setDetailsVisible(!detailsVisible);
+          }}
+        >
+          <RegistryIcon name="outline" size={18} />
+        </button>
+      )}
+      {rootPath && (
+        <button
+          class="icon-button"
+          aria-label={
+            editorLayout.value.splitEnabled
+              ? "Close reference group"
+              : "Split right"
+          }
+          title={
+            editorLayout.value.splitEnabled
+              ? "Close reference group"
+              : "Split right"
+          }
+          onClick={() => {
+            if (editorLayout.value.splitEnabled) attemptCloseSecondaryGroup();
+            else {
+              splitRight();
+              refresh();
+            }
+          }}
+        >
+          {editorLayout.value.splitEnabled ? (
+            <RegistryIcon name="close" size={16} />
+          ) : (
+            <RegistryIcon name="columns" size={16} />
+          )}
+        </button>
+      )}
+      {editorLayout.value.splitEnabled && (
+        <button
+          class="icon-button"
+          aria-label="Move active tab to the other group"
+          title="Move active tab to the other group"
+          disabled={!activeGroupTab()}
+          onClick={() => {
+            moveActiveTabToOtherGroup();
+            refresh();
+          }}
+        >
+          <RegistryIcon name="swapGroups" size={16} />
+        </button>
+      )}
+      {!showActivityRailNav && current?.kind === "text" && (
+        <div class="view-mode-switch">
+          {(["source", "split", "preview"] as ViewMode[]).map((mode) => {
+            const label = mode[0].toUpperCase() + mode.slice(1);
+            return (
+              <button
+                key={mode}
+                class={viewMode.value === mode ? "active" : ""}
+                title={label}
+                aria-label={label}
+                onClick={() => {
+                  sidebarOpen.value = false;
+                  viewMode.value = mode;
+                }}
+              >
+                <RegistryIcon name={VIEW_MODE_ICONS[mode]} size={16} />
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {current?.kind === "text" && (
+        <>
+          <button
+            class="icon-button"
+            aria-label="Decrease font size"
+            title={`Decrease font size (${workspaceSettings.value.fontSize}px)`}
+            onClick={() => {
+              const next = nextFontSize(
+                workspaceSettings.value.fontSize,
+                "out",
+              );
+              if (next !== workspaceSettings.value.fontSize)
+                void updateWorkspaceSettings({ fontSize: next });
+            }}
+          >
+            <span
+              aria-hidden="true"
+              style={{ fontSize: 14, fontWeight: 600, lineHeight: 1 }}
+            >
+              A−
+            </span>
+          </button>
+          <button
+            class="icon-button"
+            aria-label="Increase font size"
+            title={`Increase font size (${workspaceSettings.value.fontSize}px)`}
+            onClick={() => {
+              const next = nextFontSize(workspaceSettings.value.fontSize, "in");
+              if (next !== workspaceSettings.value.fontSize)
+                void updateWorkspaceSettings({ fontSize: next });
+            }}
+          >
+            <span
+              aria-hidden="true"
+              style={{ fontSize: 14, fontWeight: 600, lineHeight: 1 }}
+            >
+              A+
+            </span>
+          </button>
+        </>
+      )}
+      <div class="toolbar-spacer" />
+      {!showActivityRailNav && current?.kind === "text" && (
+        <button
+          class={`icon-button ${currentBookmark ? "active" : ""}`}
+          aria-label={
+            currentBookmark ? "Remove bookmark" : "Bookmark this note"
+          }
+          title={currentBookmark ? "Remove bookmark" : "Bookmark this note"}
+          onClick={toggleCurrentNoteBookmark}
+        >
+          {currentBookmark ? (
+            <RegistryIcon name="bookmarkFilled" size={16} />
+          ) : (
+            <RegistryIcon name="bookmark" size={16} />
+          )}
+        </button>
+      )}
+      {!showActivityRailNav && (
+        <button
+          class={`icon-button ${bookmarksOpen.value ? "active" : ""}`}
+          aria-label="View bookmarks"
+          title="View bookmarks"
+          onClick={() => toggleSidebarPanel(bookmarksOpen)}
+        >
+          <RegistryIcon name="bookmark" size={16} />
+        </button>
+      )}
+      {!showActivityRailNav && workspaceSettings.value.tagsEnabled && (
+        <button
+          class={`icon-button ${tagsOpen.value ? "active" : ""}`}
+          aria-label="View tags"
+          title="View tags"
+          onClick={openTagsPanel}
+        >
+          <RegistryIcon name="tag" size={16} />
+        </button>
+      )}
+      <button
+        class={`icon-button ${taskHubOpen.value ? "active" : ""}`}
+        aria-label="Open Task Hub"
+        title="Open Task Hub"
+        onClick={openTaskHubPanel}
+      >
+        <RegistryIcon name="task" size={16} />
+      </button>
+      {workspaceSettings.value.collectionsEnabled && (
+        <button
+          class={`icon-button ${collectionsOpen.value ? "active" : ""}`}
+          aria-label="Open Collections"
+          title="Open Collections"
+          onClick={openCollectionsPanel}
+        >
+          <RegistryIcon name="collections" size={16} />
+        </button>
+      )}
+      {current?.kind === "text" && (
+        <button
+          class={`icon-button ${outlineVisible ? "active" : ""}`}
+          aria-label={
+            outlineVisible ? "Hide note outline" : "Show note outline"
+          }
+          title={outlineVisible ? "Hide note outline" : "Show note outline"}
+          onClick={() => {
+            outlineOpen.value = !outlineVisible;
+            if (
+              !showActivityRailNav &&
+              !outlineVisible &&
+              activeNavDestination !== "files"
+            )
+              openFilesPanel();
+          }}
+        >
+          <RegistryIcon name="outline" size={16} />
+        </button>
+      )}
+      {!showActivityRailNav && rootPath && (
+        <button
+          class="icon-button"
+          aria-label="Graph view"
+          title="Graph view"
+          onClick={() => {
+            if (rootPath)
+              void rebuildLinkIndex(
+                rootPath,
+                workspaceSettings.value.frontmatterAliasesEnabled,
+                workspaceSettings.value.tagsEnabled,
+              );
+            graphOpen.value = true;
+          }}
+        >
+          <RegistryIcon name="graph" size={16} />
+        </button>
+      )}
+      <button
+        class="icon-button"
+        aria-label="Command palette"
+        title="Command palette (Ctrl+K)"
+        onClick={() => (commandPaletteOpen.value = true)}
+      >
+        <RegistryIcon name="command" size={16} />
+      </button>
+      <button
+        class="icon-button"
+        aria-label="Markdown formatting help"
+        title="Markdown formatting help"
+        onClick={() => (markdownHelpOpen.value = true)}
+      >
+        ?
+      </button>
+      {!showActivityRailNav && (
+        <button
+          class="icon-button"
+          aria-label="Settings"
+          title="Settings (Ctrl+,)"
+          onClick={() => (settingsPanelOpen.value = true)}
+        >
+          <RegistryIcon name="settings" size={16} />
+        </button>
+      )}
+    </>
+  );
   return (
     <div class={`app-shell ${rtlWorkspaceEnabled.value ? "rtl" : ""}`}>
       <OutlineLiveRegion />
       <header class="toolbar">
-        {/* UX-01 spec section 13.1/13.8: at Wide+, the Activity Rail (below)
-            is the sidebar-toggle/Bookmarks/Tags/Graph/Settings entry point
-            instead of these toolbar buttons, so each is hidden here rather
-            than duplicated. Unchanged below Wide, per Phase 2's own
-            "preserve the current narrow path temporarily" guidance. */}
         {!showActivityRailNav && (
           <button
             class={`icon-button ${sidebarOpen.value ? "active" : ""}`}
@@ -1721,225 +1849,58 @@ export function App() {
                 : `${linkIndexUnreadablePaths.value.length} notes couldn't be indexed`}
             </StatusIndicator>
           )}
-        {rootPath && (
-          <button
-            class="icon-button"
-            aria-label={
-              editorLayout.value.splitEnabled
-                ? "Close reference group"
-                : "Split right"
-            }
-            title={
-              editorLayout.value.splitEnabled
-                ? "Close reference group"
-                : "Split right"
-            }
-            onClick={() => {
-              if (editorLayout.value.splitEnabled) attemptCloseSecondaryGroup();
-              else {
-                splitRight();
-                refresh();
-              }
-            }}
-          >
-            {editorLayout.value.splitEnabled ? (
-              <RegistryIcon name="close" size={16} />
-            ) : (
-              <RegistryIcon name="columns" size={16} />
-            )}
-          </button>
-        )}
-        {editorLayout.value.splitEnabled && (
-          <button
-            class="icon-button"
-            aria-label="Move active tab to the other group"
-            title="Move active tab to the other group"
-            disabled={!activeGroupTab()}
-            onClick={() => {
-              moveActiveTabToOtherGroup();
-              refresh();
-            }}
-          >
-            <RegistryIcon name="swapGroups" size={16} />
-          </button>
-        )}
-        {/* UX-01 spec section 13.5/UX-005: at Wide+, DocumentHeader (below,
-            between TabBar and the editor content) is these two actions'
-            home instead, so neither is duplicated here. */}
-        {!showActivityRailNav && current?.kind === "text" && (
-          <div class="view-mode-switch">
-            {(["source", "split", "preview"] as ViewMode[]).map((mode) => {
-              const label = mode[0].toUpperCase() + mode.slice(1);
-              return (
-                <button
-                  key={mode}
-                  class={viewMode.value === mode ? "active" : ""}
-                  title={label}
-                  aria-label={label}
-                  onClick={() => (viewMode.value = mode)}
-                >
-                  <RegistryIcon name={VIEW_MODE_ICONS[mode]} size={16} />
-                </button>
-              );
-            })}
-          </div>
-        )}
-        {current?.kind === "text" && (
+        {showActivityRailNav ? (
+          renderTools()
+        ) : (
           <>
-            <button
-              class="icon-button"
-              aria-label="Decrease font size"
-              title={`Decrease font size (${workspaceSettings.value.fontSize}px)`}
-              onClick={() => {
-                const next = nextFontSize(
-                  workspaceSettings.value.fontSize,
-                  "out",
-                );
-                if (next !== workspaceSettings.value.fontSize)
-                  void updateWorkspaceSettings({ fontSize: next });
-              }}
-            >
-              <span
-                aria-hidden="true"
-                style={{ fontSize: 14, fontWeight: 600, lineHeight: 1 }}
+            {current?.kind === "text" && !sidebarIsOpen && (
+              <button
+                class="icon-button"
+                aria-label={viewMode.value === "preview" ? "Source" : "Preview"}
+                onClick={() =>
+                  (viewMode.value =
+                    viewMode.value === "preview" ? "source" : "preview")
+                }
               >
-                A−
-              </span>
-            </button>
-            <button
-              class="icon-button"
-              aria-label="Increase font size"
-              title={`Increase font size (${workspaceSettings.value.fontSize}px)`}
-              onClick={() => {
-                const next = nextFontSize(
-                  workspaceSettings.value.fontSize,
-                  "in",
-                );
-                if (next !== workspaceSettings.value.fontSize)
-                  void updateWorkspaceSettings({ fontSize: next });
-              }}
-            >
-              <span
-                aria-hidden="true"
-                style={{ fontSize: 14, fontWeight: 600, lineHeight: 1 }}
-              >
-                A+
-              </span>
-            </button>
-          </>
-        )}
-        <div class="toolbar-spacer" />
-        {!showActivityRailNav && current?.kind === "text" && (
-          <button
-            class={`icon-button ${currentBookmark ? "active" : ""}`}
-            aria-label={
-              currentBookmark ? "Remove bookmark" : "Bookmark this note"
-            }
-            title={currentBookmark ? "Remove bookmark" : "Bookmark this note"}
-            onClick={toggleCurrentNoteBookmark}
-          >
-            {currentBookmark ? (
-              <RegistryIcon name="bookmarkFilled" size={16} />
-            ) : (
-              <RegistryIcon name="bookmark" size={16} />
+                <RegistryIcon
+                  name={
+                    VIEW_MODE_ICONS[
+                      viewMode.value === "preview" ? "source" : "preview"
+                    ]
+                  }
+                  size={20}
+                />
+              </button>
             )}
-          </button>
-        )}
-        {!showActivityRailNav && (
-          <button
-            class={`icon-button ${bookmarksOpen.value ? "active" : ""}`}
-            aria-label="View bookmarks"
-            title="View bookmarks"
-            onClick={() => toggleSidebarPanel(bookmarksOpen)}
-          >
-            <RegistryIcon name="bookmark" size={16} />
-          </button>
-        )}
-        {!showActivityRailNav && workspaceSettings.value.tagsEnabled && (
-          <button
-            class={`icon-button ${tagsOpen.value ? "active" : ""}`}
-            aria-label="View tags"
-            title="View tags"
-            onClick={openTagsPanel}
-          >
-            <RegistryIcon name="tag" size={16} />
-          </button>
-        )}
-        <button
-          class={`icon-button ${taskHubOpen.value ? "active" : ""}`}
-          aria-label="Open Task Hub"
-          title="Open Task Hub"
-          onClick={openTaskHubPanel}
-        >
-          <RegistryIcon name="task" size={16} />
-        </button>
-        {workspaceSettings.value.collectionsEnabled && (
-          <button
-            class={`icon-button ${collectionsOpen.value ? "active" : ""}`}
-            aria-label="Open Collections"
-            title="Open Collections"
-            onClick={openCollectionsPanel}
-          >
-            <RegistryIcon name="collections" size={16} />
-          </button>
-        )}
-        {current?.kind === "text" && (
-          <button
-            class={`icon-button ${outlineOpen.value ? "active" : ""}`}
-            aria-label={
-              outlineOpen.value ? "Hide note outline" : "Show note outline"
-            }
-            title={
-              outlineOpen.value ? "Hide note outline" : "Show note outline"
-            }
-            onClick={() => (outlineOpen.value = !outlineOpen.value)}
-          >
-            <RegistryIcon name="outline" size={16} />
-          </button>
-        )}
-        {!showActivityRailNav && rootPath && (
-          <button
-            class="icon-button"
-            aria-label="Graph view"
-            title="Graph view"
-            onClick={() => {
-              if (rootPath)
-                void rebuildLinkIndex(
-                  rootPath,
-                  workspaceSettings.value.frontmatterAliasesEnabled,
-                  workspaceSettings.value.tagsEnabled,
-                );
-              graphOpen.value = true;
-            }}
-          >
-            <RegistryIcon name="graph" size={16} />
-          </button>
-        )}
-        <button
-          class="icon-button"
-          aria-label="Command palette"
-          title="Command palette (Ctrl+K)"
-          onClick={() => (commandPaletteOpen.value = true)}
-        >
-          <RegistryIcon name="command" size={16} />
-        </button>
-        <button
-          class="icon-button"
-          aria-label="Markdown formatting help"
-          title="Markdown formatting help"
-          onClick={() => (markdownHelpOpen.value = true)}
-        >
-          ?
-        </button>
-        {!showActivityRailNav && (
-          <button
-            class="icon-button"
-            aria-label="Settings"
-            title="Settings (Ctrl+,)"
-            onClick={() => (settingsPanelOpen.value = true)}
-          >
-            <RegistryIcon name="settings" size={16} />
-          </button>
+            {rootPath && (
+              <button
+                class="icon-button"
+                aria-label={t("home.search")}
+                onClick={() => {
+                  if (searchInput.current) searchInput.current.focus();
+                  else {
+                    focusOnMount.current = true;
+                    openFilesPanel();
+                  }
+                }}
+              >
+                <svg
+                  width="21"
+                  height="21"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="10.5" cy="10.5" r="6.8" />
+                  <path d="m16 16 5 5" />
+                </svg>
+              </button>
+            )}
+            <CompactTools>{renderTools}</CompactTools>
+          </>
         )}
       </header>
       <div class="app-body">
@@ -2005,6 +1966,7 @@ export function App() {
                       />
                     ) : (
                       <Sidebar
+                        searchRef={registerSearch}
                         rootPath={rootPath}
                         onOpenFile={(path, name, searchQuery) =>
                           handleOpenFile(
@@ -2024,16 +1986,12 @@ export function App() {
                       noteTitle={current.name}
                       canInsertLink={viewMode.value !== "preview"}
                       onNavigated={() => {
+                        if (!showActivityRailNav) sidebarOpen.value = false;
                         if (viewMode.value === "preview")
                           viewMode.value = "split";
                       }}
                     />
                   )}
-                  {/* UX-01 spec 13.7: at Medium+ this moves into Inspector's
-                      own Backlinks tab instead (rendered elsewhere in this
-                      tree), so Backlinks is no longer permanently visible
-                      here -- Compact keeps this exact pre-Inspector
-                      rendering, since Inspector doesn't render there. */}
                   {!showActivityRailNav && current?.kind === "text" && (
                     <BacklinksPanel
                       path={current.path}
@@ -2071,11 +2029,6 @@ export function App() {
                   : undefined
               }
               onClick={() => {
-                // Spec 6.5: a group becomes active when the user focuses its
-                // editor or preview. Click-anywhere-in-the-pane is a coarser
-                // proxy for that than binding CodeMirror's own focus event, but
-                // is enough to route the next open/global command correctly
-                // without touching either editor component itself.
                 if (
                   editorLayout.value.splitEnabled &&
                   editorLayout.value.activeGroupId !== "primary"
@@ -2092,18 +2045,9 @@ export function App() {
                   refresh();
                 }}
                 onRename={(path, name) => setTabRename({ path, name })}
-                onClose={(path) => {
-                  closeTab(path);
-                  refresh();
-                }}
-                onCloseOthers={(path) => {
-                  closeOtherTabs(path);
-                  refresh();
-                }}
-                onCloseAll={() => {
-                  closeAllUnpinnedTabs();
-                  refresh();
-                }}
+                onClose={handleCloseTab}
+                onCloseOthers={(path) => handleCloseOtherTabs(path, "primary")}
+                onCloseAll={() => handleCloseAllTabs("primary")}
                 onPin={(path) => {
                   pinTab(path);
                   refresh();
@@ -2112,10 +2056,7 @@ export function App() {
                   unpinTab(path);
                   refresh();
                 }}
-                onUnpinAndClose={(path) => {
-                  unpinAndCloseTab(path);
-                  refresh();
-                }}
+                onUnpinAndClose={handleUnpinAndCloseTab}
                 onReorder={(path, beforePath) => {
                   moveTabWithinGroup(path, beforePath);
                   refresh();
@@ -2172,10 +2113,7 @@ export function App() {
                 current.kind === "image" ? (
                   <ImageViewer
                     path={current.path}
-                    onClose={() => {
-                      closeTab(current.path);
-                      refresh();
-                    }}
+                    onClose={() => handleCloseTab(current.path)}
                   />
                 ) : current.kind === "pdf" ? (
                   <PdfViewer path={current.path} />
@@ -2196,51 +2134,48 @@ export function App() {
                   />
                 ) : (
                   <>
-                    <HeadingBreadcrumbs
-                      key={current.path}
-                      noteTitle={current.name}
-                      content={current.content}
-                      activeSource={
-                        viewMode.value === "preview" ||
-                        (viewMode.value === "split" &&
-                          splitAuthority === "preview")
-                          ? previewActiveIndex !== undefined
-                            ? {
-                                kind: "previewIndex",
-                                index: previewActiveIndex,
-                              }
-                            : { kind: "none" }
-                          : cursorPos !== null
-                            ? { kind: "cursor", offset: cursorPos }
-                            : { kind: "none" }
-                      }
-                      onSelectRoot={() => {
-                        requestOutlineReveal(0, 0);
-                        announceOutline(
-                          `Navigated to ${current.name}, line 1.`,
-                        );
-                      }}
-                      onSelectHeading={(heading) => {
-                        requestOutlineReveal(
-                          heading.contentFrom,
-                          heading.contentTo,
-                        );
-                        announceOutline(
-                          headingNavigationAnnouncement(
-                            heading.displayText || "heading",
-                            current.content,
+                    {(showActivityRailNav || detailsVisible) && (
+                      <HeadingBreadcrumbs
+                        key={current.path}
+                        noteTitle={current.name}
+                        content={current.content}
+                        activeSource={
+                          viewMode.value === "preview" ||
+                          (viewMode.value === "split" &&
+                            splitAuthority === "preview")
+                            ? previewActiveIndex !== undefined
+                              ? {
+                                  kind: "previewIndex",
+                                  index: previewActiveIndex,
+                                }
+                              : { kind: "none" }
+                            : cursorPos !== null
+                              ? { kind: "cursor", offset: cursorPos }
+                              : { kind: "none" }
+                        }
+                        onSelectRoot={() => {
+                          requestOutlineReveal(0, 0);
+                          announceOutline(
+                            `Navigated to ${current.name}, line 1.`,
+                          );
+                        }}
+                        onSelectHeading={(heading) => {
+                          requestOutlineReveal(
                             heading.contentFrom,
-                          ),
-                        );
-                      }}
-                      canInsertLink={viewMode.value !== "preview"}
-                    />
-                    {/* UX-01 spec 13.7: at Medium+ this moves into Inspector's
-                    own Properties tab instead (rendered elsewhere in this
-                    tree), so it no longer permanently occupies editor
-                    height here -- Compact keeps this exact pre-Inspector
-                    rendering, since Inspector doesn't render there. */}
-                    {!showActivityRailNav && (
+                            heading.contentTo,
+                          );
+                          announceOutline(
+                            headingNavigationAnnouncement(
+                              heading.displayText || "heading",
+                              current.content,
+                              heading.contentFrom,
+                            ),
+                          );
+                        }}
+                        canInsertLink={viewMode.value !== "preview"}
+                      />
+                    )}
+                    {!showActivityRailNav && detailsVisible && (
                       <FrontmatterPropertiesPanel
                         key={current.path}
                         source={current.content}
@@ -2317,6 +2252,20 @@ export function App() {
                     </div>
                   </>
                 )
+              ) : rootPath ? (
+                <WorkspaceHome
+                  key={rootPath}
+                  root={rootPath}
+                  onOpen={handleOpenFile}
+                  onCreate={() =>
+                    createAndOpen(
+                      "note",
+                      () => createNoteQuick(rootPath),
+                      handleOpenFile,
+                      reportToUser,
+                    )
+                  }
+                />
               ) : (
                 <EmptyEditorState />
               )}
@@ -2365,18 +2314,11 @@ export function App() {
                   focusTab(path);
                   refresh();
                 }}
-                onClose={(path) => {
-                  closeTab(path);
-                  refresh();
-                }}
-                onCloseOthers={(path) => {
-                  closeOtherTabs(path);
-                  refresh();
-                }}
-                onCloseAll={() => {
-                  closeAllUnpinnedTabs("secondary");
-                  refresh();
-                }}
+                onClose={handleCloseTab}
+                onCloseOthers={(path) =>
+                  handleCloseOtherTabs(path, "secondary")
+                }
+                onCloseAll={() => handleCloseAllTabs("secondary")}
                 onPin={(path) => {
                   pinTab(path);
                   refresh();
@@ -2385,10 +2327,7 @@ export function App() {
                   unpinTab(path);
                   refresh();
                 }}
-                onUnpinAndClose={(path) => {
-                  unpinAndCloseTab(path);
-                  refresh();
-                }}
+                onUnpinAndClose={handleUnpinAndCloseTab}
                 onRename={(path, name) => setTabRename({ path, name })}
                 onChange={handleChange}
                 onOpenFile={handleOpenFile}

@@ -1,15 +1,6 @@
-/**
- * Quick Capture: optional note template.
- *
- * A template is an ordinary Markdown file from the workspace's templates
- * folder. It shapes one capture through single-pass placeholder substitution.
- * Nothing here touches the network or a new storage format.
- */
-
 import { trimTrailingNewlines } from "../lib/trimTrailingNewlines";
 import { readTextFile } from "../workspace/tauriBridge";
 
-/** Templates larger than this are rejected so a stray huge file cannot freeze or exhaust the sheet. */
 export const MAX_CAPTURE_TEMPLATE_BYTES = 64 * 1024;
 
 export interface CaptureTemplateValues {
@@ -25,24 +16,10 @@ function pad(n: number): string {
   return String(n).padStart(2, "0");
 }
 
-/**
- * Title and URL arrive from a share sender and are usually substituted into a
- * template's frontmatter, where a line break would start a new key. Collapse
- * every run of line breaks (and the other Unicode line separators) to one space.
- */
 function singleLine(value: string): string {
   return value.replace(/[\r\n\u2028\u2029\u0085]+/g, " ").trim();
 }
 
-/**
- * Renders `template` for one capture. Substitution is a single pass over the
- * template, so values (including the capture body) are never re-scanned and a
- * body containing "{{title}}" stays literal. Unknown placeholders are left as-is.
- *
- * If the template has no `{{content}}`, the body is appended after it so no
- * typed text is ever dropped. A URL not consumed by `{{url}}` becomes a
- * trailing `Source: <url>` line, matching the plain capture format.
- */
 export function renderCaptureTemplate(
   template: string,
   values: CaptureTemplateValues,
@@ -85,7 +62,6 @@ export function renderCaptureTemplate(
   return rendered;
 }
 
-/** True when `path` is a direct child of `<root>/<templatesFolder>` with no traversal. */
 export function isCaptureTemplatePathAllowed(
   workspaceRoot: string,
   templatesFolder: string,
@@ -101,11 +77,6 @@ export function isCaptureTemplatePathAllowed(
   return rest.length > 0 && !rest.includes("/");
 }
 
-/**
- * Reads a template through the workspace bridge. Throws a user-readable Error
- * (never the raw bridge error, which can carry paths) when the path escapes
- * the templates folder, the read fails, or the file is too large.
- */
 export async function loadCaptureTemplate(
   workspaceRoot: string,
   templatesFolder: string,

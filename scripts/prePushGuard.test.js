@@ -11,9 +11,6 @@ import process from "node:process";
 import { spawnSync } from "node:child_process";
 import { cleanGitEnv, makeTempRepo } from "./testGit.js";
 
-// Defence in depth for the 2026-11-07 incident: if anything run by the
-// pre-push gate (a test, a script) changes HEAD or the local git identity, the
-// push must be refused instead of sending the changed history.
 const HOOK = join(process.cwd(), "hooks", "pre-push");
 const ZERO = "0".repeat(40);
 const cleanup = [];
@@ -69,7 +66,6 @@ describe("hooks/pre-push guard", () => {
   });
 
   it("judges a ledger push by what it adds on top of main", () => {
-    // main moves on with an application change that the ledger branch merges.
     const repo = repoWithVerify("#!/usr/bin/env bash\nexit 1\n");
     writeFileSync(
       join(repo.dir, "CONSTITUTION.md"),

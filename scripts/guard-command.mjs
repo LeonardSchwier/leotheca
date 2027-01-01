@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-// Destructive-command guard. A git hook never sees a shell command, so this is
-// a separate, opt-in check an agent runner can call before executing a command
-// (for Claude Code: a PreToolUse hook on Bash, see hooks/README.md). It blocks
-// what AGENTS.md and the constitution already forbid, and names the safe
-// alternative. It is a seatbelt against mistakes, not a sandbox: a determined
-// caller can obfuscate a command, which is why CI re-checks the results.
-//
-// CLI: node scripts/guard-command.mjs "<command>"
-//      echo '{"tool_input":{"command":"..."}}' | node scripts/guard-command.mjs
-// Exit 0 allow, exit 2 block (message on stderr).
-
 import { fileURLToPath } from "node:url";
 import { resolve, sep } from "node:path";
 
@@ -55,7 +44,6 @@ const RULES = [
 const RM_RE =
   /\brm\b(?=[^;&|]*\s-[a-zA-Z]*[rR])((?:\s+(?:--?[a-zA-Z-]+|[^\s;&|]+))*)/;
 
-/** Paths an `rm -r` removes, or [] when the command has none. */
 function rmTargets(command) {
   const m = RM_RE.exec(command);
   if (!m) return [];
@@ -72,14 +60,13 @@ function insideCwd(target, cwd) {
     !target.startsWith(cwd)
   )
     return false;
-  if (/\$|`/.test(target)) return false; // cannot be resolved statically
+  if (/\$|`/.test(target)) return false;
   const abs = resolve(cwd, target.replace(/^~(?=\/|$)/, "/__home__"));
   return (
     (abs === cwd ? false : abs.startsWith(cwd + sep)) && !target.includes("..")
   );
 }
 
-/** Returns a reason string when the command must be blocked, else null. */
 export function guardCommand(command, cwd = process.cwd()) {
   for (const [re, why] of RULES) if (re.test(command)) return why;
   for (const t of rmTargets(command))

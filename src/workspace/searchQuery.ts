@@ -1,53 +1,17 @@
-/**
- * The "operators" half of the market-solution-comparison backlog's
- * Advanced Full-Text Search item: `tag:` and `path:` filters, a leading
- * `-` to negate any term (including a quoted phrase), `"quoted phrases"`
- * kept together as one term, and ` OR ` between groups of space-separated
- * (implicitly AND'ed) terms. A bare term (no operator) keeps this app's
- * existing plain filename-first-then-content-fallback substring behavior,
- * unchanged for anyone who never uses an operator.
- *
- * Rewritten (session 61) after a real correctness bug was found in the
- * first version of this file: it decided whether a note's content was
- * even worth reading by first evaluating every term against `content:
- * null`, and a *negated* text term against `null` content resolves to
- * "true" (absence can't be disproven by nothing), so any query built
- * entirely from negated text terms (or a mix where every other term was
- * already satisfied by the name) matched every note whose *name* didn't
- * contain the excluded word, without ever actually reading a single file
- * to check whether its content did. `-badword` was effectively a no-op
- * filter. Confirmed with a reproduction (fileTreeStore.test.ts's "a
- * negated text term is checked against real content, not assumed absent"
- * test) before this rewrite, and again after, now passing. The lazy,
- * per-clause evaluation below (content is only ever read via
- * `getContentLower()`, and only when a clause actually needs it, never
- * assumed one way or the other) doesn't have anywhere for that class of
- * bug to hide, unlike the previous two-phase "check with null, decide if
- * a real read is worth it" heuristic.
- */
+import { fuzzyScore } from "../fuzzyMatch";
 
 export type SearchClauseKind = "text" | "path" | "tag";
 
 export interface SearchClause {
   kind: SearchClauseKind;
-  /** Already lowercased, matching this app's existing case-insensitive
-   * search/tag conventions. */
   value: string;
   negate: boolean;
 }
 
-/** OR of AND-groups: a note matches if it satisfies every clause in at
- * least one group. An empty array (no groups at all) matches nothing;
- * callers treat a blank query as "clear the search" before ever reaching
- * this, see fileTreeStore.ts's runSearch. */
 export type SearchQuery = SearchClause[][];
 
 const PREFIX_PATTERN = /^(tag|path):/i;
 
-/** Splits one OR-group's text into tokens, keeping a `"quoted phrase"`
- * (including any `-`/`tag:`/`path:` prefix immediately before its opening
- * quote) together as a single token instead of splitting on the spaces
- * inside it. */
 function tokenize(text: string): string[] {
   const tokens: string[] = [];
   let i = 0;
@@ -71,8 +35,6 @@ function tokenize(text: string): string[] {
   return tokens;
 }
 
-/** A prefix with nothing after it (`tag:`, `path:` alone) or a lone `-`
- * is treated as literal text instead of an empty, meaningless filter. */
 function parseToken(token: string): SearchClause | null {
   let rest = token;
   let negate = false;
@@ -98,15 +60,6 @@ function parseToken(token: string): SearchClause | null {
   return { kind, value, negate };
 }
 
-/** Splits on a literal, whitespace-delimited `OR` (case-sensitive, the
- * same convention the wider note-taking ecosystem's own search syntax
- * uses) so an `OR` inside a quoted phrase isn't mistaken for the
- * operator. Tokenizes the whole raw query first (the same quote-aware
- * `tokenize` used within a group), then splits *that* token list on an
- * exact `"OR"` token, rather than regex-splitting the raw string before
- * tokenizing: a raw-string split has no notion of quoting at all, so it
- * would tear a quoted phrase like `"foo OR bar"` apart at the " OR "
- * inside it. */
 export function parseSearchQuery(raw: string): SearchQuery {
   const trimmed = raw.trim();
   if (!trimmed) return [];
@@ -131,32 +84,11 @@ export function parseSearchQuery(raw: string): SearchQuery {
   return query;
 }
 
-/**
- * Returns `true` if any negated text clause in `clauses` matches a folder
- * name or any folder segment in `pathLower` (relative path, no leading
- * slash).  This is the "hide folder + contents" rule for `-Term` searches:
- * a file is excluded when any of its ancestor directories is exactly named
- * `term` (case-insensitive, exact segment match — not a substring match
- * against the whole path, so `-archive` hides `archive/x.md` but not
- * `archivex/y.md`).  A root-level file (no `/` in the path) has no
- * ancestor folders and is never excluded by this rule.
- *
- * The entry's own name (`nameLower`) is also checked: when the entry IS
- * the matching folder (a dir entry whose name is `term`), it is excluded
- * directly, even at the root level.
- *
- * @param clauses  parsed query clauses (from `parseSearchQuery`)
- * @param pathLower  the file's path relative to the workspace root,
- *                   lowercased (no leading slash)
- * @param nameLower  the file/folder's own name, lowercased
- * @returns `true` if the entry must be hidden by folder-exclusion rules
- */
 export function isExcludedDir(
   clauses: SearchClause[][],
   pathLower: string,
   nameLower: string,
 ): boolean {
-  // Collect the set of negated text-term values (lowercased).
   const negatedTerms = new Set<string>();
   for (const group of clauses) {
     for (const clause of group) {
@@ -167,36 +99,17 @@ export function isExcludedDir(
   }
   if (negatedTerms.size === 0) return false;
 
-  // Check the entry's own name (covers the case where the entry IS the
-  // matching folder).
   if (negatedTerms.has(nameLower)) return true;
 
-  // Check each ancestor folder segment in the relative path.
-  // `pathLower` has no leading slash; split on "/" and ignore the last
-  // segment (the file's own name — already checked above).
   const segments = pathLower.split("/");
   const folderSegments = segments.slice(0, -1);
   return folderSegments.some((seg) => negatedTerms.has(seg));
 }
 
 export interface SearchContext {
-  /** The note's file name, lowercased. */
   nameLower: string;
-  /** The note's path, lowercased (fileTreeStore.ts passes the path
-   * relative to the workspace root, so a `path:` filter doesn't need the
-   * user to know the absolute filesystem path). */
   pathLower: string;
-  /** The note's own tags (see linking/store.ts's LinkIndex.tagsByPath),
-   * already lowercased. */
   tagsLower: string[];
-  /** Reads and lowercases the note's content, only when a clause actually
-   * needs it to decide a match; the caller (fileTreeStore.ts's runSearch)
-   * memoizes this so a note's content is read at most once even when
-   * several clauses reference it. Resolves to null for a file that can't
-   * or shouldn't be read as text (an image, a read error) - a plain
-   * (non-negated) text clause can never match through null content, and
-   * a negated one is only satisfied by a genuine, resolved absence, null
-   * included, never assumed before it's actually known. */
   getContentLower: () => Promise<string | null>;
 }
 
@@ -207,10 +120,6 @@ async function clauseMatches(
   let matched: boolean;
   switch (clause.kind) {
     case "tag":
-      // A parent tag query (tag:work) also matches a nested tag
-      // (work/project), the same aggregation the Tags panel already does
-      // (see tags/tags.ts's buildTagTree), so this filter agrees with
-      // what the panel shows under that tag.
       matched = ctx.tagsLower.some(
         (tag) => tag === clause.value || tag.startsWith(`${clause.value}/`),
       );
@@ -228,22 +137,12 @@ async function clauseMatches(
   return clause.negate ? !matched : matched;
 }
 
-/** `tag`/`path` clauses first, `text` last, stable within each: AND is
- * commutative so this never changes which notes match, only the order
- * clauses are checked in, so a group with any failing `tag:`/`path:`
- * clause bails before ever considering a content read, regardless of
- * which order the user actually typed the terms in. */
 function cheapestFirst(group: SearchClause[]): SearchClause[] {
   return [...group].sort(
     (a, b) => Number(a.kind === "text") - Number(b.kind === "text"),
   );
 }
 
-/** A note matches if it satisfies every clause in at least one OR-group.
- * Clauses within a group are evaluated cheapest-first and short-circuit
- * (an unsatisfied clause skips the rest of the group), and content is
- * only ever read via ctx.getContentLower() when a `text` clause is
- * actually reached needing it, never assumed either way before that. */
 export async function matchesSearchQuery(
   query: SearchQuery,
   ctx: SearchContext,
@@ -261,12 +160,6 @@ export async function matchesSearchQuery(
   return false;
 }
 
-/** Returns true if any clause in the query is a positive (non-negated)
- * `text` clause AND at least one such clause is NOT satisfied by the
- * file's name alone. Callers use this to decide whether a content read
- * is worth it for scoring: if every positive text clause already matches
- * the name, the content read would add 0 points to the score (content
- * hits only matter for clauses the name doesn't cover). */
 export function queryNeedsContentForScoring(
   query: SearchQuery,
   nameLower: string,
@@ -280,29 +173,6 @@ export function queryNeedsContentForScoring(
   return false;
 }
 
-/** Scores a single search result for relevance ordering (see
- * fileTreeStore.ts's runSearch). A higher score means a more
- * relevant match.
- *
- * Scoring rules (all positive, additive):
- * - Each **positive** `text` clause that matches the file's **name**
- *   contributes 10 points (name matches are the strongest signal).
- * - Each **positive** `text` clause that does NOT match the name but
- *   matches the **content** contributes 2 points (content-only matches
- *   are weaker but still relevant).
- * - `path:` and `tag:` clauses contribute 5 points each when they
- *   match (these are structural matches, moderate signal).
- * - Negated clauses contribute 0 (they only exclude; they don't rank).
- * - Recency bonus: `(mtime ?? 0) / 1e10` (a recent file with 2026-11-06
- *   mtime ≈ 1762500000000 ms → /1e10 ≈ 0.176) so ties between equally
- *   relevant results are broken newest-first without overwhelming the
- *   term-count signal.
- *
- * This function is pure and synchronous — it does not read any files.
- * The caller must have already determined which content clause matched
- * (i.e. called matchesSearchQuery first) and should pass the resolved
- * contentLower (or null) so this function can score name-vs-content
- * hits without re-reading. */
 export function scoreSearchResult(
   query: SearchQuery,
   nameLower: string,
@@ -315,17 +185,17 @@ export function scoreSearchResult(
 
   for (const group of query) {
     for (const clause of group) {
-      if (clause.negate) continue; // negation only excludes, doesn't rank
+      if (clause.negate) continue;
 
       switch (clause.kind) {
         case "text": {
           if (nameLower.includes(clause.value)) {
-            score += 10; // name hit: strongest signal
+            score += 10;
           } else if (
             contentLower !== null &&
             contentLower.includes(clause.value)
           ) {
-            score += 2; // content hit: weaker signal
+            score += 2;
           }
           break;
         }
@@ -346,9 +216,158 @@ export function scoreSearchResult(
     }
   }
 
-  // Recency tiebreaker: small positive bonus so equally-scored results
-  // prefer newer files without distorting the term-based ranking.
   score += (mtime ?? 0) / 1e10;
 
   return score;
+}
+
+const WORD_CHAR = /[\p{L}\p{N}_]/u;
+const MAX_COUNTED_OCCURRENCES = 5;
+
+function isWordStart(text: string, index: number): boolean {
+  return index === 0 || !WORD_CHAR.test(text[index - 1]);
+}
+
+function hasWordStartMatch(text: string, value: string): boolean {
+  let from = 0;
+  for (;;) {
+    const at = text.indexOf(value, from);
+    if (at === -1) return false;
+    if (isWordStart(text, at)) return true;
+    from = at + 1;
+  }
+}
+
+function countOccurrences(text: string, value: string, cap: number): number {
+  let count = 0;
+  let from = 0;
+  while (count < cap) {
+    const at = text.indexOf(value, from);
+    if (at === -1) break;
+    count++;
+    from = at + value.length;
+  }
+  return count;
+}
+
+function stemOf(nameLower: string): string {
+  const dot = nameLower.lastIndexOf(".");
+  return dot > 0 ? nameLower.slice(0, dot) : nameLower;
+}
+
+export function relevanceBonus(
+  query: SearchQuery,
+  nameLower: string,
+  contentLower: string | null,
+): number {
+  const stem = stemOf(nameLower);
+  let bonus = 0;
+  for (const group of query) {
+    for (const clause of group) {
+      if (clause.negate || clause.kind !== "text") continue;
+      const { value } = clause;
+      if (nameLower.includes(value)) {
+        if (stem === value || nameLower === value) bonus += 4;
+        else if (nameLower.startsWith(value)) bonus += 3;
+        else if (hasWordStartMatch(nameLower, value)) bonus += 2;
+      } else if (contentLower !== null && contentLower.includes(value)) {
+        if (hasWordStartMatch(contentLower, value)) bonus += 1;
+        const count = countOccurrences(
+          contentLower,
+          value,
+          MAX_COUNTED_OCCURRENCES,
+        );
+        bonus += (count - 1) * 0.2;
+      }
+    }
+  }
+  return bonus;
+}
+
+export interface RankedSearchResult {
+  score: number;
+  mtime?: number | undefined;
+  name: string;
+  path: string;
+}
+
+export function compareSearchResults(
+  a: RankedSearchResult,
+  b: RankedSearchResult,
+): number {
+  if (a.score !== b.score) return b.score - a.score;
+  const byTime = (b.mtime ?? 0) - (a.mtime ?? 0);
+  if (byTime !== 0) return byTime;
+  const byName = a.name.localeCompare(b.name, undefined, {
+    sensitivity: "base",
+    numeric: true,
+    caseFirst: "lower",
+  });
+  if (byName !== 0) return byName;
+  return a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
+}
+
+export const FUZZY_NAME_MIN_QUERY_LENGTH = 3;
+export const FUZZY_NAME_MAX_RESULTS = 20;
+
+export function fuzzyNameQuery(query: SearchQuery): string | null {
+  if (query.length !== 1 || query[0].length !== 1) return null;
+  const clause = query[0][0];
+  if (clause.kind !== "text" || clause.negate) return null;
+  if (clause.value.length < FUZZY_NAME_MIN_QUERY_LENGTH) return null;
+  if (/\s/.test(clause.value)) return null;
+  return clause.value;
+}
+
+export function fuzzyNameScore(value: string, nameLower: string): number {
+  const dot = nameLower.lastIndexOf(".");
+  const stem = dot > 0 ? nameLower.slice(0, dot) : nameLower;
+  const score = fuzzyScore(value, stem);
+  return score >= 2 * value.length - 1 ? score : -1;
+}
+
+export const TYPO_MIN_QUERY_LENGTH = 4;
+export const TYPO_MAX_RESULTS = 20;
+
+const TYPO_TERM = /^[\p{L}\p{N}_]+$/u;
+const WORD_RUN = /[\p{L}\p{N}_]+/gu;
+
+export function typoQuery(query: SearchQuery, raw: string): string | null {
+  if (raw.includes('"')) return null;
+  const value = fuzzyNameQuery(query);
+  if (value === null) return null;
+  if (value.length < TYPO_MIN_QUERY_LENGTH) return null;
+  return TYPO_TERM.test(value) ? value : null;
+}
+
+export function isOneEditAway(term: string, word: string): boolean {
+  const diff = term.length - word.length;
+  if (diff > 1 || diff < -1) return false;
+  let start = 0;
+  const shortest = Math.min(term.length, word.length);
+  while (start < shortest && term[start] === word[start]) start++;
+  if (start === term.length && start === word.length) return false;
+  if (diff === 0) {
+    if (term.slice(start + 1) === word.slice(start + 1)) return true;
+    return (
+      term[start] === word[start + 1] &&
+      term[start + 1] === word[start] &&
+      term.slice(start + 2) === word.slice(start + 2)
+    );
+  }
+  if (diff === 1) return term.slice(start + 1) === word.slice(start);
+  return term.slice(start) === word.slice(start + 1);
+}
+
+export function hasTypoWord(term: string, textLower: string): boolean {
+  for (const match of textLower.matchAll(WORD_RUN)) {
+    const word = match[0];
+    if (Math.abs(word.length - term.length) > 1) continue;
+    if (isOneEditAway(term, word)) return true;
+  }
+  return false;
+}
+
+export function typoNameMatches(term: string, nameLower: string): boolean {
+  return hasTypoWord(term, stemOf(nameLower));
 }

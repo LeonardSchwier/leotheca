@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/preact";
 import { DocumentHeader } from "./DocumentHeader";
@@ -54,15 +53,10 @@ describe("DocumentHeader", () => {
     const { container, getByRole } = render(<DocumentHeader {...BASE_PROPS} />);
     const group = container.querySelector(".document-header .ds-segmented");
     expect(group).toBeTruthy();
-    // Each option shows its text label next to (or instead of) its icon.
-    // These are the only three options, so a simple text scan over the
-    // group's buttons is the honest way to confirm the labels are present.
     const optionTexts = Array.from(
       group!.querySelectorAll(".ds-segmented-option"),
     ).map((el) => el.textContent?.trim() ?? "");
     expect(optionTexts).toEqual(["Source", "Split", "Preview"]);
-    // The group is still the section 20 primitive (radiogroup), and each
-    // option still carries its icon (icon+label, not icon-only).
     expect(getByRole("radiogroup").getAttribute("aria-label")).toBe(
       "View mode",
     );

@@ -1,8 +1,14 @@
 import type { MessageKey } from "./en";
 
-/** German catalog. Written for this app, informal "du" form. Every key of the
- * English catalog must be present; the compiler enforces it. */
 export const de: Record<MessageKey, string> = {
+  "home.workspace": "Im Arbeitsbereich",
+  "home.notes": "Notizen",
+  "home.recent": "Zuletzt bearbeitet",
+  "home.more": "Weitere Aktionen",
+  "home.close": "Schließen",
+  "home.search": "Notizen suchen",
+  "home.details": "Notizdetails",
+  "home.hideDetails": "Notizdetails ausblenden",
   "welcome.title": "Willkommen bei Leotheca",
   "welcome.chooseFolderHint":
     "Wähle einen Ordner auf deinem Gerät als Hauptarbeitsbereich. Du kannst ihn später in den Einstellungen ändern.",
@@ -27,6 +33,12 @@ export const de: Record<MessageKey, string> = {
   "welcome.recentWorkspaces": "Zuletzt verwendete Arbeitsbereiche",
   "settings.language.label": "Sprache",
   "settings.language.followSystem": "System folgen",
+  "rename.linksNotRestored":
+    "Umbenennen fehlgeschlagen ({error}). Die Links in diesen Notizen konnten nicht wiederhergestellt werden: {notes}",
+  "rename.storedPathsNotMoved":
+    "Umbenannt, aber die gespeicherten Pfade in {files} konnten nicht angepasst werden. Die Dateien wurden nicht geändert.",
+  "editor.imageNotInserted":
+    "Das Bild wurde gespeichert, konnte aber nicht in {note} eingefügt werden.",
   "sidebar.newNote": "Neue Notiz",
   "sidebar.newFolder": "Neuer Ordner",
   "sidebar.toggleSortOrder": "Sortierung umschalten",
@@ -274,4 +286,82 @@ export const de: Record<MessageKey, string> = {
   "vault.newest": "Neueste Notiz",
   "vault.noNotes": "Noch keine Notizen",
   "vault.notAvailable": "Auf dieser Plattform nicht verfügbar",
+  "common.cancel": "Abbrechen",
+  "automation.confirmTitle": "Diesen Link zulassen?",
+  "automation.allow": "Zulassen",
+  "automation.newNote":
+    "Ein Link von außerhalb der App möchte eine neue Notiz mit diesem Text anlegen: {text}",
+  "automation.readNote":
+    "Ein Link von außerhalb der App möchte den Inhalt von „{name}“ in die Zwischenablage kopieren.",
+  "automation.insertHeading":
+    "Ein Link von außerhalb der App möchte in „{path}“ unter der Überschrift „{heading}“ Text einfügen: {text}",
+  "automation.insertFailed":
+    "Der Text konnte nicht unter der Überschrift „{heading}“ eingefügt werden.",
+  "capture.attachmentsFailed":
+    "Diese Anhänge wurden nicht gespeichert: {names}",
+  "common.confirm": "Bestätigen",
+  "unsaved.title": "Ohne Speichern schließen?",
+  "unsaved.message":
+    "Noch nicht gespeichert: {names}. Wenn du jetzt schließt, gehen diese Änderungen verloren.",
+  "unsaved.close": "Ohne Speichern schließen",
+  "unsaved.keepOpen": "Geöffnet lassen",
+  "preview.linkNotOpened": "Das System konnte diesen Link nicht öffnen.",
+  "shortcut.newNote": "Neue Notiz",
+  "shortcut.commandPalette": "Befehlspalette",
+  "shortcut.closeTab": "Aktuellen Tab schließen",
+  "shortcut.nextTab": "Nächster Tab",
+  "shortcut.previousTab": "Vorheriger Tab",
+  "shortcut.save": "Aktuelle Notiz jetzt speichern",
+  "shortcut.quickCapture": "Schnellerfassung",
+  "shortcut.zoom": "Vergrößern oder verkleinern",
+  "shortcut.resetZoom": "Zoom zurücksetzen",
+  "shortcut.openSettings": "Einstellungen öffnen",
+  "diagnostics.heading": "Link-Diagnose",
+  "diagnostics.listLabel": "Link-Diagnose",
+  "diagnostics.empty":
+    "In diesem Arbeitsbereich wurden keine defekten oder mehrdeutigen Links gefunden.",
+  "diagnostics.status.broken": "Defekter Link",
+  "diagnostics.status.missingHeading": "Fehlende Überschrift",
+  "diagnostics.status.ambiguousHeading": "Mehrdeutige Überschrift",
+  "diagnostics.candidates": "({count} Kandidaten)",
+  "diagnostics.rowLabel": "{status}: {link}, in {note}",
+  "profiles.icon.folder": "Ordner",
+  "profiles.icon.book": "Buch",
+  "profiles.icon.journal": "Journal",
+  "profiles.icon.briefcase": "Aktentasche",
+  "profiles.icon.school": "Schule",
+  "profiles.icon.code": "Code",
+  "profiles.icon.home": "Zuhause",
+  "profiles.icon.archive": "Archiv",
+  "openWith.windows.0.target":
+    "Einstellungen > Apps > Standard-Apps nach Dateityp auswählen",
+  "openWith.windows.0.summary":
+    "Suche die Zeile `.md`, klicke darauf und wähle Leotheca als Programm.",
+  "openWith.windows.1.target": "Eine beliebige .md-Datei im Explorer",
+  "openWith.windows.1.summary":
+    "Rechtsklick → Öffnen mit → Andere App auswählen → Leotheca → „Immer diese App zum Öffnen von .md-Dateien verwenden“ ankreuzen.",
+  "openWith.macos.0.target": "Eine beliebige .md-Datei im Finder",
+  "openWith.macos.0.summary":
+    "Rechtsklick → Informationen → Öffnen mit → Leotheca wählen → auf „Alle ändern …“ klicken.",
+  "openWith.macos.1.target": "Leotheca im Finder (Programme)",
+  "openWith.macos.1.summary":
+    "Prüfe, dass Leotheca als Programm gewählt ist, und starte Leotheca neu, falls die Änderung nicht sofort wirkt.",
+  "openWith.linux.0.target": "Dateimanager (GNOME Dateien / Nautilus)",
+  "openWith.linux.0.summary":
+    "Rechtsklick auf eine `.md`-Datei → Öffnen mit → Leotheca → „Als Standard für „Markdown-Dokument“-Dateien verwenden“ ankreuzen.",
+  "openWith.linux.1.target": "KDE Dolphin",
+  "openWith.linux.1.summary":
+    "Rechtsklick auf eine `.md`-Datei → Eigenschaften → Öffnen mit → Leotheca → „Als Standard festlegen“.",
+  "openWith.linux.2.target": "xdg-mime (Terminal)",
+  "openWith.linux.2.summary":
+    "Führe `xdg-mime default <leotheca>.desktop text/markdown` aus.",
+  "openWith.ios.0.target": "Dateien-App",
+  "openWith.ios.0.summary":
+    "Tippe auf eine `.md`-Datei → Teilen → In Leotheca öffnen. iOS kennt kein Standardprogramm pro Dateityp und zeigt immer das Teilen-Menü.",
+  "openWith.android.0.target": "Dateimanager",
+  "openWith.android.0.summary":
+    "Tippe auf eine `.md`-Datei → Öffnen mit → Leotheca → „Immer“ antippen.",
+  "openWith.other.0.target": "Dateimanager des Systems",
+  "openWith.other.0.summary":
+    "Suche das Kontextmenü der `.md`-Datei oder die Einstellungen „Öffnen mit“ / Standard-Apps des Systems und wähle Leotheca.",
 };

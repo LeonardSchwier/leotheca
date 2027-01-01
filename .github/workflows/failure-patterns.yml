@@ -1,0 +1,24 @@
+name: Failure patterns
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  patterns:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.FACTORY_TOKEN || github.token }}
+      - uses: LeonardSchwier/agentic-pdlc/failure-patterns@bd0e2846b96947b5d40aeec50ec54ecabf69adc1 # v1.4.0
+        with:
+          token: ${{ secrets.FACTORY_TOKEN || github.token }}
+          roadmap-command: python3 scripts/seed_roadmap_item.py

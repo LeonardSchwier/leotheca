@@ -3,9 +3,6 @@ export interface EditorSnippet {
   replacement: string;
 }
 
-/** Converts the workspace's compact, line-oriented snippet setting into
- * editor data. Invalid or duplicate triggers are ignored so one typo in
- * settings cannot make typing in a note fail. */
 export function parseSnippets(source: string): EditorSnippet[] {
   const seen = new Set<string>();
   const snippets: EditorSnippet[] = [];
@@ -22,8 +19,6 @@ export function parseSnippets(source: string): EditorSnippet[] {
   return snippets;
 }
 
-/** Returns the replacement span for a `;trigger` immediately before a
- * cursor, or null when Tab should retain its normal editor behavior. */
 export function snippetExpansion(
   textBeforeCursor: string,
   snippets: EditorSnippet[],

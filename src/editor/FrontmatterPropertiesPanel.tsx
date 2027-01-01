@@ -12,8 +12,6 @@ import "./frontmatterProperties.css";
 export interface FrontmatterPropertiesPanelProps {
   source: string;
   onChange: (newSource: string) => void;
-  /** WorkspaceSettings.frontmatterPropertiesEnabled; when false, renders
-   * nothing and the note's frontmatter is edited as raw text. */
   enabled: boolean;
   readOnly?: boolean;
 }
@@ -27,14 +25,6 @@ function splitList(value: string): string[] {
     .filter(Boolean);
 }
 
-/**
- * A deliberately small Properties view for safe top-level frontmatter.
- * Simple scalar and list values are editable. Structures the lightweight
- * parser cannot edit without risking a lossy rewrite stay visible but
- * read-only. Every edit is applied to that property's original source
- * range, so unrelated comments, ordering, quoting, line endings, and
- * unsupported YAML remain byte-for-byte unchanged.
- */
 export function FrontmatterPropertiesPanel({
   source,
   onChange,

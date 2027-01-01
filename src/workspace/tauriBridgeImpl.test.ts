@@ -19,9 +19,12 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 import { invoke } from "@tauri-apps/api/core";
 import {
   exportTextFileViaDialog,
+  openExternalFileFolder,
+  openExternalLink,
   pickHtmlExportPath,
   pickMarkdownFileToOpen,
   pickWorkspaceFolder,
+  readBinaryFile,
   setActiveWorkspaceRoot,
 } from "./tauriBridgeImpl";
 
@@ -50,9 +53,6 @@ describe("pickHtmlExportPath", () => {
 });
 
 describe("pickWorkspaceFolder", () => {
-  // The dialog and the native grant registration happen together in Rust
-  // (`pick_workspace_folder`), so the webview never supplies the path that
-  // `set_active_workspace_root` later accepts.
   it("returns the natively granted folder path", async () => {
     invokeMock.mockResolvedValueOnce("/home/user/Vault");
 
@@ -68,15 +68,6 @@ describe("pickWorkspaceFolder", () => {
 });
 
 describe("pickMarkdownFileToOpen", () => {
-  // Reads through the native `pick_and_read_external_markdown_file`
-  // command -- which shows the dialog and reads the picked file in the
-  // same trusted Rust call -- rather than the dialog plugin directly:
-  // `read_text_file`/`read_binary_file` are scoped to the active
-  // workspace root and app config directory only (2026-09-22 security
-  // review), so a bare path returned here for a second, separately gated
-  // call to fetch content through could never work for a real file
-  // outside the workspace, exactly this feature's whole purpose. See
-  // `external_open.rs`'s `ExternalMarkdownFile` doc comment.
   it("invokes the native pick-and-read command and returns its path and content", async () => {
     invokeMock.mockResolvedValueOnce({
       path: "/home/user/Documents/scratch-note.md",
@@ -157,6 +148,47 @@ describe("setActiveWorkspaceRoot", () => {
 
     expect(invokeMock).toHaveBeenCalledWith("set_active_workspace_root", {
       path: null,
+    });
+  });
+});
+
+describe("readBinaryFile", () => {
+  it.each([
+    ["an ArrayBuffer", new Uint8Array([0, 255, 7]).buffer],
+    ["a number array", [0, 255, 7]],
+  ])(
+    "accepts %s, because the IPC transport decides the form",
+    async (_, data) => {
+      invokeMock.mockResolvedValueOnce(data);
+
+      expect(await readBinaryFile("/vault/a.bin")).toEqual(
+        new Uint8Array([0, 255, 7]),
+      );
+    },
+  );
+});
+
+describe("openExternalLink", () => {
+  it("passes the link to the native command that checks it", async () => {
+    invokeMock.mockResolvedValueOnce(undefined);
+
+    await openExternalLink("https://example.org/");
+
+    expect(invokeMock).toHaveBeenLastCalledWith("open_external_link", {
+      url: "https://example.org/",
+    });
+  });
+});
+
+describe("openExternalFileFolder", () => {
+  it("returns the folder that the native side granted", async () => {
+    invokeMock.mockResolvedValueOnce("/elsewhere/notes");
+
+    expect(await openExternalFileFolder("/elsewhere/notes/a.md")).toBe(
+      "/elsewhere/notes",
+    );
+    expect(invokeMock).toHaveBeenLastCalledWith("grant_external_file_folder", {
+      path: "/elsewhere/notes/a.md",
     });
   });
 });

@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/preact";
 import { OutlinePanel } from "./OutlinePanel";
@@ -8,9 +7,6 @@ import {
 } from "./outlineVirtualization";
 import { outlineRevealRequest } from "./outlineNavigation";
 
-// See GraphView.test.tsx's identical note: jsdom provides no ResizeObserver
-// and always reports 0 for clientHeight/clientWidth, so both are stubbed to
-// a real, deterministic value for the virtualized list's own measurement.
 class StubResizeObserver {
   observe() {}
   unobserve() {}
@@ -69,7 +65,6 @@ describe("OutlinePanel: large-outline virtualization threshold", () => {
     );
     const virtualList = container.querySelector(".outline-list--virtual");
     expect(virtualList).not.toBeNull();
-    // The whole point: far fewer DOM rows than headings exist.
     const renderedRows = container.querySelectorAll(".outline-node").length;
     expect(renderedRows).toBeGreaterThan(0);
     expect(renderedRows).toBeLessThan(LARGE_OUTLINE_THRESHOLD);
@@ -83,7 +78,6 @@ describe("VirtualizedOutlineList (via OutlinePanel)", () => {
       <OutlinePanel content={content} noteTitle="Note" />,
     );
     expect(getByText("Heading 0")).toBeTruthy();
-    // Far-down headings are not mounted until scrolled into view.
     expect(
       container.querySelector("li.outline-node span.outline-text"),
     ).toBeTruthy();
@@ -156,29 +150,17 @@ describe("VirtualizedOutlineList (via OutlinePanel)", () => {
       <OutlinePanel content={lines.join("\n")} noteTitle="Note" />,
     );
 
-    // "Item 599" is a substring match only of itself: every other label in
-    // this 0-599 fixture range would need a nonexistent "Item 5990"-style
-    // suffix to also match, unlike a shorter filter such as "Item 42",
-    // which also matches "Item 420"-"Item 429".
     fireEvent.input(getByLabelText("Filter headings"), {
       target: { value: "Item 599" },
     });
 
     expect(getByText("Item 599")).toBeTruthy();
-    expect(getByText("Section")).toBeTruthy(); // ancestor stays reachable
+    expect(getByText("Section")).toBeTruthy();
     expect(queryByText("Item 598")).toBeNull();
     expect(container.querySelectorAll(".outline-node").length).toBe(2);
   });
 
   it("recovers a visible, non-empty window after filtering shrinks the list out from under a deep scroll position", () => {
-    // Regression guard for the windowing shortcut itself (see
-    // CONSTITUTION.md's "performance shortcut" rule): scrolling deep into
-    // a large list, then shrinking it (here, via the filter box, which
-    // stays reachable regardless of scroll position since it sits above
-    // the virtualized container) so the old scrollTop lands past the new,
-    // much shorter content. If computeVirtualWindow's clamping were wrong,
-    // this would render an empty or out-of-range slice instead of
-    // recovering.
     const lines = ["# Section"];
     for (let i = 0; i < 600; i++) lines.push(`## Item ${i}`);
     const { container, getByLabelText, getByText, queryByText } = render(

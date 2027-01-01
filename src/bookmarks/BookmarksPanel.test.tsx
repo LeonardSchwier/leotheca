@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/preact";
 
@@ -28,9 +27,6 @@ vi.mock("../workspace/tauriBridge", () => ({
   updateFavoritesWidget: vi.fn(async () => {}),
 }));
 
-// bookmarks/store.ts imports workspacePath from settings/store.ts, which
-// reads window.matchMedia/document at module load time; same jsdom +
-// dynamic-import setup as bookmarks/store.test.ts, see its own comment.
 window.matchMedia = vi.fn().mockImplementation((query: string) => ({
   matches: false,
   media: query,
@@ -186,7 +182,6 @@ describe("BookmarksPanel", () => {
     );
 
     expect(getByLabelText('Show "Deep Note" in the sidebar tree')).toBeTruthy();
-    // Search bookmarks get no reveal button — it has no folder to show.
     expect(queryByLabelText('Show "TODOs" in the sidebar tree')).toBeNull();
   });
 
@@ -220,9 +215,6 @@ describe("BookmarksPanel", () => {
   });
 });
 
-// A bookmarks.json that exists but could not be read is left on disk. The
-// panel must say so, because an empty list here would otherwise read as "no
-// bookmarks yet", and whatever is added now is not saved.
 describe("BookmarksPanel: a bookmarks file that could not be read", () => {
   async function loadUnreadable() {
     workspacePath.value = "/vault";
@@ -249,7 +241,6 @@ describe("BookmarksPanel: a bookmarks file that could not be read", () => {
     expect(getByRole("alert").textContent).toMatch(/could not be read/);
     expect(getByRole("alert").textContent).toMatch(/not saved/);
     expect(getByText("Rewrite bookmarks file")).toBeTruthy();
-    // The placeholder is still there: the list is empty.
     expect(getByText("No bookmarks yet.")).toBeTruthy();
   });
 
@@ -344,8 +335,6 @@ describe("BookmarksPanel: a bookmarks file that could not be read", () => {
     fireEvent.click(getByText("Rewrite bookmarks file"));
     await findByText(/could not be rewritten/);
 
-    // Another workspace is opened: the flag goes away, then comes back for a
-    // file there that cannot be read either.
     await loadBookmarks("/vault-b");
     await vi.waitFor(() => expect(queryByText(/could not be read/)).toBeNull());
     readTextFile.mockRejectedValueOnce(

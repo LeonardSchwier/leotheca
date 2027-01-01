@@ -6,6 +6,7 @@
   "permissions": [
     "core:default",
     "core:path:default",
+    "core:window:allow-destroy",
     "dialog:default",
     "deep-link:default",
     "clipboard-manager:allow-write-text"

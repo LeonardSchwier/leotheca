@@ -13,16 +13,12 @@ export type { CanvasDocument, CanvasEdge, CanvasNode } from "./canvasDocument";
 export { decodeCanvas } from "./canvasDocument";
 
 interface CanvasViewProps {
-  /** The open `.canvas` file's own absolute workspace path, needed to
-   * resolve a card's `filePath` relative to it (see
-   * `resolveCanvasFileReference`). */
   path: string;
   source: string;
   onChange: (source: string) => void;
   onOpenFile: (path: string) => void | Promise<void>;
 }
 
-/** File-backed spatial cards, links, and local file references. */
 export function CanvasView({
   path,
   source,
@@ -36,14 +32,6 @@ export function CanvasView({
     offsetY: number;
   } | null>(null);
   const [connectionStart, setConnectionStart] = useState<string | null>(null);
-  // A card's filePath can point at a note that was deleted, renamed, or
-  // moved outside the app since the canvas was last saved; `resolved`
-  // above only checks that the stored path's *shape* resolves inside the
-  // workspace, not that the file still exists. Tracks which single
-  // card's open attempt most recently failed, so its own card can show an
-  // inline error instead of leaving a rejected onOpenFile unhandled and
-  // the click silently doing nothing (matching bookmarks/BookmarksPanel.tsx's
-  // own fix for the identical unawaited-onOpenFile shape).
   const [openErrorId, setOpenErrorId] = useState<string | null>(null);
   const decoded = decodeCanvas(source);
   if (!decoded) {
@@ -126,13 +114,6 @@ export function CanvasView({
         onDblClick={(
           event: import("preact").TargetedMouseEvent<HTMLDivElement>,
         ) => {
-          // Double-click on the canvas background creates a new note card
-          // at the click position (the standard canvas interaction
-          // pattern). Double-clicking a card, its inputs, or any other
-          // element does not: the handler only fires when the event's
-          // target is the viewport itself, so text selection inside a
-          // card's textarea (the browser's default double-click behavior)
-          // is preserved and no card is created from it.
           if (event.target !== event.currentTarget) return;
           const rect = event.currentTarget.getBoundingClientRect();
           addCard(event.clientX - rect.left, event.clientY - rect.top);
@@ -156,12 +137,6 @@ export function CanvasView({
           if (drag && event.pointerId === drag.pointerId) setDrag(null);
         }}
         onPointerCancel={(event) => {
-          // A drag gesture can be interrupted without ever delivering a
-          // pointerup (an OS/browser context switch, a multi-touch
-          // conflict, the tab losing focus mid-drag): discard the drag
-          // instead of leaving it stuck, or the next unrelated pointer
-          // move over the canvas would keep silently repositioning (and
-          // persisting) this card.
           if (drag && event.pointerId === drag.pointerId) setDrag(null);
         }}
       >

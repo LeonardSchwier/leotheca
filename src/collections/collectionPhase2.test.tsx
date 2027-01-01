@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/preact";
 import { parseFrontmatterProperties } from "../editor/frontmatterEdits";
@@ -246,10 +245,6 @@ describe("F09 Phase 2 result views", () => {
   });
 
   it("groups property values case-insensitively, matching how a filter query already treats them", () => {
-    // A `status is Work` filter (collectionQuery.ts's evaluateStringLike,
-    // via its own case-folding `fold`) would match all three notes below
-    // despite their frontmatter capitalizing the value differently -- the
-    // board must group them into the same column, not fragment them.
     const columns = groupResults(
       [
         note("a/Alpha.md", "---\nstatus: Work\n---\n"),
@@ -265,17 +260,11 @@ describe("F09 Phase 2 result views", () => {
       "b/Beta.md",
       "c/Gamma.md",
     ]);
-    // The first-seen original casing is kept as the visible label.
     expect(columns[0].label).toBe("Work");
-    // Unassigned is always present as a drop target for drag-and-drop.
     expect(columns[1].label).toBe("Unassigned");
   });
 
   it("keeps folder-based board columns case-sensitive, unlike property grouping", () => {
-    // Folders are real directories on a case-sensitive filesystem: two
-    // differently-cased folder names are two different folders, not the
-    // same value written inconsistently, so they must stay separate
-    // columns even though property grouping now folds case.
     const columns = groupResults(
       [note("Projects/Alpha.md"), note("projects/Beta.md")],
       FOLDER_GROUP_BY,
@@ -289,13 +278,6 @@ describe("F09 Phase 2 result views", () => {
 });
 
 describe("F09 Phase 2 result views: stale note handling (maintenance review)", () => {
-  // A collection's results are a projection of the cached link/metadata
-  // index, not a live filesystem listing, so a listed note can be deleted,
-  // renamed outside the app, or moved by an external tool/sync client by
-  // the time its row is actually clicked. Every view mode wired a bare,
-  // un-awaited onOpenFile call, so a rejection became an unhandled promise
-  // rejection with zero user feedback instead of a visible error.
-
   it("List view shows an inline error instead of silently doing nothing when onOpenFile rejects", async () => {
     const onOpenFile = vi
       .fn()
@@ -396,9 +378,7 @@ describe("F09 Phase 2 result views: stale note handling (maintenance review)", (
   });
 
   it("enables the Board button when notes have folders (even without indexed properties)", () => {
-    // A note in a folder but with no frontmatter at all.
     const folderNote = note("Projects/Alpha.md", "");
-    // Strip the frontmatter flag so it looks like a plain note.
     folderNote.hasFrontmatter = false;
 
     const { getByRole } = render(
@@ -447,7 +427,6 @@ describe("F09 Phase 2 result views: stale note handling (maintenance review)", (
       />,
     );
 
-    // KanbanView renders columns as sections with aria-label.
     const sections = Array.from(
       getByRole("region", { name: /board grouped by/i }).querySelectorAll(
         "section",
@@ -457,7 +436,6 @@ describe("F09 Phase 2 result views: stale note handling (maintenance review)", (
     expect(labels).toEqual(
       expect.arrayContaining(["Inbox, 1 notes", "Projects, 1 notes"]),
     );
-    // No Unassigned column because both notes have folders.
     expect(labels).not.toEqual(
       expect.arrayContaining([expect.stringContaining("Unassigned")]),
     );

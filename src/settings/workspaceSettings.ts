@@ -22,10 +22,6 @@ const SORT_ORDERS: readonly SortOrder[] = [
   "name-desc",
   "modified-desc",
 ];
-/** How sidebar search results are ordered. "relevance" sorts by match
- * quality (name matches score higher than content-only matches, ties
- * broken by recency); "name" and "modified" reuse the workspace's
- * existing sortOrder conventions for a predictable, non-scored order. */
 export type SearchSortMode = "relevance" | "name" | "modified";
 const SEARCH_SORT_MODES: readonly SearchSortMode[] = [
   "relevance",
@@ -33,12 +29,6 @@ const SEARCH_SORT_MODES: readonly SearchSortMode[] = [
   "modified",
 ];
 const VIEW_MODES: readonly ViewMode[] = ["source", "split", "preview"];
-/** "project-trash" moves a deleted entry into `<workspace>/.trash` (the
- * only behavior before this setting existed); "permanent" deletes it
- * outright. A third "system-trash" option (the OS's own trash/recycle bin)
- * is intentionally not offered: Android's Storage Access Framework has no
- * equivalent concept for an arbitrary picked folder, and adding it for
- * desktop only would make the setting behave differently per platform. */
 export type DeleteBehavior = "project-trash" | "permanent";
 const DELETE_BEHAVIORS: readonly DeleteBehavior[] = [
   "project-trash",
@@ -51,198 +41,51 @@ const ACCENT_COLORS: readonly AccentColor[] = [
   "forest",
   "plum",
 ];
-/** UX-01 spec section 9.5/23.2: the rendered Markdown preview's prose font,
- * independent of the source editor and code blocks (both always stay on
- * the bundled monospaced face). All three stacks are local system fonts;
- * none ever triggers a network request. */
 export type ReadingFont = "sans" | "serif" | "mono";
 const READING_FONTS: readonly ReadingFont[] = ["sans", "serif", "mono"];
 
-/** One entry in the graph view's color-groups list (see
- * graph/GraphView.tsx): every note whose display name contains `query`
- * (case-insensitive substring, matching this app's existing search
- * semantics) is drawn with `color` instead of the graph's default node
- * color. Groups are matched in array order, first match wins, so the
- * array's order is itself the group priority, not just insertion history. */
 export interface GraphColorGroup {
   id: string;
   query: string;
-  /** A CSS color string, always a `#rrggbb` hex value in practice since
-   * it's only ever written by an `<input type="color">`. */
   color: string;
 }
 
-/** Settings scoped to one workspace folder, stored inside that folder
- * itself (`<workspace>/.leotheca/settings.json`) so the folder is
- * self-contained and portable, the same way a project-local config
- * folder works. */
 export interface WorkspaceSettings {
   version: 1 | 2;
   sortOrder: SortOrder;
-  /** How sidebar search results are ordered. "relevance" (default) sorts
-   * by match quality; "name" and "modified" use the existing sortOrder
-   * conventions. See SearchSortMode above. */
   searchSortMode: SearchSortMode;
-  /** Applied to both the editor and the preview's reading font, in px. */
   fontSize: number;
-  /** Applied once, when this workspace is opened; free to switch during
-   * the session afterward without changing this setting. */
   defaultViewMode: ViewMode;
   deleteBehavior: DeleteBehavior;
-  /** Paths open in the tab bar at the end of the last session, restored on
-   * the next launch so the editor isn't blank every time the app starts. */
   lastOpenPaths: string[];
   lastActivePath: string | null;
-  /** F07 Phase 2b: persisted editor layout state including split groups,
-   * pinned tabs, and active paths. Version 2+ only; version 1
-   * workspaces continue to use lastOpenPaths/lastActivePath for backward
-   * compatibility. Legacy migration is planned for a future phase. */
   editorLayout?: EditorLayoutState;
-  /** Whole-UI scale, as a percentage (100 = no scaling). Applied via the
-   * CSS `zoom` property (see settings/store.ts), not `transform: scale()`:
-   * `zoom` genuinely reflows layout and keeps pointer-event coordinates
-   * (getBoundingClientRect, clientX/clientY) consistent with what's drawn,
-   * which the graph view's canvas hit-testing depends on. A transform-based
-   * scale would visually resize things without moving the layout boxes
-   * pointer math reads from, breaking clicks in the scaled area. */
   uiZoom: number;
-  /** Whether `[[wikilink]]` resolution, autocomplete, and backlinks also
-   * consider a note's `aliases:` frontmatter field, not just its file
-   * name (see linking/frontmatter.ts). Defaults to on; this exists as an
-   * opt-out per CONSTITUTION.md's "Daily competitor feature scan" policy,
-   * which requires net-new functionality queued from that scan to ship
-   * toggleable rather than imposed unconditionally. */
   frontmatterAliasesEnabled: boolean;
-  /** Whether $inline$ and $$block$$ LaTeX math renders via KaTeX in
-   * Preview (see editor/MarkdownPreview.tsx). Defaults to on; also an
-   * opt-out per CONSTITUTION.md's "Daily competitor feature scan" policy. */
   mathRenderingEnabled: boolean;
-  /** Whether ```mermaid``` fenced code blocks render as diagrams in
-   * Preview (see markdown/mermaid.ts). Defaults to on; also an opt-out
-   * per CONSTITUTION.md's "Daily competitor feature scan" policy, the
-   * same shape as mathRenderingEnabled: off means a ```mermaid``` fence
-   * renders exactly as an ordinary code block, as before this feature
-   * existed. */
   mermaidRenderingEnabled: boolean;
-  /** Whether pasting or dropping an image into the editor saves it as a
-   * new attachment file and inserts a markdown link to it (see
-   * editor/attachments.ts and editor/MarkdownEditor.tsx). Defaults to
-   * on; also an opt-out per CONSTITUTION.md's "Daily competitor feature
-   * scan" policy, since this is net-new functionality, not existing
-   * behavior being made configurable. */
   pasteImagesEnabled: boolean;
-  /** Where a new attachment saved by pasting/dropping an image goes:
-   * empty means next to the note that embeds it (this app's behavior
-   * before this setting existed), otherwise a path relative to the
-   * workspace root (e.g. "attachments"). Only affects where *new*
-   * attachments are saved; an existing image link anywhere in the
-   * workspace still resolves the same way it always has, relative to
-   * the note that embeds it. */
   attachmentsFolder: string;
-  /** Whether a "Properties" panel above the editor shows a note's
-   * frontmatter fields (scalars and flat lists only, see
-   * linking/frontmatter.ts's parseFrontmatterFields) as editable rows.
-   * Defaults to on; also an opt-out per CONSTITUTION.md's "Daily
-   * competitor feature scan" policy. Off, frontmatter is only ever
-   * edited as raw text, same as before this feature existed. */
   frontmatterPropertiesEnabled: boolean;
-  /** User-defined groups that color graph nodes matching a text query
-   * differently from the graph's default node color (see
-   * graph/GraphView.tsx). Empty by default, same as the graph view
-   * itself: nothing is colored differently until the user defines a
-   * group, so this doesn't change the graph's existing appearance for
-   * anyone who never opens the new color-groups panel. */
   graphColorGroups: GraphColorGroup[];
-  /** Whether `#tag` syntax and the `tags:` frontmatter field feed the Tags
-   * panel (see tags/tags.ts and tags/TagsPanel.tsx). Defaults to on; also
-   * an opt-out per CONSTITUTION.md's "Daily competitor feature scan"
-   * policy. Off, the panel is empty and rebuildLinkIndex doesn't build
-   * pathsByTag/tagsByPath at all, the same as before this feature existed. */
   tagsEnabled: boolean;
-  /** Whether the "New note from template" command (see
-   * workspace/fileTreeStore.ts's listTemplates/createNoteFromTemplate) is
-   * offered at all. Defaults to on; ships as its own opt-out toggle
-   * because this item's own ROADMAP.md entry requires "a separate
-   * opt-out setting for each new capability" it adds. Off, the command
-   * palette entry doesn't appear, the same as before this feature existed. */
   templatesEnabled: boolean;
-  /** Where template notes are read from, as a path relative to the
-   * workspace root (see listTemplates). Every Markdown file directly
-   * inside this folder (not recursive, so the picker stays a flat list)
-   * is offered as a template; a missing folder just means no templates
-   * yet, not an error. */
   templatesFolder: string;
-  /** Whether file-backed canvases can be created and opened. */
   canvasEnabled: boolean;
-  /** Whether the workspace-specific accent choice is applied. */
   themesEnabled: boolean;
-  /** A restrained accent choice that leaves the light/dark palette intact. */
   accentColor: AccentColor;
-  /** UX-01 spec section 9.5: font family for rendered Markdown prose only
-   * (the source editor and code blocks, in either mode, always stay on the
-   * bundled monospaced face). Defaults to "sans" per section 23.2. */
   readingFont: ReadingFont;
-  /** Whether typing a configured `;trigger` followed by Tab expands it. */
   snippetsEnabled: boolean;
-  /** One snippet per line: `trigger<TAB>replacement`. Stored with the
-   * workspace so reusable local writing patterns travel with it. */
   snippets: string;
-  /** Whether `[[wikilink]]` syntax is parsed through F04 Phase 1's
-   * structured grammar (see linking/wikiSyntax.ts and
-   * linking/wikiResolver.ts): heading fragments (`[[Note#Heading]]`,
-   * `[[#Heading]]`) and the `|Label` separator both resolve and render
-   * as designed, and Preview click navigation follows a resolved
-   * heading fragment to its target (spec
-   * spec/f04-heading-block-links-embeds.md, section 21 Phase 1). Off,
-   * `[[...]]` parses exactly as it did before this feature existed: the
-   * complete text between the brackets is used whole as the note name,
-   * with no `#`/`|` splitting at all. Defaults to on, per
-   * CONSTITUTION.md's "Daily competitor feature scan" opt-out policy for
-   * net-new functionality, matching every other feature flag in this
-   * file. */
   headingLinksEnabled: boolean;
-  /** Whether the "Import Markdown vault..." command is offered (copies a
-   * chosen folder of notes into this workspace, see markdownImport/). A
-   * new capability, so it can be switched off; defaults to on. */
   markdownImportEnabled: boolean;
-  /** Whether file-backed Collections (see collections/collectionStore.ts,
-   * `.leotheca/collections.json`) can be created and opened at all.
-   * Unlike every other feature flag in this file, this one defaults to
-   * **off**: a deliberate, explicit deviation from CONSTITUTION.md's
-   * "Daily competitor feature scan" opt-out-by-default convention, per
-   * the maintainer's own direct instruction (2026-09-03) rather than a
-   * competitor-parity claim. Off, the toolbar button, command palette
-   * entry, and sidebar panel are all hidden, the same as before this
-   * feature existed. */
   collectionsEnabled: boolean;
-  /** RTL Phase 2: Whether the workspace chrome (sidebar, toolbar) is mirrored for RTL languages. */
   rtlWorkspaceEnabled: boolean;
-  /** Offline spellchecking: flags misspelled words in the editor using a
-   * local Hunspell-compatible dictionary (`.leotheca/dictionary.aff` and
-   * `.leotheca/dictionary.dic`). Off by default to avoid loading a
-   * dictionary into memory in workspaces that don't want it. */
   spellcheckEnabled: boolean;
-  /** F05: Default folder path for quick captures, relative to workspace root.
-   * Empty means captures go to the currently selected directory. */
   captureInboxFolder: string;
-  /** F05: Path to the inbox note for append mode, relative to workspace root. */
   captureInboxNote: string;
-  /** F05: Date-pattern destination for new captures (e.g., "Daily/{{date:YYYY-MM-DD}}.md") */
   captureDatePattern: string;
-  /** Whether the user's custom CSS file (see customCssPath) is loaded and
-   * applied to the app's UI. Defaults to off: the app's bundled styles are
-   * the only styling applied until the user explicitly enables this and
-   * points it at a CSS file inside the workspace. When enabled and the
-   * file exists, its contents are injected as a <style> tag after all
-   * bundled styles, so it can override any CSS variable or class the app
-   * uses. This is a deliberate, smaller step than a full plugin system:
-   * user-authored CSS only, no JavaScript, no third-party code execution. */
   customCssEnabled: boolean;
-  /** Path to the user's custom CSS file, relative to the workspace root.
-   * Defaults to `.leotheca/custom.css`. A missing file is not an error;
-   * the app simply applies no custom CSS. The file must live inside the
-   * workspace (enforced by isPathWithinWorkspace) to prevent escaping
-   * to system locations. */
   customCssPath: string;
 }
 
@@ -294,11 +137,6 @@ export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   customCssPath: ".leotheca/custom.css",
 };
 
-// Plain string join is intentional here (not a path-resolution API call):
-// every workspace path this app hands back to the frontend, on every
-// platform including Windows, is already forward-slash-separated (see
-// workspace/paths.ts's own comment on where that's normalized), and the
-// result is always relative to a workspace path this app already owns.
 function workspaceSettingsPath(workspacePath: string): string {
   return `${workspacePath}/.leotheca/settings.json`;
 }
@@ -317,33 +155,9 @@ function isValidGraphColorGroup(entry: unknown): entry is GraphColorGroup {
 
 export interface DecodedWorkspaceSettings {
   settings: WorkspaceSettings;
-  /** True when the persisted file existed but at least one field (or the
-   * file as a whole) did not decode as written: a JSON syntax error, a
-   * wrong type, an out-of-range number, an unrecognized enum value, a
-   * path escaping the workspace, or an unrecognized `version`. False for
-   * the ordinary case of a missing file or a missing-but-valid field,
-   * neither of which is corruption. Callers must not treat a corrupt
-   * result as license to immediately persist the defaulted values back
-   * over the original file; see saveWorkspaceSettings's own callers. */
   corrupt: boolean;
 }
 
-/** Decodes a workspace settings file's raw text against `workspaceRoot`
- * (needed to validate that `lastOpenPaths`/`lastActivePath` entries
- * actually resolve inside the workspace, not just that they're strings).
- * Unknown top-level fields (a newer app version's own settings this one
- * doesn't recognize yet) are preserved by spreading the parsed record
- * before overlaying validated known fields on top, so round-tripping
- * through `saveWorkspaceSettings` doesn't silently drop them. Exported
- * separately from `loadWorkspaceSettings` so its fixtures can exercise it
- * directly, without a native file read in the way. */
-
-// F07 Phase 2b: validate editorLayout if present (version 2+).
-// Version 1 workspaces won't have this field and continue to use
-// lastOpenPaths/lastActivePath. This validator enforces all F07 spec
-// invariants from section 9.1: primary always exists; path uniqueness;
-// every pinned path occurs in its group's tabPaths; active path membership;
-// ratio clamped to [0.30, 0.70]; all paths workspace-relative strings.
 export function isValidEditorLayoutState(
   value: unknown,
   _workspaceRoot: string,
@@ -352,14 +166,12 @@ export function isValidEditorLayoutState(
     return false;
   const layout = value as Record<string, unknown>;
 
-  // Check required fields per spec 9.1 interface - these must be present and valid
   if (typeof layout.splitEnabled !== "boolean") return false;
   if (
     typeof layout.preferredRatio !== "number" ||
     !Number.isFinite(layout.preferredRatio)
   )
     return false;
-  // Spec 6.6: ratio clamped to [0.30, 0.70] for persistence; runtime may temporarily clamp tighter
   if (layout.preferredRatio < 0.3 || layout.preferredRatio > 0.7) return false;
   if (
     layout.activeGroupId !== "primary" &&
@@ -372,16 +184,13 @@ export function isValidEditorLayoutState(
   )
     return false;
 
-  // Check groups structure
   if (typeof layout.groups !== "object" || layout.groups === null) return false;
   const groups = layout.groups as Record<string, unknown>;
 
-  // Invariant: primary always exists
   if (!groups.primary || typeof groups.primary !== "object") return false;
   const primary = groups.primary as Record<string, unknown>;
   if (primary.id !== "primary") return false;
 
-  // Check primary group structure
   if (!Array.isArray(primary.tabPaths)) return false;
   if (!Array.isArray(primary.pinnedPaths)) return false;
   if (
@@ -390,12 +199,6 @@ export function isValidEditorLayoutState(
     typeof primary.activePath !== "string"
   )
     return false;
-  // Spec 5.4: viewMode is required on new layouts, but a v2 editorLayout
-  // written before this field existed has no viewMode at all. Treating that
-  // as invalid would fall through neither the valid-v2 nor legacy-migration
-  // branch in decodeWorkspaceSettings, flag a perfectly good file as
-  // corrupt, and silently discard the user's real open/pinned tabs. Missing
-  // stays accepted; only a present-and-wrong value is rejected.
   if (
     primary.viewMode !== undefined &&
     primary.viewMode !== "source" &&
@@ -404,26 +207,19 @@ export function isValidEditorLayoutState(
   )
     return false;
 
-  // Invariant: all paths are normalized contained workspace-relative strings
   const allPaths: string[] = [];
   const primaryTabPaths = primary.tabPaths as string[];
 
-  // Validate all paths in primary
   for (const path of primaryTabPaths) {
     if (typeof path !== "string") return false;
-    // Reject null bytes
     if (path.includes("\u0000")) return false;
-    // Reject path traversal and backslashes
     if (path.includes("..") || path.includes("\\")) return false;
-    // Reject empty paths (they should not appear in tab arrays)
     if (path === "") return false;
-    // For absolute paths, check they are within workspace; for relative paths, accept as-is
     if (path.startsWith("/") && !isPathWithinWorkspace(_workspaceRoot, path))
       return false;
     allPaths.push(path);
   }
 
-  // Check optional secondary group
   if (groups.secondary !== undefined) {
     const secondary = groups.secondary as Record<string, unknown>;
     if (typeof secondary !== "object" || secondary === null) return false;
@@ -436,9 +232,6 @@ export function isValidEditorLayoutState(
       typeof secondary.activePath !== "string"
     )
       return false;
-    // Spec 5.4: viewMode is required on new layouts; see the primary-group
-    // comment above for why a pre-existing v2 file without it must still
-    // validate rather than be treated as corrupt.
     if (
       secondary.viewMode !== undefined &&
       secondary.viewMode !== "source" &&
@@ -448,43 +241,34 @@ export function isValidEditorLayoutState(
       return false;
 
     const secondaryTabPaths = secondary.tabPaths as string[];
-    // Validate all paths in secondary
     for (const path of secondaryTabPaths) {
       if (typeof path !== "string") return false;
-      // Reject null bytes
       if (path.includes("\u0000")) return false;
-      // Reject path traversal and backslashes
       if (path.includes("..") || path.includes("\\")) return false;
-      // Reject empty paths (they should not appear in tab arrays)
       if (path === "") return false;
-      // For absolute paths, check they are within workspace; for relative paths, accept as-is
       if (path.startsWith("/") && !isPathWithinWorkspace(_workspaceRoot, path))
         return false;
       allPaths.push(path);
     }
   }
 
-  // Invariant: path occurs in at most one tabPaths array (uniqueness)
   const seenPaths = new Set<string>();
   for (const path of allPaths) {
     if (seenPaths.has(path)) return false;
     seenPaths.add(path);
   }
 
-  // Invariant: every pinned path occurs in its group's tabPaths
   const primaryPinnedPaths = primary.pinnedPaths as unknown[];
   if (!Array.isArray(primaryPinnedPaths)) return false;
   const primaryTabSet = new Set(primaryTabPaths);
   for (const pinnedPath of primaryPinnedPaths) {
     if (typeof pinnedPath !== "string") return false;
-    // Pinned paths must also be valid paths (no null bytes, traversal, etc.)
     if (
       pinnedPath.includes("\u0000") ||
       pinnedPath.includes("..") ||
       pinnedPath.includes("\\")
     )
       return false;
-    // For absolute paths, check they are within workspace
     if (
       pinnedPath.startsWith("/") &&
       !isPathWithinWorkspace(_workspaceRoot, pinnedPath)
@@ -501,14 +285,12 @@ export function isValidEditorLayoutState(
     const secondaryTabSet = new Set(secondaryTabPaths);
     for (const pinnedPath of secondaryPinnedPaths) {
       if (typeof pinnedPath !== "string") return false;
-      // Pinned paths must also be valid paths (no null bytes, traversal, etc.)
       if (
         pinnedPath.includes("\u0000") ||
         pinnedPath.includes("..") ||
         pinnedPath.includes("\\")
       )
         return false;
-      // For absolute paths, check they are within workspace
       if (
         pinnedPath.startsWith("/") &&
         !isPathWithinWorkspace(_workspaceRoot, pinnedPath)
@@ -518,7 +300,6 @@ export function isValidEditorLayoutState(
     }
   }
 
-  // Invariant: active path is absent only when the group has no tabs; active path belongs to its group
   if (primaryTabPaths.length === 0) {
     if (primary.activePath !== undefined && primary.activePath !== null)
       return false;
@@ -544,11 +325,9 @@ export function isValidEditorLayoutState(
     }
   }
 
-  // Invariant: activeGroupId must reference an existing group
   if (layout.activeGroupId === "secondary" && groups.secondary === undefined)
     return false;
 
-  // Invariant: compactVisibleGroupId must reference an existing group (though secondary can exist but be hidden)
   if (
     layout.compactVisibleGroupId === "secondary" &&
     groups.secondary === undefined
@@ -558,15 +337,10 @@ export function isValidEditorLayoutState(
   return true;
 }
 
-// F07 Phase 2b: Legacy migration for v1 workspaces.
-// Converts v1 lastOpenPaths/lastActivePath to v2 editorLayout format.
-// Spec: f07-split-panes-pinned-tabs.md section 10.2
-// This is a pure function, deterministic and idempotent.
 export function migrateLegacyToEditorLayout(
   lastOpenPaths: string[],
   lastActivePath: string | null,
 ): EditorLayoutState {
-  // De-duplicate paths while preserving order (first occurrence wins)
   const seen = new Set<string>();
   const uniquePaths: string[] = [];
   for (const path of lastOpenPaths) {
@@ -576,7 +350,6 @@ export function migrateLegacyToEditorLayout(
     }
   }
 
-  // Determine active path: use lastActivePath if it's in the unique set, otherwise last path or null
   const activePath =
     lastActivePath !== null && seen.has(lastActivePath)
       ? lastActivePath
@@ -601,7 +374,6 @@ export function migrateLegacyToEditorLayout(
   };
 }
 
-// F07 Phase 2b: Check if this is a v1 workspace (no editorLayout field).
 export function isLegacyWorkspace(record: Record<string, unknown>): boolean {
   return (
     record.editorLayout === undefined &&
@@ -609,19 +381,6 @@ export function isLegacyWorkspace(record: Record<string, unknown>): boolean {
   );
 }
 
-/** `isValidEditorLayoutState` deliberately accepts a primary/secondary group
- * with no `viewMode` at all: a real v2 file written before that field
- * existed (see that function's own comment for why rejecting it would be
- * worse than accepting it). But `EditorLayoutState`'s type declares
- * `viewMode` as a required `ViewMode`, not optional, so passing such a
- * layout through unchanged gives every later consumer
- * (`restorePrimaryEditorLayout` included) a group whose `viewMode` is
- * `undefined` at runtime despite its type -- an invariant break of exactly
- * the kind this project's own history has already shipped once (the F07
- * Phase 2b-6 `viewMode`-required regression). Filling in the same default
- * `createPrimaryEditorLayout`/`createSplitLayout` already use for a freshly
- * created group closes that gap once here, so every other call site can
- * keep trusting the type. */
 function withDefaultedViewModes(layout: EditorLayoutState): EditorLayoutState {
   const primaryNeedsDefault = layout.groups.primary.viewMode === undefined;
   const secondaryNeedsDefault =
@@ -823,8 +582,6 @@ export function decodeWorkspaceSettings(
     DEFAULT_WORKSPACE_SETTINGS.spellcheckEnabled,
   );
 
-  // F07 Phase 2b: decode editorLayout with legacy migration
-  // Priority: 1) valid v2 editorLayout, 2) migrate from v1 legacy, 3) default
   const editorLayoutRaw = record.editorLayout;
   let editorLayout: EditorLayoutState | undefined;
 
@@ -832,36 +589,21 @@ export function decodeWorkspaceSettings(
     editorLayoutRaw !== undefined &&
     isValidEditorLayoutState(editorLayoutRaw, workspaceRoot)
   ) {
-    // Valid v2 layout. See withDefaultedViewModes's own comment: a real v2
-    // file written before `viewMode` existed validates here with that field
-    // missing, so it must be defaulted before this value is trusted as a
-    // complete EditorLayoutState.
     editorLayout = withDefaultedViewModes(editorLayoutRaw);
   } else if (isLegacyWorkspace(record)) {
-    // Migrate v1 legacy settings to v2 format
-    // Use the already-decoded values (which have been validated and cleaned)
     editorLayout = migrateLegacyToEditorLayout(
       lastOpenPaths.value,
       lastActivePath.value,
     );
-    // Migration is deterministic: same v1 input always produces same v2 output
-    // It's also idempotent: running migration on already-migrated data produces same result
   } else {
-    // No valid layout and no legacy to migrate - use default
     editorLayout = DEFAULT_WORKSPACE_SETTINGS.editorLayout;
   }
 
-  // Only versions 1 and 2 are supported. An unrecognized version is flagged as
-  // corrupt (so it is never silently persisted back over) but its actual
-  // value in `record` is left untouched by the spread below, rather than
-  // forced to current, so a genuinely newer file's version marker survives a
-  // round trip through an older app build instead of being downgraded.
   const versionCorrupt =
     record.version !== undefined &&
     record.version !== 1 &&
     record.version !== 2;
 
-  // F07 Phase 2b: Bump version to 2 when migrating from v1 legacy format
   const isMigrated =
     editorLayoutRaw === undefined &&
     isLegacyWorkspace(record) &&
@@ -911,12 +653,8 @@ export function decodeWorkspaceSettings(
     customCssPath: customCssPath.value,
   } as unknown as WorkspaceSettings;
 
-  // Voice dictation was removed (product rule: no microphone). An old settings
-  // file may still carry its switch; drop it silently instead of keeping a
-  // dead key around or treating it as corruption.
   delete (settings as unknown as Record<string, unknown>).speechToTextEnabled;
 
-  // F07 Phase 2b: Corruption only when editorLayout is invalid AND cannot be migrated from legacy
   const editorLayoutCorrupt =
     editorLayoutRaw !== undefined &&
     !isValidEditorLayoutState(editorLayoutRaw, workspaceRoot) &&
@@ -972,12 +710,6 @@ export async function loadWorkspaceSettings(
   try {
     raw = await readTextFile(workspaceSettingsPath(workspacePath));
   } catch (error) {
-    // No file yet (the first time this workspace is opened) is ordinary: no
-    // warning, and the first write creates the file. Any other failure
-    // (permission, I/O, encoding, an unresolved path) leaves a file that may
-    // well exist, and the defaults shown here must not replace it on the next
-    // tab switch or setting change: flag it, so the store keeps the bytes
-    // until the user chooses to rewrite the file.
     return {
       settings: DEFAULT_WORKSPACE_SETTINGS,
       corrupt: !isMissingFileError(error),

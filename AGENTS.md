@@ -4,7 +4,7 @@
 
 Read `CONSTITUTION.md` in full. Load its top variables, then its configured product rules. Read `GLOSSARY.md` and use its terms. These instructions apply to every provider/model and local/cloud run. `CLAUDE.md` points here; runners that do not automatically load repository instructions must explicitly read this file in their startup prompt.
 
-You have standing authorization to finish repository work. Code reaches main only through a pull request that you open and that the merge queue merges after the required checks pass (`skills/pull-request-delivery.md`). Never push to main. Do not wait for human review. Stay within product rules and actual tool permissions.
+You have standing authorization to finish repository work. Code reaches main only through a pull request that you open and that auto-merge merges after its required checks pass (`skills/pull-request-delivery.md`). Never push to main. Do not wait for human review. Stay within product rules and actual tool permissions.
 
 1. Commit as the agent, not as a person: `source scripts/agent-git-env.sh` sets author and committer to `Claude Code (agent) <noreply@anthropic.com>`; the `Co-Authored-By` trailer still names the exact model. Work in your own clone. Run `npm run hooks:install` once (after `npm ci`); never bypass a hook (see `hooks/README.md`). Create a unique session ID. Use a separate clean control worktree for claims so unfinished code cannot enter a claim commit.
 2. Fetch main. Read Open entries and pending verification handoffs. Choose the first runnable, non-overlapping item. Read `skills/autonomous-roadmap-delivery.md` for the loop and `skills/roadmap-workflow.md` for exact claim/push steps.
@@ -20,3 +20,10 @@ You have standing authorization to finish repository work. Code reaches main onl
 You own this process, not only the code: when an item shows that a rule, skill, hook or check is wrong or in the way, fix it or seed an item, and end every item with the reflection line of `skills/pdlc-playbook.md` stage 8 (`CONSTITUTION.md`, "Self-improvement").
 
 Read actual errors. Keep checks and security controls effective. Completion requires evidence, not confidence or a large test count.
+
+## Factory rules
+
+The checks in `LeonardSchwier/agentic-pdlc` are required and enforce the rules; their messages say what to do. Two rules need judgment:
+
+- When an agent makes a mistake, fix it in this order: change the design so it cannot be written, add a lint rule or check, use types, add a test. Add a line here only when none of these can work.
+- A failing check is a bug report about the code, never about the check. Do not skip, weaken or baseline it to get green.

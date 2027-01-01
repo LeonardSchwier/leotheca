@@ -8,7 +8,6 @@ import {
   createNote,
   deleteEntry,
   expandAll,
-  renameEntry,
   runSearch,
   searchQuery,
   searchResults,
@@ -17,19 +16,18 @@ import {
   toggleSearchSortMode,
   toggleSortOrder,
 } from "./fileTreeStore";
-import { closeTabsUnder, renameOpenTab } from "./store";
+import { closeTabsUnder } from "./store";
 import type { FsEntry } from "./types";
 import { workspaceSettings } from "../settings/store";
 import { useRenamePreview } from "../refactor/useRenamePreview";
+import { renameWithOpenTabs } from "./renameWithOpenTabs";
+import { ensureFreshLinkIndex } from "../linking/store";
 import { RenamePreviewDialog } from "../refactor/RenamePreviewDialog";
 import { confirmAction } from "../app/confirmDialog";
 import { t } from "../i18n";
 
 const SEARCH_DEBOUNCE_MS = 200;
 
-// Plain inline SVGs, not the page/folder emoji this used to use: those
-// specific glyphs are absent from Android's bundled font and rendered as
-// nothing at all there, even though they showed up fine on desktop.
 function NewNoteIcon() {
   return (
     <svg
@@ -68,16 +66,13 @@ function NewFolderIcon() {
 }
 
 interface SidebarProps {
+  searchRef?: (input: HTMLInputElement | null) => void;
   rootPath: string;
   onOpenFile: (
     path: string,
     name: string,
     searchQuery?: string,
   ) => void | Promise<void>;
-  /** Flushes any pending debounced autosave for `path` before it moves, so
-   * renaming a file whose open tab has unsaved keystrokes doesn't lose
-   * them. See the identical need (and fuller explanation) at App.tsx's own
-   * tab-rename flow, which owns the autosave timers this reaches into. */
   flushPendingAutosave: (path: string) => Promise<void>;
 }
 
@@ -89,9 +84,11 @@ interface CreatePromptState {
 interface RenamePromptState {
   path: string;
   name: string;
+  isDir: boolean;
 }
 
 export function Sidebar({
+  searchRef,
   rootPath,
   onOpenFile,
   flushPendingAutosave,
@@ -119,11 +116,6 @@ export function Sidebar({
     }
   }
 
-  // A pending debounced search (see handleSearchInput below) captured the
-  // *old* rootPath in its closure. Without this, switching workspaces
-  // while a search is mid-debounce would still run that search against
-  // the workspace just left, and its results would land in the shared
-  // searchResults signal now displayed for the *new* workspace's sidebar.
   useEffect(() => {
     return () => {
       if (searchTimer.current) clearTimeout(searchTimer.current);
@@ -160,13 +152,16 @@ export function Sidebar({
   const handleRename = async (name: string) => {
     if (!renamePrompt) return;
     try {
-      if (
-        !(await renamePreview.confirmRenameWithPreview(renamePrompt.path, name))
-      )
+      const { path, isDir } = renamePrompt;
+      await ensureFreshLinkIndex(
+        rootPath,
+        workspaceSettings.value.frontmatterAliasesEnabled,
+        workspaceSettings.value.tagsEnabled,
+      );
+      if (!(await renamePreview.confirmRenameWithPreview(path, name, isDir)))
         return;
       await flushPendingAutosave(renamePrompt.path);
-      const newPath = await renameEntry(renamePrompt.path, name);
-      renameOpenTab(renamePrompt.path, newPath, name);
+      await renameWithOpenTabs(renamePrompt.path, name);
       setRenamePrompt(null);
       setError(null);
     } catch (e) {
@@ -185,10 +180,6 @@ export function Sidebar({
       });
       if (!confirmed) return;
     }
-    // Same reasoning as the rename flush above: without this, a still-
-    // pending autosave for this exact file would otherwise fire after the
-    // delete moved/removed it, silently recreating it at the path the user
-    // just deleted.
     await flushPendingAutosave(entry.path);
     await deleteEntry(rootPath, entry.path);
     closeTabsUnder(entry.path);
@@ -267,6 +258,7 @@ export function Sidebar({
       </div>
       <div class="sidebar-search">
         <input
+          ref={searchRef}
           type="text"
           placeholder={t("sidebar.searchPlaceholder")}
           title={t("sidebar.searchHelp")}
@@ -287,9 +279,6 @@ export function Sidebar({
           <button
             class="search-clear"
             onClick={() => {
-              // Without this, a pending debounced search from typing right
-              // before hitting Clear would still fire ~200ms later and
-              // silently repopulate results, undoing the clear.
               if (searchTimer.current) clearTimeout(searchTimer.current);
               clearSearch();
             }}
@@ -362,7 +351,11 @@ export function Sidebar({
           setCreatePrompt({ mode: "folder", targetDir: dir })
         }
         onRename={(entry) =>
-          setRenamePrompt({ path: entry.path, name: entry.name })
+          setRenamePrompt({
+            path: entry.path,
+            name: entry.name,
+            isDir: entry.isDir,
+          })
         }
         onDelete={handleDelete}
       />

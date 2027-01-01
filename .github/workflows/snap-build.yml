@@ -1,0 +1,65 @@
+name: Snap build
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - snap/**
+      - .github/workflows/snap-build.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: snap-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  snap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - id: build
+        uses: snapcore/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79 # v1.3.0
+      - name: Check the packed snap
+        env:
+          SNAP_FILE: ${{ steps.build.outputs.snap }}
+        run: |
+          unsquashfs -q -d unpacked "$SNAP_FILE" usr/bin/leotheca usr/share/applications/leotheca.desktop meta
+          test -x unpacked/usr/bin/leotheca
+          grep -qx 'Exec=leotheca %u' unpacked/meta/gui/leotheca.desktop
+      - name: Install the snap and wait for its window
+        env:
+          SNAP_FILE: ${{ steps.build.outputs.snap }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xdotool
+          sudo snap install --dangerous "$SNAP_FILE"
+          snap connections leotheca
+          # snap run asks the systemd user session for a cgroup of its own.
+          sudo loginctl enable-linger "$USER"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          timeout 30s bash -c 'until [ -S "$XDG_RUNTIME_DIR/bus" ]; do sleep 1; done'
+          timeout 120s xvfb-run -a bash -c '
+            snap run leotheca > /tmp/leotheca-snap.log 2>&1 &
+            app=$!
+            for _ in $(seq 60); do
+              kill -0 "$app" 2>/dev/null || { echo "The app exited early." >&2; cat /tmp/leotheca-snap.log; exit 1; }
+              if xdotool search --onlyvisible --class leotheca; then
+                sleep 10
+                kill -0 "$app" || { cat /tmp/leotheca-snap.log; exit 1; }
+                cat /tmp/leotheca-snap.log
+                exit 0
+              fi
+              sleep 1
+            done
+            echo "No window within 60 seconds." >&2
+            cat /tmp/leotheca-snap.log
+            exit 1
+          '
+      - uses: actions/upload-artifact@v7
+        with:
+          name: snap
+          path: ${{ steps.build.outputs.snap }}

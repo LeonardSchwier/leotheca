@@ -1,4 +1,5 @@
 import { dirname, relativePathBetween } from "../workspace/paths";
+import { minimalChange } from "./textDiff";
 import { writeWorkspaceBinaryFile } from "../workspace/tauriBridge";
 
 const EXTENSION_BY_MIME: Record<string, string> = {
@@ -10,9 +11,17 @@ const EXTENSION_BY_MIME: Record<string, string> = {
   "image/svg+xml": "svg",
 };
 
-// Characters a plain-path-string join (see paths.ts) or a SAF display
-// name could otherwise misread as a path separator or a reserved name.
 const UNSAFE_NAME_CHARS = /[\\/:*?"<>|]/g;
+const GENERIC_IMAGE_EXTENSION = /^\w+$/;
+const UNSAFE_DESTINATION_CHARS = /[\s\p{Cc}()<>%#\\]/gu;
+
+function isGenericImageName(name: string): boolean {
+  const lower = name.toLowerCase();
+  if (lower === "image") return true;
+  return (
+    lower.startsWith("image.") && GENERIC_IMAGE_EXTENSION.test(lower.slice(6))
+  );
+}
 
 function randomSuffix(): string {
   return Math.random().toString(36).slice(2, 8);
@@ -25,18 +34,14 @@ function withSuffix(name: string, suffix: string): string {
     : `${name}-${suffix}`;
 }
 
-/**
- * Picks a file name for a newly saved attachment. A dropped file's own
- * name (sanitized of path-separator-like characters) is preserved,
- * matching how a file manager drop behaves; clipboard image data has no
- * meaningful name of its own (browsers typically hand it over as a
- * generic "image.png"), so that case falls back to a generated name, the
- * same "Pasted image <timestamp>" convention the wider note-taking
- * ecosystem's own paste handling uses. A random suffix is always
- * appended: neither platform's bridge exposes a cheap "does this file
- * already exist" check, so collision-avoidance here is generative, not
- * checked.
- */
+export function encodeLinkDestination(path: string): string {
+  return path.replace(UNSAFE_DESTINATION_CHARS, (char) => {
+    if (char === "(") return "%28";
+    if (char === ")") return "%29";
+    return encodeURIComponent(char);
+  });
+}
+
 export function attachmentFileName(
   mimeType: string,
   now: number,
@@ -44,21 +49,13 @@ export function attachmentFileName(
 ): string {
   const suffix = randomSuffix();
   const cleanOriginal = originalName?.trim().replace(UNSAFE_NAME_CHARS, "-");
-  // eslint-disable-next-line security/detect-unsafe-regex -- reviewed: anchored, single optional extension on a file name
-  const hasRealName = cleanOriginal && !/^image(\.\w+)?$/i.test(cleanOriginal);
+  const hasRealName = cleanOriginal && !isGenericImageName(cleanOriginal);
   if (hasRealName) return withSuffix(cleanOriginal, suffix);
 
   const ext = EXTENSION_BY_MIME[mimeType] ?? "png";
   return `Pasted image ${now}-${suffix}.${ext}`;
 }
 
-/**
- * Where a new attachment should be saved: the workspace's configured
- * attachments folder if one is set (WorkspaceSettings.attachmentsFolder),
- * otherwise next to the note that embeds it, this app's behavior before
- * that setting existed and still the default a bare markdown image link
- * implies.
- */
 export function attachmentSaveDir(
   workspaceRoot: string,
   notePath: string,
@@ -74,19 +71,10 @@ export interface SaveAttachmentOptions {
   notePath: string;
   workspaceRoot: string;
   attachmentsFolder: string;
-  /** Caller-supplied timestamp (Date.now()) rather than read internally,
-   * so the generated file name is deterministic and testable. */
   now: number;
   originalName?: string;
 }
 
-/**
- * Saves image bytes as a new attachment and returns the markdown link
- * target to insert at the cursor: a path relative to the note's own
- * folder, correct regardless of where the attachment was actually saved
- * (see attachmentSaveDir), since Preview resolves relative image links
- * the same way it always has, against the embedding note's own folder.
- */
 export async function saveAttachment(
   options: SaveAttachmentOptions,
 ): Promise<string> {
@@ -123,15 +111,6 @@ export interface InsertAttachmentsContext {
   now: number;
 }
 
-/**
- * Saves one or more pasted/dropped image files as attachments and
- * returns the combined markdown text to insert at the cursor or drop
- * position: each file on its own `![]()` line, in the order given. Kept
- * separate from the CodeMirror wiring in MarkdownEditor.tsx (extracting
- * File objects from a paste/drop event, dispatching the actual editor
- * transaction) so this orchestration is unit-testable without a real
- * EditorView or DOM events.
- */
 export async function attachmentsInsertText(
   files: PastedOrDroppedFile[],
   context: InsertAttachmentsContext,
@@ -149,5 +128,18 @@ export async function attachmentsInsertText(
     });
     relativeLinks.push(relative);
   }
-  return relativeLinks.map((link) => `![](${link})`).join("\n");
+  return relativeLinks
+    .map((link) => `![](${encodeLinkDestination(link)})`)
+    .join("\n");
+}
+
+export function positionAfterEdits(
+  before: string,
+  after: string,
+  position: number,
+): number {
+  const { from, to, insert } = minimalChange(before, after);
+  if (position <= from) return position;
+  if (position >= to) return position + insert.length - (to - from);
+  return from + insert.length;
 }

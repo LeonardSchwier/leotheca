@@ -170,7 +170,7 @@ describe("attachmentsInsertText", () => {
       [{ bytes: new Uint8Array(), mimeType: "image/png" }],
       context,
     );
-    expect(text).toBe("![](Pasted image 1-4fzzzx.png)");
+    expect(text).toBe("![](Pasted%20image%201-4fzzzx.png)");
   });
 
   it("joins multiple dropped files, one per line, in the given order", async () => {
@@ -214,5 +214,35 @@ describe("attachmentsInsertText", () => {
   it("returns an empty string for an empty file list", async () => {
     expect(await attachmentsInsertText([], context)).toBe("");
     expect(writeWorkspaceBinaryFile).not.toHaveBeenCalled();
+  });
+});
+
+describe("attachmentFileName: generic clipboard names", () => {
+  it.each(["image", "Image", "IMAGE.PNG", "image.jpeg", "  image.png  "])(
+    "treats %j as no real name",
+    (name) => {
+      expect(attachmentFileName("image/png", 5, name)).toMatch(
+        /^Pasted image 5-[a-z0-9]+\.png$/,
+      );
+    },
+  );
+
+  it.each([
+    "image.",
+    "image.tar.gz",
+    "image-1.png",
+    "images.png",
+    "my image.png",
+  ])("keeps %j as a real name", (name) => {
+    expect(attachmentFileName("image/png", 5, name)).not.toMatch(
+      /^Pasted image/,
+    );
+  });
+
+  it("handles a very long name quickly", () => {
+    const started = performance.now();
+    attachmentFileName("image/png", 5, `image.${"a".repeat(200000)}!`);
+    attachmentFileName("image/png", 5, `image${".a".repeat(100000)}`);
+    expect(performance.now() - started).toBeLessThan(2000);
   });
 });

@@ -1,8 +1,3 @@
-/**
- * F05: Universal Quick Capture - Capture commit functionality
- * Handles appending to inbox note and creating new notes with proper formatting
- */
-
 import {
   readTextFile,
   writeTextFile,
@@ -13,17 +8,22 @@ import {
   deleteWorkspacePathPermanent,
 } from "../workspace/tauriBridge";
 import { trimTrailingNewlines } from "../lib/trimTrailingNewlines";
-import { resolvePathWithinWorkspace } from "../workspace/paths";
-import { PendingAttachment } from "./pendingCaptures";
+import {
+  dirname,
+  relativePathBetween,
+  resolvePathWithinWorkspace,
+} from "../workspace/paths";
+import {
+  PendingAttachment,
+  sanitizeAttachmentFilename,
+} from "./pendingCaptures";
+import { stagedReadPath } from "./stagedFiles";
+import { encodeLinkDestination } from "../editor/attachments";
 import { rebuildLinkIndex } from "../linking/store";
+import { isMissingFileError } from "../settings/globalConfig";
 
-// F05-FR-07: Prohibited path prefix
 const PROHIBITED_PATH_PREFIX = ".leotheca/";
 
-/**
- * Validates that a path is not under the prohibited .leotheca/ directory
- * F05-FR-07: Destination paths shall be contained, validated, and prohibited under `.leotheca/`
- */
 function validatePathNotInLeotheca(path: string, workspaceRoot: string): void {
   const relativePath = path.startsWith(workspaceRoot)
     ? path.slice(workspaceRoot.length)
@@ -46,21 +46,21 @@ export interface CaptureAppendOptions {
   sourceUrl?: string;
   workspaceRoot?: string;
   attachments?: PendingAttachment[];
-  attachmentsFolder?: string; // Use workspace's attachment folder setting
-  /** The content is already fully shaped (e.g. by a capture template): skip the
-   * built-in header, timestamp and source line. Separation and CRLF handling
-   * still apply. */
+  attachmentsFolder?: string;
   verbatim?: boolean;
 }
 
-/**
- * Appends content to an inbox note, creating it if it doesn't exist.
- * Preserves existing line ending conventions (LF or CRLF).
- * Adds proper spacing between existing content and new content.
- */
+export interface CaptureCommitResult {
+  path: string;
+  name: string;
+  failedAttachments?: PendingAttachment[];
+}
+
+export class NothingAttachedError extends Error {}
+
 export async function appendToInboxNote(
   options: CaptureAppendOptions,
-): Promise<{ path: string; name: string }> {
+): Promise<CaptureCommitResult> {
   const {
     inboxNotePath,
     content,
@@ -72,42 +72,29 @@ export async function appendToInboxNote(
     verbatim = false,
   } = options;
 
-  // F05-FR-07: Validate destination path is not under .leotheca/
   if (workspaceRoot) {
     validatePathNotInLeotheca(inboxNotePath, workspaceRoot);
   }
 
-  // F05-FR-15/F05-FR-16/F05-FR-17: Handle attachments with proper paths and fingerprinting
-  const attachmentPaths = await copyAttachmentsToWorkspace(
+  const existingContent = await readNoteUnlessMissing(inboxNotePath);
+
+  const { links: attachmentLinks, failed } = await copyAttachmentsToWorkspace(
     attachments,
-    workspaceRoot || inboxNotePath.split("/").slice(0, -1).join("/"),
+    workspaceRoot || dirname(inboxNotePath),
+    dirname(inboxNotePath),
     attachmentsFolder,
   );
-
-  // F05-FR-19: For closed target note, re-read and conflict-check before append.
-  // Only a failed *read* means the file genuinely doesn't exist yet and should
-  // fall back to create-fresh-file. Detection is kept strictly separate from
-  // the append write below: a write failure must propagate as a rejection,
-  // never be mistaken for "file doesn't exist" and answered with a second
-  // write that contains only the new capture text, discarding existingContent.
-  let existingContent: string | null;
-  try {
-    existingContent = await readTextFile(inboxNotePath);
-  } catch {
-    existingContent = null;
-  }
+  requireSomethingToWrite(content, attachments, attachmentLinks);
 
   const formattedContent = verbatim
-    ? formatVerbatimContent(content, attachmentPaths)
-    : formatCaptureContent(content, title, sourceUrl, attachmentPaths);
+    ? formatVerbatimContent(content, attachmentLinks)
+    : formatCaptureContent(content, title, sourceUrl, attachmentLinks);
   let newContent: string;
   if (existingContent !== null) {
-    // Determine line ending convention from existing content
     const hasCRLF = existingContent.includes("\r\n");
     const hasLF = existingContent.includes("\n") && !hasCRLF;
     const lineEnding = hasCRLF ? "\r\n" : hasLF ? "\n" : "\n";
 
-    // Append with proper spacing
     const separator =
       existingContent.trim() === "" ? "" : lineEnding + lineEnding;
     newContent = existingContent + separator + formattedContent;
@@ -115,14 +102,10 @@ export async function appendToInboxNote(
     newContent = formattedContent;
   }
 
-  // Write back to the file. A failure here propagates to the caller as-is.
   await writeTextFile(inboxNotePath, newContent);
 
-  // F05-FR-22: Refresh workspace metadata after successful commit
-  // Trigger a link index rebuild for the workspace to pick up the new content
   if (workspaceRoot) {
     try {
-      // Use a small delay to ensure the file write is visible to the filesystem
       setTimeout(() => {
         rebuildLinkIndex(workspaceRoot).catch(console.warn);
       }, 50);
@@ -131,55 +114,67 @@ export async function appendToInboxNote(
         "F05-FR-22: Failed to refresh workspace metadata:",
         refreshError,
       );
-      // Non-fatal: the file watcher will eventually pick up the change
     }
   }
 
-  return { path: inboxNotePath, name: inboxNotePath.split("/").pop() || "" };
+  return {
+    path: inboxNotePath,
+    name: inboxNotePath.split("/").pop() || "",
+    ...(failed.length > 0 && { failedAttachments: failed }),
+  };
 }
 
-/**
- * Simple relative path calculation for capture functionality
- */
+function requireSomethingToWrite(
+  content: string,
+  attachments: PendingAttachment[],
+  links: string[],
+): void {
+  if (content.trim() === "" && attachments.length > 0 && links.length === 0) {
+    throw new NothingAttachedError("No attachment could be saved");
+  }
+}
+
+async function readNoteUnlessMissing(path: string): Promise<string | null> {
+  try {
+    return await readTextFile(path);
+  } catch (error) {
+    if (isMissingFileError(error)) return null;
+    throw error;
+  }
+}
+
 function relativePath(rootPath: string, path: string): string {
   return path.startsWith(rootPath)
     ? path.slice(rootPath.length).replace(/^\//, "")
     : path;
 }
 
-/**
- * Generate unique filename for attachments based on F05 spec section 9.3
- * Uses: capture-<local-date>-<local-time>-<short-random>-<safe-name>.<ext>
- * F05-FR-15: Attachment filenames shall be sanitized and final paths shall be collision-free
- */
+function splitAttachmentName(safeName: string): [string, string] {
+  const lastDot = safeName.lastIndexOf(".");
+  return lastDot > 0
+    ? [safeName.substring(0, lastDot), safeName.substring(lastDot)]
+    : [safeName, ".jpg"];
+}
+
 function generateAttachmentFilename(safeName: string): string {
   const now = new Date();
   const pad = (n: number) => n.toString().padStart(2, "0");
   const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
   const randomId = Math.random().toString(36).substring(2, 8);
 
-  // Extract extension if present
-  const lastDot = safeName.lastIndexOf(".");
-  const baseName = lastDot > 0 ? safeName.substring(0, lastDot) : safeName;
-  const extension = lastDot > 0 ? safeName.substring(lastDot) : ".jpg";
-
+  const [baseName, extension] = splitAttachmentName(safeName);
   return `capture-${date}-${randomId}-${baseName}${extension}`;
 }
 
-/**
- * Copy attachments from app-private staging to workspace with proper paths
- * F05-FR-15: Filename sanitization and collision-free paths
- * F05-FR-16: Existing files shall never be overwritten
- * F05-FR-17: Fingerprint-based retry reuse
- */
 async function copyAttachmentsToWorkspace(
   attachments: PendingAttachment[],
   workspaceRoot: string,
+  noteDir: string,
   attachmentsFolder?: string,
-): Promise<string[]> {
-  const attachmentPaths: string[] = [];
+): Promise<{ links: string[]; failed: PendingAttachment[] }> {
+  const links: string[] = [];
+  const failed: PendingAttachment[] = [];
 
-  // F05: Use workspace's attachment folder setting if available, otherwise use workspace root
   const attachmentFolder = attachmentsFolder
     ? resolvePathWithinWorkspace(
         workspaceRoot,
@@ -190,139 +185,118 @@ async function copyAttachmentsToWorkspace(
 
   for (const attachment of attachments) {
     try {
-      // Generate unique filename
+      const sourcePath = stagedReadPath(attachment.filePath);
+      const source = await readBinaryFile(sourcePath);
       const uniqueFilename = generateAttachmentFilename(attachment.fileName);
       const destinationPath = `${attachmentFolder}/${uniqueFilename}`;
-
-      // F05-FR-17: Check for existing file with same fingerprint before copying
-      // This allows reusing already-copied attachments on retry
-      let finalPath = destinationPath;
-
-      try {
-        const sourceFingerprint = await generateFingerprintForFile(
-          attachment.filePath,
-        );
-        const existingFiles = await listDir(workspaceRoot, attachmentFolder);
-
-        // Look for an existing file with the same fingerprint
-        let existingMatch: { path: string } | undefined;
-
-        for (const f of existingFiles) {
-          // Skip the destination path itself
-          if (f.path === destinationPath) continue;
-
-          try {
-            const existingFingerprint = await generateFingerprintForFile(
-              f.path,
-            );
-            if (existingFingerprint === sourceFingerprint) {
-              existingMatch = f;
-              break;
-            }
-          } catch {
-            // Can't read existing file's fingerprint, skip it
-            continue;
-          }
-        }
-
-        if (existingMatch) {
-          // Reuse the existing file instead of copying
-          finalPath = existingMatch.path;
-        }
-      } catch (fingerprintError) {
-        // F05-AC-25: Don't log raw errors that may contain sensitive data
-        void fingerprintError;
-        console.warn(
-          "F05-FR-17: Could not check for existing fingerprint match",
-        );
-        // Continue with normal copy flow
-      }
-
-      // Check if destination exists
-      try {
-        const existingFiles = await listDir(workspaceRoot, attachmentFolder);
-        const destinationExists = existingFiles.some(
-          (f) => f.path === destinationPath,
-        );
-
-        if (destinationExists) {
-          // Generate new unique path with collision suffix
-          let collisionSuffix = 2;
-          let newPath: string;
-          do {
-            // Split the filename and extension, insert suffix before extension
-            const lastDot = uniqueFilename.lastIndexOf(".");
-            const base =
-              lastDot > 0
-                ? uniqueFilename.substring(0, lastDot)
-                : uniqueFilename;
-            const ext = lastDot > 0 ? uniqueFilename.substring(lastDot) : "";
-            newPath = `${attachmentFolder}/${base}-${collisionSuffix}${ext}`;
-            collisionSuffix++;
-          } while (existingFiles.some((f) => f.path === newPath));
-          finalPath = newPath;
-        }
-      } catch (error) {
-        // Directory doesn't exist or can't be read, use generated path
-        // F05-AC-25: Don't log raw errors that may contain sensitive data
-        void error;
-        console.warn("F05: Could not check for existing attachments");
-      }
-
-      // Copy the file from staging to workspace
-      await copyFile(
-        attachment.filePath,
+      const existingFiles = await listAttachmentFolder(
         workspaceRoot,
-        relativePath(workspaceRoot, finalPath),
+        attachmentFolder,
       );
 
-      // Verify the copy was successful by checking fingerprint
-      const sourceFingerprint = await generateFingerprintForFile(
-        attachment.filePath,
+      let finalPath = await findIdenticalFile(
+        existingFiles,
+        `-${splitAttachmentName(attachment.fileName).join("")}`,
+        source,
       );
-      const destFingerprint = await generateFingerprintForFile(finalPath);
 
-      if (sourceFingerprint !== destFingerprint) {
-        console.warn("F05: Attachment fingerprint mismatch after copy");
-        // Clean up the corrupted destination file so it doesn't linger in
-        // the workspace, unreferenced by any note.
-        try {
-          await deleteWorkspacePathPermanent(
-            workspaceRoot,
-            relativePath(workspaceRoot, finalPath),
-          );
-        } catch (cleanupError) {
-          // F05-AC-25: Don't log raw errors that may contain sensitive data
-          void cleanupError;
-          console.error("F05: Failed to cleanup mismatched attachment");
+      if (!finalPath) {
+        finalPath = destinationPath;
+        let collisionSuffix = 2;
+        while (existingFiles.some((f) => f.path === finalPath)) {
+          const lastDot = uniqueFilename.lastIndexOf(".");
+          const base =
+            lastDot > 0 ? uniqueFilename.substring(0, lastDot) : uniqueFilename;
+          const ext = lastDot > 0 ? uniqueFilename.substring(lastDot) : "";
+          finalPath = `${attachmentFolder}/${base}-${collisionSuffix}${ext}`;
+          collisionSuffix++;
         }
-        continue;
+
+        await copyFile(
+          sourcePath,
+          workspaceRoot,
+          relativePath(workspaceRoot, finalPath),
+        );
+
+        const written = await readBackIfPossible(finalPath);
+        if (written && !sameBytes(source, written)) {
+          console.warn("F05: Attachment fingerprint mismatch after copy");
+          try {
+            await deleteWorkspacePathPermanent(
+              workspaceRoot,
+              relativePath(workspaceRoot, finalPath),
+            );
+          } catch (cleanupError) {
+            void cleanupError;
+            console.error("F05: Failed to cleanup mismatched attachment");
+          }
+          failed.push(attachment);
+          continue;
+        }
       }
 
-      // Calculate relative path for markdown reference (from note to attachment)
-      const relativeFromNote = relativePath(workspaceRoot, finalPath);
-      attachmentPaths.push(relativeFromNote);
+      links.push(attachmentLink(attachment, workspaceRoot, noteDir, finalPath));
     } catch (error) {
-      // F05-AC-25: Don't log raw errors that may contain sensitive data
       void error;
       console.error("F05: Failed to copy attachment to workspace");
-      // Continue with other attachments
+      failed.push(attachment);
     }
   }
 
-  return attachmentPaths;
+  return { links, failed };
 }
 
-/**
- * Copy an attachment from app-private staging to the workspace, byte-for-byte.
- * Writes through the workspace-contained bridge function (audit follow-up
- * F-004's convention for every mutation inside an open workspace), not the
- * plain uncontained one: `relativeDestPath` is derived from a generated
- * filename that only ever gets as safe as its caller's own sanitization, so
- * this is the actual boundary that must reject an escape, not merely rely
- * on one.
- * F05-FR-15/F05-FR-16: Copy attachments to workspace
- */
+function attachmentLink(
+  attachment: PendingAttachment,
+  workspaceRoot: string,
+  noteDir: string,
+  path: string,
+): string {
+  if (attachment.mimeType?.startsWith("image/")) {
+    return `![](${encodeLinkDestination(relativePathBetween(noteDir, path))})`;
+  }
+  return `![[${relativePath(workspaceRoot, path)}]]`;
+}
+
+async function listAttachmentFolder(
+  workspaceRoot: string,
+  folder: string,
+): Promise<{ path: string; isDir?: boolean }[]> {
+  try {
+    return await listDir(workspaceRoot, folder);
+  } catch {
+    return [];
+  }
+}
+
+async function findIdenticalFile(
+  files: { path: string; isDir?: boolean }[],
+  nameEnd: string,
+  source: Uint8Array,
+): Promise<string | null> {
+  for (const file of files) {
+    if (file.isDir || !file.path.endsWith(nameEnd)) continue;
+    const bytes = await readBackIfPossible(file.path);
+    if (bytes && sameBytes(source, bytes)) return file.path;
+  }
+  return null;
+}
+
+async function readBackIfPossible(path: string): Promise<Uint8Array | null> {
+  try {
+    return await readBinaryFile(path);
+  } catch {
+    return null;
+  }
+}
+
+function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
+  return (
+    left.length === right.length &&
+    left.every((byte, index) => byte === right[index])
+  );
+}
+
 async function copyFile(
   sourcePath: string,
   workspaceRoot: string,
@@ -332,38 +306,11 @@ async function copyFile(
     const bytes = await readBinaryFile(sourcePath);
     await writeWorkspaceBinaryFile(workspaceRoot, relativeDestPath, bytes);
   } catch (error) {
-    // F05-AC-25: Don't log raw errors that may contain sensitive data
     console.error("F05: Failed to copy file");
     throw error;
   }
 }
 
-/**
- * Generate a fingerprint for a file from its raw bytes, so it identifies the
- * same content regardless of whether it happens to be valid UTF-8.
- * F05-FR-17: Fingerprint for retry matching
- */
-async function generateFingerprintForFile(filePath: string): Promise<string> {
-  try {
-    const bytes = await readBinaryFile(filePath);
-    const size = bytes.length;
-    const header = bytes.subarray(0, 16);
-    const headerHex = Array.from(header)
-      .map((byte) => byte.toString(16).padStart(2, "0"))
-      .join("");
-    return `${size}-${headerHex}`;
-  } catch (error) {
-    // F05-AC-25: Don't log raw errors that may contain sensitive data
-    void error;
-    console.warn("F05: Failed to generate fingerprint");
-    return `unknown-${Date.now()}`;
-  }
-}
-
-/**
- * Creates a new note with a given title in the specified directory.
- * Generates a unique filename based on the title.
- */
 export async function createNoteWithTitle(
   dirPath: string,
   content: string,
@@ -372,36 +319,29 @@ export async function createNoteWithTitle(
   attachments?: PendingAttachment[],
   attachmentsFolder?: string,
   options: { verbatim?: boolean } = {},
-): Promise<{ path: string; name: string }> {
+): Promise<CaptureCommitResult> {
   const root = workspaceRoot;
   if (!root) {
     throw new Error("No workspace is open.");
   }
 
-  // F05-FR-07: Validate destination path is not under .leotheca/
   validatePathNotInLeotheca(dirPath, root);
 
-  // F05-FR-19: For closed target note, re-read and conflict-check before append
-  // Since this is a new note, we only need to check for filename conflicts
   const existing = await listDir(root, dirPath);
   const existingNames = new Set(existing.map((e) => e.name));
 
-  // Generate filename from title or use timestamp
   let baseName: string;
   if (title && title.trim()) {
     baseName = title.trim();
   } else {
-    // Use timestamp as base name if no title provided
     const now = new Date();
     const pad = (n: number) => n.toString().padStart(2, "0");
     const timestamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
     baseName = timestamp;
   }
 
-  // Sanitize filename by removing markdown extension and adding it back
-  baseName = baseName.replace(/\.md$/i, "");
+  baseName = sanitizeAttachmentFilename(baseName.replace(/\.md$/i, ""));
 
-  // Generate unique filename (F05-FR-20: New-note creation shall fail rather than overwrite)
   let name = `${baseName}.md`;
   let n = 2;
   while (existingNames.has(name)) {
@@ -412,69 +352,56 @@ export async function createNoteWithTitle(
   const path = `${dirPath}/${name}`;
   const relative = relativePath(root, path);
 
-  // F05-FR-15/F05-FR-16/F05-FR-17: Handle attachments for new notes
-  const attachmentPaths =
-    attachments && attachments.length > 0
-      ? await copyAttachmentsToWorkspace(
-          attachments,
-          root || dirPath,
-          attachmentsFolder,
-        )
-      : [];
+  const { links: attachmentLinks, failed } = await copyAttachmentsToWorkspace(
+    attachments ?? [],
+    root,
+    dirname(path),
+    attachmentsFolder,
+  );
+  requireSomethingToWrite(content, attachments ?? [], attachmentLinks);
 
-  // Format content for new note (per F05 spec section 8.2)
   const formattedContent = options.verbatim
-    ? formatVerbatimContent(content, attachmentPaths)
-    : formatNewNoteContent(content, title, attachmentPaths);
+    ? formatVerbatimContent(content, attachmentLinks)
+    : formatNewNoteContent(content, title, attachmentLinks);
 
   await createWorkspaceTextFileNew(root, relative, formattedContent);
 
-  return { path, name };
+  return {
+    path,
+    name,
+    ...(failed.length > 0 && { failedAttachments: failed }),
+  };
 }
 
-/**
- * Formats capture content according to F05 spec.
- * Creates a properly separated Markdown block with timestamp, title, source URL, and attachments.
- * F05-FR-12: Markdown output shall use the versioned local serializer and contain no hidden capture ID
- * F05-FR-26: Uses local attachment syntax
- */
 function formatCaptureContent(
   content: string,
   title?: string,
   sourceUrl?: string,
-  attachmentPaths?: string[],
+  attachmentLinks?: string[],
 ): string {
   const timestamp = new Date().toISOString().replace("T", " ").slice(0, 19);
   const datePart = timestamp.split(" ")[0];
   const timePart = timestamp.split(" ")[1];
 
-  // Build the header - use title if provided, otherwise use timestamp
   const header = title ? `# ${title}` : `### ${datePart} ${timePart}`;
 
-  // Build content lines
   const contentLines = [header];
 
-  // Add timestamp on next line if title is provided (per spec section 8.1 rule 2)
   if (title) {
     contentLines.push(`*${datePart} ${timePart}*`);
   }
 
-  // Add empty line after header
   contentLines.push("");
 
-  // Add the actual content
   contentLines.push(content.trim());
 
-  // Add attachments if provided (F05-FR-26: uses local attachment syntax)
-  if (attachmentPaths && attachmentPaths.length > 0) {
+  if (attachmentLinks && attachmentLinks.length > 0) {
     contentLines.push("");
-    for (const attachmentPath of attachmentPaths) {
-      // Use standard markdown image syntax for local attachments
-      contentLines.push(`![[${attachmentPath}]]`);
+    for (const link of attachmentLinks) {
+      contentLines.push(link);
     }
   }
 
-  // Add source URL if provided
   if (sourceUrl) {
     contentLines.push("");
     contentLines.push(`Source: <${sourceUrl}>`);
@@ -483,52 +410,39 @@ function formatCaptureContent(
   return contentLines.join("\n");
 }
 
-/**
- * Formats content for a new note according to F05 spec section 8.2.
- * Creates a new note with optional title, source URL, and attachments.
- * F05-FR-12: Markdown output shall use the versioned local serializer and contain no hidden capture ID
- */
 function formatNewNoteContent(
   content: string,
   title?: string,
-  attachmentPaths?: string[],
+  attachmentLinks?: string[],
 ): string {
   const contentLines = [];
 
-  // Add title as heading if provided
   if (title && title.trim()) {
     contentLines.push(`# ${title.trim()}`);
     contentLines.push("");
   }
 
-  // Add the content
   contentLines.push(content.trim());
 
-  // Add attachments if provided
-  if (attachmentPaths && attachmentPaths.length > 0) {
+  if (attachmentLinks && attachmentLinks.length > 0) {
     contentLines.push("");
-    for (const attachmentPath of attachmentPaths) {
-      // Use standard markdown image syntax for local attachments
-      contentLines.push(`![[${attachmentPath}]]`);
+    for (const link of attachmentLinks) {
+      contentLines.push(link);
     }
   }
 
   return contentLines.join("\n");
 }
 
-/**
- * Content that a capture template has already shaped: written as-is (trimmed of
- * trailing blank lines) plus any attachment embeds.
- */
 function formatVerbatimContent(
   content: string,
-  attachmentPaths?: string[],
+  attachmentLinks?: string[],
 ): string {
   const lines = [trimTrailingNewlines(content)];
-  if (attachmentPaths && attachmentPaths.length > 0) {
+  if (attachmentLinks && attachmentLinks.length > 0) {
     lines.push("");
-    for (const attachmentPath of attachmentPaths) {
-      lines.push(`![[${attachmentPath}]]`);
+    for (const link of attachmentLinks) {
+      lines.push(link);
     }
   }
   return lines.join("\n");

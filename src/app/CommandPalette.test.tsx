@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/preact";
 import { CommandPalette, type Command } from "./CommandPalette";
@@ -42,8 +41,6 @@ describe("CommandPalette", () => {
       target: { value: "NEW" },
     });
     const items = getAllByRole("listitem").map((li) => li.textContent);
-    // "New note" and "New folder" match via word-start; "Manage workspace profiles..."
-    // also matches via subsequence (n in Manage, e in Manage, w in workspace)
     expect(items).toContain("New note");
     expect(items).toContain("New folder");
     expect(items).not.toContain("Open Settings");

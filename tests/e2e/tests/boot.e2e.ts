@@ -20,11 +20,9 @@ test("boots into the saved workspace and lists its notes", async ({ app }) => {
   await expect(
     page.locator(`[data-tree-path="${abs("empty-folder")}"]`),
   ).toBeVisible();
-  // Nothing is open yet: the empty state shows, not an editor.
-  await expect(page.locator(".editor-empty")).toBeVisible();
+  await expect(page.locator(".workspace-home")).toBeVisible();
   await expect(page.locator(".cm-content")).toHaveCount(0);
 
-  // The app asked the native side for the workspace, not some other root.
   const listings = await app.calls("list_dir");
   expect(listings.length).toBeGreaterThan(0);
   expect(listings.every((c) => c.args.workspaceRoot === "/e2e/notes")).toBe(
@@ -49,4 +47,24 @@ test("primary navigation switches between sidebar views", async ({ app }) => {
   await expect(page.getByRole("tree", { name: "File tree" })).toHaveCount(0);
   await nav.getByRole("button", { name: "Files" }).click();
   await expect(page.getByRole("tree", { name: "File tree" })).toBeVisible();
+});
+
+test("a missing suggested note leaves home usable", async ({ app }) => {
+  const { page } = app;
+  await page.goto("/");
+  const home = page.locator(".workspace-home");
+  const suggestion = home.getByRole("button", { name: /welcome/i });
+  await expect(suggestion).toBeVisible();
+  expect(
+    await page.evaluate(
+      (path) => window.__e2eBridge.removeFile(path),
+      abs("welcome.md"),
+    ),
+  ).toBe(true);
+  await suggestion.click();
+  await expect(home.getByRole("alert")).toContainText(
+    'Couldn\'t open "welcome.md"',
+  );
+  await home.getByRole("button", { name: /plan/i }).click();
+  await expect(page.locator(".cm-content")).toContainText("Project Plan");
 });

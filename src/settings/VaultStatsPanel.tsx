@@ -17,11 +17,6 @@ interface VaultStatsPanelProps {
   loadStats?: WorkspaceStatsLoader;
 }
 
-// A null timestamp means two different things depending on whether there are
-// any notes at all: genuinely no notes (accurate on every platform), or notes
-// exist but this platform's stats implementation doesn't report per-file
-// dates (Android's SAF-backed getWorkspaceStats always returns null here,
-// even with hundreds of real notes present, see ROADMAP.md).
 function formatDate(timestamp: number | null, noteCount: number): string {
   if (timestamp === null)
     return noteCount === 0 ? t("vault.noNotes") : t("vault.notAvailable");

@@ -1,61 +1,19 @@
-/**
- * Shared Markdown heading scanner, the first piece of the structural
- * scanner infrastructure described in spec/README.md. F06 (note outline)
- * is its first consumer; F04's real link/normalization work is expected
- * to reconcile `normalizeHeadingKey` with its own deterministic
- * normalization contract (spec/f04-heading-block-links-embeds.md section
- * 6.2) once that lands, since only one heading normalizer may exist.
- *
- * This is a Phase 1 slice (spec/f06-note-outline-heading-breadcrumbs.md
- * section 20): it recognizes ATX and setext headings at the top level of
- * a document (not inside blockquotes or list items), skips fenced code
- * blocks and block-level HTML comments, and does not attempt full
- * CommonMark block parsing. Both known limitations are covered by tests
- * so a gap never regresses silently.
- */
-
 export interface HeadingRecord {
-  /** Deterministic, case-folded, whitespace-collapsed heading text used
-   * to detect duplicates. See normalizeHeadingKey. */
   key: string;
-  /** 1-based count of this exact key seen so far in the document, in
-   * source order. The first occurrence of a key is 1. */
   occurrence: number;
-  /** Optional explicit block ID attached to this heading. */
   blockId?: { id: string; idFrom: number; idTo: number };
   level: 1 | 2 | 3 | 4 | 5 | 6;
-  /** The heading's visible text with inline Markdown formatting removed,
-   * but not case-folded or whitespace-collapsed beyond trimming. */
   rawText: string;
-  /** rawText with internal whitespace runs collapsed to one space. What
-   * the outline and breadcrumbs display. */
   displayText: string;
-  /** Absolute character offsets in the source document spanning the
-   * heading's own markup (its whole line for ATX; both the text and
-   * underline lines for setext). */
   sourceFrom: number;
   sourceTo: number;
-  /** Absolute character offsets spanning just the heading's visible text
-   * in the source (excluding leading hashes/whitespace and, for ATX, an
-   * optional closing hash sequence). Used to reveal the heading exactly
-   * without selecting its markup. */
   contentFrom: number;
   contentTo: number;
-  /** 1-based line number and column of the start of the heading's own
-   * markup (sourceFrom). */
   line: number;
   column: number;
-  /** Absolute character offsets spanning this heading's whole section:
-   * from sourceFrom through the character before the next heading whose
-   * level is less than or equal to this one, or the end of the document. */
   sectionFrom: number;
   sectionTo: number;
-  /** Index into the returned array of this heading's nearest heading
-   * ancestor (the nearest preceding heading with a strictly lower
-   * level), or undefined for a heading with no such ancestor. */
   parentIndex?: number;
-  /** Indexes into the returned array of this heading's direct heading
-   * children, in source order. */
   childIndexes: number[];
 }
 
@@ -99,11 +57,6 @@ function splitLines(content: string): LineInfo[] {
 }
 
 const FENCE_RE = /^ {0,3}(`{3,}|~{3,})/;
-// A block-level HTML comment must *begin* the line (after up to 3 spaces
-// of indentation, the same allowance FENCE_RE above uses); CommonMark's
-// end condition for this HTML block type is "the line contains `-->`",
-// asymmetric with its own start condition, so only the start check below
-// needs the anchored form.
 const COMMENT_START_RE = /^ {0,3}<!--/;
 const ATX_OPEN_RE = /^ {0,3}(#{1,6})/;
 const SETEXT_RE = /^ {0,3}(=+|-+)[ \t]*$/;
@@ -146,14 +99,6 @@ function decodeEntitiesAndEscapes(text: string): string {
     );
 }
 
-/**
- * Strips inline Markdown formatting from heading text, leaving the
- * visible reading text behind. Not a full CommonMark inline parser: it
- * handles the constructs realistically found in heading text (emphasis,
- * inline code, links, images, wikilinks, strikethrough, escapes, and the
- * common HTML entities), applied in an order where already-unwrapped
- * link/code text can still have surrounding emphasis stripped.
- */
 export function stripInlineMarkdownFormatting(text: string): string {
   let result = decodeEntitiesAndEscapes(text);
   result = result.replace(
@@ -179,11 +124,6 @@ export function stripInlineMarkdownFormatting(text: string): string {
   return result;
 }
 
-/**
- * Deterministic key used to detect duplicate headings: trims, collapses
- * internal whitespace, and case-folds the display text. Provisional
- * pending F04's own normalization (see this file's header comment).
- */
 export function normalizeHeadingKey(displayText: string): string {
   return displayText.trim().replace(/\s+/g, " ").toLowerCase();
 }
@@ -284,16 +224,9 @@ function trySetextLevel(underline: LineInfo): 1 | 2 | null {
   return match[1][0] === "=" ? 1 : 2;
 }
 
-/** Scans a Markdown document for ATX and setext headings at the top
- * level (not inside blockquotes or list items), skipping fenced code
- * blocks and block-level HTML comments, and returns them in source
- * order with hierarchy and section ranges resolved. */
 export function scanHeadings(content: string): HeadingRecord[] {
   const lines = splitLines(content);
   const raw: RawHeading[] = [];
-  // Line indices already claimed by a heading (an ATX line, or a setext
-  // heading's text/underline lines), so neither can be reinterpreted as
-  // part of a different heading.
   const consumedLines = new Set<number>();
 
   let inFence = false;

@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   act,
@@ -11,6 +10,7 @@ import { effect, signal } from "@preact/signals";
 import { DEFAULT_WORKSPACE_SETTINGS } from "../settings/workspaceSettings";
 import { scanTasks, type TaskRecord } from "../markdown/tasks";
 import { captureSheetOpen } from "./CaptureSheet";
+import { confirmRequest } from "./confirmDialog";
 import {
   pendingCapturesStore,
   addPendingCapture,
@@ -67,6 +67,7 @@ vi.mock("../settings/store", () => {
 });
 
 const {
+  writeWorkspaceTextFile,
   readTextFile,
   writeTextFile,
   takePendingExternalFile,
@@ -74,6 +75,7 @@ const {
   takePendingQuickCapture,
   quickCaptureLaunchListeners,
 } = vi.hoisted(() => ({
+  writeWorkspaceTextFile: vi.fn(async () => {}),
   readTextFile: vi.fn<(path: string) => Promise<string>>(() =>
     Promise.resolve(""),
   ),
@@ -93,7 +95,9 @@ const {
 
 vi.mock("../workspace/tauriBridge", () => ({
   readTextFile,
+  isNativePlatform: () => false,
   writeTextFile,
+  writeWorkspaceTextFile,
   pickWorkspaceFolder: vi.fn(),
   restoreWorkspaceAccess: vi.fn(),
   listDir: vi.fn(async () => []),
@@ -157,11 +161,6 @@ vi.mock("../workspace/fileTreeStore", () => ({
   resetWorkspaceTree: vi.fn(),
   selectedDir: signal<string | null>(null),
   deleteEntry,
-  // Same real, pure implementation as fileTreeStore.ts's own -- this is
-  // pure path-string arithmetic, not a workspace/bridge call, so there is
-  // no fake to keep in sync and no reason to diverge from the real logic
-  // the Document Header overflow menu's "Copy Relative Path" action (and
-  // FileContextMenu.tsx, elsewhere) actually calls at runtime.
   relativePath: (rootPath: string, path: string): string =>
     path.startsWith(rootPath)
       ? path.slice(rootPath.length).replace(/^\//, "")
@@ -188,7 +187,10 @@ vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
   writeText: writeClipboardText,
 }));
 
-const { pickMarkdownFileToOpen } = vi.hoisted(() => ({
+const { pickMarkdownFileToOpen, openExternalFileFolder } = vi.hoisted(() => ({
+  openExternalFileFolder: vi.fn<(path: string) => Promise<string>>(
+    async (path) => path.slice(0, path.lastIndexOf("/")),
+  ),
   pickMarkdownFileToOpen: vi.fn<
     () => Promise<{ path: string; content: string } | null>
   >(async () => null),
@@ -197,6 +199,7 @@ const { pickMarkdownFileToOpen } = vi.hoisted(() => ({
 vi.mock("../workspace/tauriBridgeImpl", () => ({
   exportTextFileViaDialog: vi.fn(),
   pickMarkdownFileToOpen,
+  openExternalFileFolder,
 }));
 
 vi.mock("../workspace/Sidebar", () => ({
@@ -209,9 +212,6 @@ vi.mock("../workspace/Sidebar", () => ({
       <button onClick={() => onOpenFile("/vault/note.md", "note.md")}>
         Open mock note
       </button>
-      {/* Two independently addressable notes, used by the N-002
-          stale-file-open-completion tests below to control two
-          concurrent handleOpenFile calls' read order independently. */}
       <button onClick={() => onOpenFile("/vault/a.md", "a.md")}>
         Open mock note A
       </button>
@@ -238,9 +238,6 @@ vi.mock("../editor/MarkdownEditor", () => ({
         value={value}
         onInput={(e) => onChange((e.target as HTMLTextAreaElement).value)}
       />
-      {/* Stands in for a real CodeMirror cursor/keyboard action (App.test.tsx
-          mocks MarkdownEditor wholesale, so there is no real editor to move a
-          cursor in); used by the Split-mode breadcrumb authority test below. */}
       <button
         data-testid="mock-editor-cursor-move"
         onClick={() => onCursorChange?.(0)}
@@ -577,7 +574,6 @@ describe("App: keyboard shortcuts", () => {
     const decreaseBtn = getByRole("button", { name: "Decrease font size" });
     fireEvent.click(decreaseBtn);
     await Promise.resolve();
-    // Should not call updateWorkspaceSettings since 12 - 1 would be 11 < MIN
     expect(updateWorkspaceSettingsSpy).not.toHaveBeenLastCalledWith({
       fontSize: 11,
     });
@@ -592,7 +588,6 @@ describe("App: keyboard shortcuts", () => {
     const increaseBtn = getByRole("button", { name: "Increase font size" });
     fireEvent.click(increaseBtn);
     await Promise.resolve();
-    // Should not call updateWorkspaceSettings since 24 + 1 would be 25 > MAX
     expect(updateWorkspaceSettingsSpy).not.toHaveBeenLastCalledWith({
       fontSize: 25,
     });
@@ -635,9 +630,6 @@ describe("App: Split-mode breadcrumb authority (spec section 7.5)", () => {
     openOrFocusTab("/vault/note.md", "note.md", "# One\n\n## Two", "text");
     const { getByRole, container } = render(<App />);
 
-    // The App.test.tsx MarkdownEditor mock, unlike the real editor, never
-    // reports a cursor position on mount; drive its stand-in button once
-    // first so cursorPos is populated the same way it would be for real.
     fireEvent.click(
       container.querySelector('[data-testid="mock-editor-cursor-move"]')!,
     );
@@ -684,9 +676,6 @@ describe("App: Split-mode breadcrumb authority (spec section 7.5)", () => {
 describe("App: breadcrumb navigation announcements (spec section 15.2)", () => {
   it("announces the destination heading and line when a breadcrumb segment is clicked", () => {
     viewMode.value = "split";
-    // The heading starts at offset 0 so the mock editor's cursor stand-in
-    // (which always reports position 0, see the MarkdownEditor mock above)
-    // lands exactly on it, making it the Source-tracked active heading.
     openOrFocusTab(
       "/vault/note.md",
       "note.md",
@@ -886,7 +875,6 @@ describe("App: N-002 stale file-open completions", () => {
       await Promise.resolve();
     });
 
-    // B (the newer selection) resolves first...
     await act(async () => {
       pending["/vault/b.md"].resolve("b content");
       await Promise.resolve();
@@ -894,8 +882,6 @@ describe("App: N-002 stale file-open completions", () => {
     });
     expect(activeTabPath.value).toBe("/vault/b.md");
 
-    // ...then A's older read finally resolves too. A must not override
-    // B, and must not even open a background tab for itself.
     await act(async () => {
       pending["/vault/a.md"].resolve("a content");
       await Promise.resolve();
@@ -922,9 +908,6 @@ describe("App: N-002 stale file-open completions", () => {
       await Promise.resolve();
     });
 
-    // A real workspace switch (setWorkspacePath) runs its steps through
-    // this same shared workspaceTransitions coordinator; simulate one
-    // starting while A's read is still in flight.
     await act(async () => {
       await workspaceTransitions.run({
         prepareOutgoing: async () => {},
@@ -974,8 +957,6 @@ describe("App: N-002 stale file-open completions", () => {
     });
     expect(activeTabPath.value).toBe("/vault/b.md");
 
-    // A's own read, already stale, fails. This must not throw or reject
-    // unhandled, and must not disturb the already-current B tab.
     await expect(
       act(async () => {
         pending["/vault/a.md"].reject(new Error("boom"));
@@ -1015,6 +996,79 @@ describe("App: Collections gated by collectionsEnabled, off by default (2026-09-
   });
 });
 
+describe("App: one signal subscription per mounted App", () => {
+  async function rerenderRepeatedly() {
+    for (let i = 0; i < 6; i++) {
+      await act(() => {
+        linkIndexBuilding.value = !linkIndexBuilding.value;
+      });
+    }
+  }
+
+  function readsOf(path: string): number {
+    return readTextFile.mock.calls.filter(([read]) => read === path).length;
+  }
+
+  it.each([
+    ["Bookmarks", "bookmarks"],
+    ["Open Collections", "collections"],
+  ])(
+    "loads once per workspace change after re-renders: %s",
+    async (label, file) => {
+      Object.defineProperty(window, "innerWidth", {
+        configurable: true,
+        value: 1200,
+      });
+      workspacePath.value = "/vault";
+      workspaceSettings.value = {
+        ...DEFAULT_WORKSPACE_SETTINGS,
+        collectionsEnabled: true,
+      };
+      const view = render(<App />);
+      await act(() => {
+        fireEvent.click(view.getByLabelText(label));
+      });
+      await rerenderRepeatedly();
+      readTextFile.mockClear();
+
+      await act(() => {
+        workspacePath.value = "/other";
+      });
+
+      expect(readsOf(`/other/.leotheca/${file}.json`)).toBe(1);
+      await act(() => {
+        fireEvent.click(view.getByLabelText(label));
+      });
+    },
+  );
+
+  it("applies the accent color once per change and stops after unmount", async () => {
+    workspacePath.value = "/vault";
+    const view = render(<App />);
+    await rerenderRepeatedly();
+    const setAttribute = vi.spyOn(document.documentElement, "setAttribute");
+    const accentWrites = () =>
+      setAttribute.mock.calls.filter(([name]) => name === "data-accent").length;
+
+    await act(() => {
+      workspaceSettings.value = {
+        ...workspaceSettings.value,
+        accentColor: "ocean",
+      };
+    });
+    expect(accentWrites()).toBe(1);
+
+    view.unmount();
+    setAttribute.mockClear();
+    workspaceSettings.value = {
+      ...workspaceSettings.value,
+      accentColor: "warm",
+    };
+    expect(accentWrites()).toBe(0);
+    setAttribute.mockRestore();
+  });
+});
+
 describe("App: accent color applies live (2026-09-04 repro)", () => {
   it("updates document.documentElement's data-accent when workspaceSettings.accentColor changes after mount", () => {
     workspacePath.value = "/vault";
@@ -1032,26 +1086,28 @@ describe("App: accent color applies live (2026-09-04 repro)", () => {
 
 describe("App: Tags toolbar button gated by tagsEnabled (2026-09-04)", () => {
   it("shows the Tags toolbar button when tagsEnabled is on (the default)", () => {
-    // Compact width: at Medium+ (the jsdom-default 1024px width otherwise
-    // used here) the Activity Rail now takes over Tags navigation (spec
-    // 13.2's "720px and above"), hiding this toolbar button in favor of
-    // the rail's own -- this test is specifically about the toolbar one.
     Object.defineProperty(window, "innerWidth", {
       configurable: true,
       value: 600,
     });
     workspacePath.value = "/vault";
     const { queryByLabelText } = render(<App />);
+    fireEvent.click(queryByLabelText("More actions")!);
     expect(queryByLabelText("View tags")).toBeTruthy();
   });
 
   it("hides the Tags toolbar button once a workspace has tagsEnabled turned off", () => {
+    Object.defineProperty(window, "innerWidth", {
+      configurable: true,
+      value: 600,
+    });
     workspacePath.value = "/vault";
     workspaceSettings.value = {
       ...DEFAULT_WORKSPACE_SETTINGS,
       tagsEnabled: false,
     };
     const { queryByLabelText } = render(<App />);
+    fireEvent.click(queryByLabelText("More actions")!);
     expect(queryByLabelText("View tags")).toBeNull();
   });
 });
@@ -1114,11 +1170,6 @@ describe("App: Task Hub index stays fresh after an ordinary editor save (2026-09
 
 describe("App: a failed autosave shows a visible error and lets the user retry (maintenance review)", () => {
   it("shows an alert with the failure reason instead of failing silently", async () => {
-    // Compact width: at Medium+ (the jsdom-default 1024px width otherwise
-    // used here) a text note's save error surfaces through the terser
-    // Document Header save-state area instead (spec 13.6), not this
-    // detailed classic bar -- this test is specifically about that bar's
-    // own full message.
     Object.defineProperty(window, "innerWidth", {
       configurable: true,
       value: 600,
@@ -1223,11 +1274,6 @@ describe("App: open-note automation command (Android favorites-list widget)", ()
   });
 
   it("is a silent no-op when no workspace is open", async () => {
-    // settingsLoaded must be true here so the new cold-start guard in the
-    // open-note branch (waitForSettingsLoaded) resolves immediately rather
-    // than holding the command; this test exercises the genuine
-    // "settings loaded, but no workspace was ever opened" case, which is
-    // still a silent no-op.
     settingsLoaded.value = true;
     workspacePath.value = null;
     render(<App />);
@@ -1298,11 +1344,6 @@ describe("App: open-favorites automation command (Android favorites widget)", ()
     };
     const { getByText, queryByLabelText } = render(<App />);
 
-    // Simulate taskHubOpen and collectionsOpen being active (as if the user
-    // had the Task Hub or Collections panel open in the sidebar). We do this
-    // by triggering the command while those panels are active. Since the
-    // open-favorites command should clear them and show BookmarksPanel, we
-    // check that "No bookmarks yet." appears (BookmarksPanel's empty state).
     await act(async () => {
       openUrlListeners.at(-1)?.(["leotheca://open-favorites"]);
       await Promise.resolve();
@@ -1310,9 +1351,6 @@ describe("App: open-favorites automation command (Android favorites widget)", ()
 
     expect(getByText("No bookmarks yet.")).toBeTruthy();
 
-    // Reset bookmarksOpen so it doesn't leak into subsequent tests and
-    // trigger the loadBookmarks effect (see the ensureFilesActive pattern
-    // used elsewhere in this file for the same class of leak).
     await act(async () => {
       const btn =
         queryByLabelText("View bookmarks") ?? queryByLabelText("Bookmarks");
@@ -1324,14 +1362,6 @@ describe("App: open-favorites automation command (Android favorites widget)", ()
 
 describe("App: open-note automation command (Android favorites-list widget cold start)", () => {
   it("opens the note once settings finish loading, instead of silently dropping a command that raced ahead of them", async () => {
-    // Simulates the real cold-start race: CapacitorApp.getLaunchUrl()
-    // resolves and dispatches this command before initSettings's own
-    // async chain (file reads, SAF access) has restored workspacePath.
-    // Before the fix, the open-note branch checked workspacePath.value
-    // immediately and silently no-opped, even though the workspace was
-    // about to become available a moment later. The fix awaits
-    // waitForSettingsLoaded() first (mirroring the new-note branch),
-    // holding the command until the workspace is actually restored.
     initSettings.mockReturnValueOnce(new Promise<void>(() => {}));
     readTextFile.mockResolvedValueOnce("note content");
     render(<App />);
@@ -1344,8 +1374,6 @@ describe("App: open-note automation command (Android favorites-list widget cold 
       await Promise.resolve();
     });
 
-    // Settings are still "loading" (initSettings's promise never
-    // resolved): the command must be held, not dropped.
     expect(readTextFile).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -1354,7 +1382,6 @@ describe("App: open-note automation command (Android favorites-list widget cold 
       for (let i = 0; i < 6; i++) await Promise.resolve();
     });
 
-    // The held command now resolves: the note is read and opened.
     expect(readTextFile).toHaveBeenCalledWith("/vault/note.md");
   });
 
@@ -1379,11 +1406,16 @@ describe("App: open-note automation command (Android favorites-list widget cold 
   });
 });
 
+async function answerConfirm(confirmed: boolean): Promise<void> {
+  await act(async () => {
+    confirmRequest.value?.resolve(confirmed);
+    confirmRequest.value = null;
+    for (let i = 0; i < 6; i++) await Promise.resolve();
+  });
+}
+
 describe("App: new-note automation command (Android home-screen widget cold start)", () => {
   it("creates the note once settings finish loading, instead of silently dropping a command that raced ahead of them", async () => {
-    // Simulates the real cold-start race: CapacitorApp.getLaunchUrl()
-    // resolves and dispatches this command before initSettings's own
-    // async chain (file reads, SAF access) has restored workspacePath.
     initSettings.mockReturnValueOnce(new Promise<void>(() => {}));
     createNoteQuick.mockResolvedValueOnce({
       path: "/vault/Untitled.md",
@@ -1397,8 +1429,6 @@ describe("App: new-note automation command (Android home-screen widget cold star
       await Promise.resolve();
     });
 
-    // Settings are still "loading" (initSettings's promise never
-    // resolved): the command must be held, not dropped.
     expect(createNoteQuick).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -1406,14 +1436,9 @@ describe("App: new-note automation command (Android home-screen widget cold star
       settingsLoaded.value = true;
       for (let i = 0; i < 6; i++) await Promise.resolve();
     });
+    await answerConfirm(true);
 
     expect(createNoteQuick).toHaveBeenCalledWith("/vault", "");
-    // handleOpenFile's own read confirms the created note was actually
-    // opened, not just created (activeTabPath itself isn't asserted here:
-    // it depends on fileOpenAuthority.ts's module-level generation counter,
-    // which is shared and unreset across this whole test file, so it isn't
-    // a reliable per-test signal; "open-note"'s own tests above already
-    // cover that focus behavior in isolation).
     expect(readTextFile).toHaveBeenCalledWith("/vault/Untitled.md");
   });
 
@@ -1446,7 +1471,6 @@ describe("App: Quick Capture launched from the OS (rm-9a637eae859ce76e)", () => 
       await Promise.resolve();
       await Promise.resolve();
     });
-    // Held, not queued and not opened, while settings are loading.
     expect(captureSheetOpen.value).toBe(false);
     expect(pendingCapturesStore.value).toHaveLength(0);
 
@@ -1454,7 +1478,6 @@ describe("App: Quick Capture launched from the OS (rm-9a637eae859ce76e)", () => 
       workspacePath.value = "/vault";
       settingsLoaded.value = true;
       for (let i = 0; i < 8; i++) await Promise.resolve();
-      // the capture branch lazy-imports its modules
       await new Promise((r) => setTimeout(r, 30));
     });
 
@@ -1474,7 +1497,6 @@ describe("App: Quick Capture launched from the OS (rm-9a637eae859ce76e)", () => 
     await act(async () => {
       settingsLoaded.value = true;
       for (let i = 0; i < 8; i++) await Promise.resolve();
-      // the capture branch lazy-imports its modules
       await new Promise((r) => setTimeout(r, 30));
     });
 
@@ -1555,8 +1577,6 @@ describe("App: OS file-association external file open (ROADMAP.md desktop-only f
     });
 
     expect(activeTabPath.value).toBe("/vault/note.md");
-    // An in-workspace target goes through the ordinary contained read, not
-    // the already-delivered event payload's own content.
     expect(readTextFile).toHaveBeenCalledWith("/vault/note.md");
   });
 
@@ -1576,15 +1596,7 @@ describe("App: OS file-association external file open (ROADMAP.md desktop-only f
     await findByText("external content");
     expect(getByText("/elsewhere/other.md")).toBeTruthy();
     expect(getByText(/Opened from outside your workspace/)).toBeTruthy();
-    // Never routed through the workspace tab machinery: no tab opens for it.
     expect(activeTabPath.value).not.toBe("/elsewhere/other.md");
-    // Regression proof for the fix this test file documents: `readTextFile`
-    // maps to the Rust `read_text_file` command, which is scoped to the
-    // active workspace root and the app config directory only (2026-09-22
-    // security review) and rejects everything else -- so a real path
-    // outside every known root, exactly this scenario, could never be
-    // fetched through it. The event now carries the content Rust already
-    // read directly, so this path never calls `readTextFile` at all.
     expect(readTextFile).not.toHaveBeenCalled();
   });
 
@@ -1692,6 +1704,9 @@ describe("App: OS file-association external file open (ROADMAP.md desktop-only f
       await Promise.resolve();
     });
 
+    expect(openExternalFileFolder).toHaveBeenCalledWith(
+      "/elsewhere/notes/other.md",
+    );
     expect(addWorkspaceFromPathSpy).toHaveBeenCalledWith("/elsewhere/notes");
     expect(queryByText("external content")).toBeNull();
   });
@@ -1721,15 +1736,10 @@ describe("App: OS file-association external file open (ROADMAP.md desktop-only f
     });
 
     expect(addWorkspaceFromPathSpy).toHaveBeenCalledWith("/elsewhere/notes");
-    // The scratch view stays open (unlike the success case above) with the
-    // failure surfaced, rather than silently reverting to its normal state
-    // with no indication anything went wrong.
     expect(queryByText("external content")).toBeTruthy();
     expect(getByText("permission denied")).toBeTruthy();
     expect(getByText("Open containing folder as a workspace")).toBeTruthy();
 
-    // A second attempt clears the stale error rather than leaving it stuck
-    // once the underlying problem is fixed.
     addWorkspaceFromPathSpy.mockResolvedValueOnce(undefined);
     await act(async () => {
       fireEvent.click(getByText("Open containing folder as a workspace"));
@@ -1778,8 +1788,6 @@ describe("App: 'Open file from outside the vault...' in-app command (ROADMAP.md 
 
     expect(pickMarkdownFileToOpen).toHaveBeenCalledTimes(1);
     expect(activeTabPath.value).toBe("/vault/note.md");
-    // An in-workspace target goes through the ordinary contained read, not
-    // the picker's own delivered content.
     expect(readTextFile).toHaveBeenCalledWith("/vault/note.md");
   });
 
@@ -1796,12 +1804,6 @@ describe("App: 'Open file from outside the vault...' in-app command (ROADMAP.md 
     await findByText("external content");
     expect(getByText("/elsewhere/other.md")).toBeTruthy();
     expect(activeTabPath.value).not.toBe("/elsewhere/other.md");
-    // Regression proof: `pickMarkdownFileToOpen` now reads through the
-    // native `pick_and_read_external_markdown_file` Rust command in the
-    // same call that shows the dialog, rather than returning a bare path
-    // for a second call to `readTextFile` -- which maps to the
-    // workspace/config-dir-scoped `read_text_file` command and would
-    // reject a real path outside the workspace like this one.
     expect(readTextFile).not.toHaveBeenCalled();
   });
 
@@ -1820,11 +1822,6 @@ describe("App: 'Open file from outside the vault...' in-app command (ROADMAP.md 
 
 describe("App: pending captures require explicit review before writing (spec F05-FR-03)", () => {
   it("does not auto-commit a queued deep-link capture just because a workspace becomes available", async () => {
-    // Simulates an external deep link received while no workspace was open:
-    // queueCaptureIfNoWorkspace stages it in pendingCapturesStore with
-    // status "pending", awaiting explicit review/commit through
-    // PendingCapturesPanel or the Capture Sheet. Merely opening a
-    // workspace afterwards must never silently write it to disk.
     addPendingCapture({
       source: "deep-link",
       text: "Secret draft captured before any workspace was open",
@@ -1841,10 +1838,6 @@ describe("App: pending captures require explicit review before writing (spec F05
       await new Promise((r) => setTimeout(r, 50));
     });
 
-    // Asserted by content rather than call count: this suite's shared
-    // writeTextFile spy can also observe unrelated delayed writes from
-    // other tests' autosave timers landing in this window, which is not
-    // what this regression is about.
     expect(writeTextFile).not.toHaveBeenCalledWith(
       expect.anything(),
       expect.stringContaining(
@@ -1930,7 +1923,6 @@ describe("App: F07 Phase 3 split pane", () => {
     fireEvent.click(
       getByRole("button", { name: "Move active tab to the other group" }),
     );
-    // "/vault/b.md" (the active tab at split time) is now secondary's only tab.
 
     const secondary = container.querySelector(
       ".secondary-group",
@@ -1941,7 +1933,7 @@ describe("App: F07 Phase 3 split pane", () => {
     fireEvent.click(previewButton);
 
     expect(editorLayout.value.groups.secondary?.viewMode).toBe("preview");
-    expect(editorLayout.value.groups.primary.viewMode).toBe("source"); // untouched
+    expect(editorLayout.value.groups.primary.viewMode).toBe("source");
   });
 
   it("'Move current tab here' in the secondary empty state moves primary's active tab there", () => {
@@ -1950,8 +1942,6 @@ describe("App: F07 Phase 3 split pane", () => {
     const { container, getByRole, getByText } = render(<App />);
 
     fireEvent.click(getByRole("button", { name: "Split right" }));
-    // Split right with no target leaves an empty secondary and primary active;
-    // its own empty-state button exercises the same move, from inside the pane.
     fireEvent.click(getByText("Move current tab here"));
 
     expect(openTabs.value).toEqual([]);
@@ -1975,9 +1965,6 @@ describe("App: F07 Phase 3 close blocks on an unresolved save error", () => {
     );
     expect(secondaryOpenTabs.value.map((t) => t.path)).toEqual(["/vault/a.md"]);
 
-    // Simulate a failed save on the note now sitting in the secondary
-    // group: openDocuments is the canonical, group-agnostic source of
-    // truth secondaryOpenTabs derives from.
     openDocuments.value = openDocuments.value.map((d) =>
       d.path === "/vault/a.md" ? { ...d, saveError: "disk full" } : d,
     );
@@ -1985,7 +1972,7 @@ describe("App: F07 Phase 3 close blocks on an unresolved save error", () => {
     fireEvent.click(getByRole("button", { name: "Close reference group" }));
 
     expect(alertSpy).toHaveBeenCalledWith(expect.stringContaining("a.md"));
-    expect(editorLayout.value.splitEnabled).toBe(true); // still open, not closed
+    expect(editorLayout.value.splitEnabled).toBe(true);
     expect(secondaryOpenTabs.value.map((t) => t.path)).toEqual(["/vault/a.md"]);
 
     openDocuments.value = openDocuments.value.map((d) =>
@@ -2085,10 +2072,6 @@ describe("App: F07 Phase 5 -- Ctrl/Cmd-click opens a wikilink in the other group
       await Promise.resolve();
     });
 
-    // Regression: openInOtherGroup used to leave compactVisibleGroupId
-    // pointed at primary, so the note it just opened into secondary was
-    // invisible at a narrow width until the user manually tapped the
-    // switcher.
     expect(editorLayout.value.compactVisibleGroupId).toBe("secondary");
     expect(container.querySelector(".secondary-group")).toBeTruthy();
     expect(
@@ -2097,11 +2080,6 @@ describe("App: F07 Phase 5 -- Ctrl/Cmd-click opens a wikilink in the other group
   });
 
   it("targets primary for an image link Ctrl/Cmd-clicked in the secondary pane while primary is still the active group (regression)", async () => {
-    // The image branch of handleOpenFile calls openInOtherGroup with no
-    // await in between (unlike the text-note branch, which awaits
-    // readTextFile first), so it's the one that actually reproduces this
-    // bug: resolving "other" from the global activeGroupId instead of
-    // the clicked-in pane's own note.
     linkIndex.value = {
       ...emptyLinkIndex(),
       pathsByNoteName: new Map([["photo", ["/vault/photo.png"]]]),
@@ -2114,10 +2092,6 @@ describe("App: F07 Phase 5 -- Ctrl/Cmd-click opens a wikilink in the other group
       "See [[Photo]] over there.",
       "text",
     );
-    // Realistic sequence this regression needs: the user opened a
-    // reference note into secondary, then went back to working in
-    // primary -- activeGroupId is "primary" again by the time they
-    // Ctrl/Cmd-click a link inside the secondary pane they're reading.
     focusGroup("primary");
     const { container } = render(<App />);
 
@@ -2185,6 +2159,7 @@ describe("App: F07 Phase 4 -- compact layout and group switching", () => {
     });
     const { container, getByRole } = render(<App />);
 
+    fireEvent.click(getByRole("button", { name: "More actions" }));
     fireEvent.click(getByRole("button", { name: "Split right" }));
     const activeGroupBefore = editorLayout.value.activeGroupId;
     expect(editorLayout.value.compactVisibleGroupId).toBe("primary");
@@ -2227,14 +2202,6 @@ describe("App: F07 Phase 4 -- compact layout and group switching", () => {
   });
 });
 
-/** sidebarOpen/bookmarksOpen/etc. are module-level signals internal to
- * App.tsx (not exported, and not reset by this file's own afterEach,
- * which -- like every other pre-existing test here -- never needed to
- * know their value directly). Selecting Files is idempotent from any
- * starting destination except when Files is already exclusively active,
- * where it closes the panel instead, so one conditional click reaches a
- * known baseline regardless of what an earlier test in this file left
- * behind. */
 function ensureFilesActive(
   getByLabelText: (text: string) => HTMLElement,
 ): void {
@@ -2243,13 +2210,6 @@ function ensureFilesActive(
   }
 }
 
-/** Same reasoning as ensureFilesActive above: inspectorOpen is another
- * not-exported, not-reset-by-afterEach module-level signal internal to
- * App.tsx, this time toggled by the Document Header's own Inspector
- * button (only present with a text note open). DOM-checked and closed
- * via a real click rather than assumed, so a leftover open Inspector from
- * an earlier test in this file can't flip a later test's own toggle
- * click the wrong way. */
 function ensureInspectorClosed(
   container: Element,
   getByLabelText: (text: string) => HTMLElement,
@@ -2274,10 +2234,6 @@ describe("App: UX-01 Activity Rail (Medium+ layout)", () => {
     expect(getByLabelText("Tags")).toBeTruthy();
     expect(getByLabelText("Graph view")).toBeTruthy();
     expect(getByLabelText("Settings")).toBeTruthy();
-    // The toolbar's own versions of these five are now hidden, not
-    // duplicated (aria-label collisions would otherwise make getByLabelText
-    // above ambiguous, and did fail loudly during development of this
-    // feature until the toolbar-side buttons were actually hidden).
     expect(queryByLabelText("Toggle file browser")).toBeNull();
     expect(queryByLabelText("View bookmarks")).toBeNull();
     expect(queryByLabelText("View tags")).toBeNull();
@@ -2293,6 +2249,8 @@ describe("App: UX-01 Activity Rail (Medium+ layout)", () => {
 
     expect(container.querySelector(".activity-rail")).toBeNull();
     expect(getByLabelText("Toggle file browser")).toBeTruthy();
+    expect(queryByLabelText("View bookmarks")).toBeNull();
+    fireEvent.click(getByLabelText("More actions"));
     expect(getByLabelText("View bookmarks")).toBeTruthy();
     expect(getByLabelText("View tags")).toBeTruthy();
     expect(queryByLabelText("Files")).toBeNull();
@@ -2347,10 +2305,6 @@ describe("App: UX-01 Activity Rail (Medium+ layout)", () => {
 
     fireEvent.click(getByLabelText("Bookmarks"));
 
-    // No bookmarks are seeded in this test, so BookmarksPanel renders its
-    // own empty state rather than a populated .bookmarks-list -- its text
-    // is still an unambiguous signal that BookmarksPanel, not the file
-    // tree, is what the Navigation Panel is now showing.
     expect(getByText("No bookmarks yet.")).toBeTruthy();
     expect(getByLabelText("Bookmarks").getAttribute("aria-current")).toBe(
       "true",
@@ -2484,9 +2438,6 @@ describe("App: UX-01 Document Header (Medium+ layout)", () => {
     expect(container.querySelector(".document-header-title")?.textContent).toBe(
       "a.md",
     );
-    // Exactly one Source/Split/Preview switch should exist (inside the
-    // header, now DocumentHeader's SegmentedControl), not a second copy
-    // left behind in the toolbar (still the old .view-mode-switch markup).
     expect(container.querySelectorAll(".view-mode-switch").length).toBe(0);
     expect(
       container.querySelector(".document-header .ds-segmented"),
@@ -2503,6 +2454,7 @@ describe("App: UX-01 Document Header (Medium+ layout)", () => {
     const { container } = render(<App />);
 
     expect(container.querySelector(".document-header")).toBeNull();
+    fireEvent.click(container.querySelector(".tools-trigger")!);
     expect(container.querySelectorAll(".view-mode-switch").length).toBe(1);
     expect(container.querySelector(".toolbar .view-mode-switch")).toBeTruthy();
   });
@@ -2661,11 +2613,6 @@ describe("App: UX-01 Document Header (Medium+ layout)", () => {
 
       expect(getByText("Markdown formatting")).toBeTruthy();
 
-      // markdownHelpOpen is a module-level signal App.tsx never exports, so
-      // there is no afterEach hook that can reset it for us: leaving this
-      // dialog open here would leak into every later test in this file
-      // (its own ".ds-dialog" node would then coexist with any dialog a later
-      // test opens, breaking a plain ".ds-dialog" query/waitFor there).
       fireEvent.click(container.querySelector(".modal-close")!);
     });
 
@@ -2745,8 +2692,6 @@ describe("App: UX-01 Document Header (Medium+ layout)", () => {
           expect.stringContaining("disk full"),
         ),
       );
-      // The tab must still be open: a failed delete must not silently
-      // close the note out from under the user.
       expect(container.querySelector(".document-header")).toBeTruthy();
       alertSpy.mockRestore();
     });
@@ -2775,8 +2720,6 @@ describe("App: UX-01 Inspector (Medium+ layout, spec 13.7)", () => {
 
     expect(container.querySelector(".frontmatter-properties")).toBeNull();
     expect(container.querySelector(".backlinks-panel")).toBeNull();
-    // Closed by default -- opening it is the whole point of this test file's
-    // other cases below.
     expect(container.querySelector(".inspector")).toBeNull();
   });
 
@@ -2797,17 +2740,13 @@ describe("App: UX-01 Inspector (Medium+ layout, spec 13.7)", () => {
       "text",
     );
     const { container, getByLabelText } = render(<App />);
-    // sidebarOpen (BacklinksPanel's own ancestor) is another not-reset
-    // module-level signal; a Medium-width test earlier in this file may
-    // have left it closed. Compact width uses the toolbar's own sidebar
-    // toggle, not the rail, so ensureFilesActive doesn't apply here.
+    expect(container.querySelector(".frontmatter-properties")).toBeNull();
+    fireEvent.click(getByLabelText("More actions"));
+    fireEvent.click(getByLabelText("Note details"));
     if (!container.querySelector(".sidebar")) {
       fireEvent.click(getByLabelText("Toggle file browser"));
     }
 
-    // No Document Header (and so no Inspector trigger) exists at Compact
-    // width at all, so a leaked-open inspectorOpen from an earlier test
-    // cannot affect this one the way it could the Medium+ tests below.
     expect(container.querySelector(".frontmatter-properties")).toBeTruthy();
     expect(container.querySelector(".backlinks-panel")).toBeTruthy();
     expect(container.querySelector(".inspector")).toBeNull();
@@ -2987,6 +2926,7 @@ describe("App: read-current-note automation command (leotheca://read-current-not
       openUrlListeners.at(-1)?.(["leotheca://read-current-note"]);
       await Promise.resolve();
     });
+    await answerConfirm(true);
 
     expect(writeClipboardText).toHaveBeenCalledTimes(1);
     expect(writeClipboardText).toHaveBeenCalledWith("hello world");
@@ -2994,7 +2934,6 @@ describe("App: read-current-note automation command (leotheca://read-current-not
 
   it("does not touch the clipboard when the active tab is not a text note", async () => {
     workspacePath.value = "/vault";
-    // A PDF tab is open and active — read-current-note must not copy it.
     openOrFocusTab("/vault/doc.pdf", "doc.pdf", "", "pdf");
     render(<App />);
 
@@ -3041,7 +2980,7 @@ describe("App: a failing quick new note, canvas or drawing is reported, not left
 
   const runPaletteCommand = async (
     getByPlaceholderText: (t: string) => HTMLElement,
-    getByText: (t: string) => HTMLElement,
+    getByText: (t: string, options?: { selector: string }) => HTMLElement,
     query: string,
     label: string,
   ) => {
@@ -3055,7 +2994,9 @@ describe("App: a failing quick new note, canvas or drawing is reported, not left
       target: { value: query },
     });
     await act(async () => {
-      fireEvent.click(getByText(label));
+      fireEvent.click(
+        getByText(label, { selector: ".command-palette-list button" }),
+      );
       await Promise.resolve();
     });
     await flush();
@@ -3150,11 +3091,132 @@ describe("App: a failing quick new note, canvas or drawing is reported, not left
       ]);
     });
     await flush();
+    await answerConfirm(true);
+    await flush();
 
     expect(createNoteQuick).toHaveBeenCalledWith("/vault", "remember this");
     expect(alertSpy).toHaveBeenCalledWith(
       "Couldn't create the new note: disk full",
     );
     expect(unhandled).not.toHaveBeenCalled();
+  });
+});
+
+describe("App: links from outside need a confirmation", () => {
+  const link = (url: string) =>
+    act(async () => {
+      openUrlListeners.at(-1)?.([url]);
+      for (let i = 0; i < 6; i++) await Promise.resolve();
+    });
+
+  beforeEach(() => {
+    workspacePath.value = "/vault";
+    settingsLoaded.value = true;
+    confirmRequest.value = null;
+    createNoteQuick.mockReset();
+    writeClipboardText.mockClear();
+    writeTextFile.mockClear();
+    writeWorkspaceTextFile.mockClear();
+  });
+
+  it("writes no new note until the user confirms", async () => {
+    render(<App />);
+    await link("leotheca://new-note?content=from%20a%20web%20page");
+
+    expect(createNoteQuick).not.toHaveBeenCalled();
+    expect(confirmRequest.value?.message).toContain("from a web page");
+
+    await answerConfirm(false);
+    expect(createNoteQuick).not.toHaveBeenCalled();
+  });
+
+  it("reveals no note content until the user confirms", async () => {
+    openOrFocusTab("/vault/note.md", "note.md", "secret", "text");
+    render(<App />);
+    await link("leotheca://read-current-note");
+
+    expect(writeClipboardText).not.toHaveBeenCalled();
+
+    await answerConfirm(false);
+    expect(writeClipboardText).not.toHaveBeenCalled();
+  });
+
+  it("inserts under a heading only after the user confirms", async () => {
+    readTextFile.mockResolvedValue("# Tasks\n\nold");
+    render(<App />);
+    await link(
+      "leotheca://insert-heading?path=%2Fvault%2Fn.md&heading=Tasks&content=new",
+    );
+
+    expect(writeWorkspaceTextFile).not.toHaveBeenCalledWith(
+      "/vault",
+      "n.md",
+      expect.anything(),
+    );
+
+    await answerConfirm(true);
+    await waitFor(() =>
+      expect(writeWorkspaceTextFile).toHaveBeenCalledWith(
+        "/vault",
+        "n.md",
+        "# Tasks\n\nold\n\nnew",
+      ),
+    );
+  });
+
+  it("refuses to insert outside the workspace without asking", async () => {
+    render(<App />);
+    await link(
+      "leotheca://insert-heading?path=%2Fother%2Fn.md&heading=Tasks&content=new",
+    );
+
+    expect(confirmRequest.value).toBeNull();
+  });
+});
+
+describe("App: closing a tab whose last save failed", () => {
+  const openNote = (path: string, saveError: string | null) => {
+    openOrFocusTab(
+      path,
+      path.slice(path.lastIndexOf("/") + 1),
+      "typed",
+      "text",
+    );
+    openDocuments.value = openDocuments.value.map((d) =>
+      d.path === path ? { ...d, dirty: saveError !== null, saveError } : d,
+    );
+  };
+  const openPaths = () => openTabs.value.map((tab) => tab.path);
+
+  it("asks first and keeps the tab when the user wants to keep it", async () => {
+    workspacePath.value = "/vault";
+    openNote("/vault/a.md", "disk full");
+    const { findByText } = render(<App />);
+
+    fireEvent.keyDown(window, { key: "w", ctrlKey: true });
+    expect(openPaths()).toEqual(["/vault/a.md"]);
+
+    fireEvent.click(await findByText("Keep open"));
+    await act(async () => {});
+    expect(openPaths()).toEqual(["/vault/a.md"]);
+  });
+
+  it("closes the tab after the user confirms", async () => {
+    workspacePath.value = "/vault";
+    openNote("/vault/a.md", "disk full");
+    const { findByText } = render(<App />);
+
+    fireEvent.keyDown(window, { key: "w", ctrlKey: true });
+    fireEvent.click(await findByText("Close without saving"));
+    await waitFor(() => expect(openPaths()).toEqual([]));
+  });
+
+  it("closes a tab without a save error at once", () => {
+    workspacePath.value = "/vault";
+    openNote("/vault/a.md", null);
+    render(<App />);
+
+    fireEvent.keyDown(window, { key: "w", ctrlKey: true });
+    expect(openPaths()).toEqual([]);
   });
 });

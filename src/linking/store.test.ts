@@ -18,9 +18,6 @@ const {
   findMarkdownFiles: vi.fn(),
   readTextFile: vi.fn(),
   writeWorkspaceTextFile: vi.fn(),
-  // Defaults to true (Android/native) so every existing test, written
-  // before platform-specific concurrency existed, keeps exercising the
-  // original 8-way cap without needing its own override.
   isNativePlatform: vi.fn(() => true),
 }));
 
@@ -34,9 +31,6 @@ vi.mock("../workspace/tauriBridge", () => ({
 const CACHE_PATH = "/workspace/.leotheca/link-index-cache.json";
 const CACHE_RELATIVE_PATH = ".leotheca/link-index-cache.json";
 
-/** No cache file exists yet by default — the realistic starting state for
- * a workspace that's never been indexed with this feature before. Tests
- * that want a specific cache file present override this per-call. */
 function rejectCacheLoad() {
   readTextFile.mockImplementation(async (path: string) => {
     if (path === CACHE_PATH) throw new Error("no cache file yet");
@@ -67,6 +61,52 @@ describe("wikilink index", () => {
     ).toEqual(["Note Name", "another note"]);
   });
 
+  it.each([
+    "[[Target|label]]",
+    "[[Target#Heading]]",
+    "[[Target#^block]]",
+    "![[Target#Heading|label]]",
+  ])("counts %s as a backlink of the target", async (link) => {
+    findMarkdownFiles.mockResolvedValue([
+      { name: "Source.md", path: "/workspace/Source.md", isDir: false },
+      { name: "Target.md", path: "/workspace/Target.md", isDir: false },
+    ]);
+    readTextFile.mockImplementation(async (path: string) => {
+      if (path === CACHE_PATH) throw new Error("no cache file yet");
+      return path === "/workspace/Source.md" ? `See ${link}.` : "Body";
+    });
+
+    await rebuildLinkIndex("/workspace");
+
+    expect(linkIndex.value.backlinksByPath.get("/workspace/Target.md")).toEqual(
+      ["/workspace/Source.md"],
+    );
+  });
+
+  it("falls back to literal filenames only when a structured target is missing", async () => {
+    const names = ["Source", "Foo#1", "Bar|2", "Note", "Note#1"];
+    findMarkdownFiles.mockResolvedValue(
+      names.map((name) => ({
+        name: name + ".md",
+        path: "/workspace/" + name + ".md",
+        isDir: false,
+      })),
+    );
+    readTextFile.mockImplementation(async (path: string) => {
+      if (path === CACHE_PATH) throw new Error("no cache");
+      return path.endsWith("Source.md") ? "[[Foo#1]] [[Bar|2]] [[Note#1]]" : "";
+    });
+    await rebuildLinkIndex("/workspace");
+    for (const name of ["Foo#1", "Bar|2", "Note"]) {
+      expect(
+        linkIndex.value.backlinksByPath.get("/workspace/" + name + ".md"),
+      ).toEqual(["/workspace/Source.md"]);
+    }
+    expect(linkIndex.value.backlinksByPath.get("/workspace/Note#1.md")).toEqual(
+      [],
+    );
+  });
+
   it("indexes case-insensitive links and backlinks", async () => {
     findMarkdownFiles.mockResolvedValue([
       { name: "Alpha.md", path: "/workspace/Alpha.md", isDir: false },
@@ -94,7 +134,6 @@ describe("wikilink index", () => {
     findMarkdownFiles.mockResolvedValueOnce([
       { name: "Alpha.md", path: "/workspace/Alpha.md", isDir: false },
     ]);
-    // Call order: the cache-file load happens first, then the note read.
     readTextFile.mockImplementationOnce(async () => {
       throw new Error("no cache file yet");
     });
@@ -166,12 +205,8 @@ describe("wikilink index", () => {
     await expect(rebuildLinkIndex("/workspace")).resolves.toBeUndefined();
 
     expect(linkIndexBuilding.value).toBe(false);
-    // The concurrency cap in rebuildLinkIndex is 8; asserting a looser bound
-    // here so this test isn't coupled to that exact constant, just that it
-    // isn't dispatching all 20 reads at once like Promise.all(...) would.
     expect(maxInFlight).toBeLessThanOrEqual(8);
     expect(maxInFlight).toBeGreaterThan(1);
-    // The other 19 notes still indexed successfully despite the one failure.
     expect(linkIndex.value.backlinksByPath.size).toBe(20);
     expect(linkIndexUnreadablePaths.value).toEqual(["/workspace/note-5.md"]);
   });
@@ -244,9 +279,6 @@ describe("wikilink index", () => {
     expect(linkIndex.value.pathsByNoteName.has("a")).toBe(true);
     const firstBacklinkTargets = [...linkIndex.value.backlinksByPath.keys()];
 
-    // The note's mtime/size changed (so it's no longer a cache hit), but
-    // this time the read itself fails, e.g. a sync tool briefly locked it
-    // mid-write.
     findMarkdownFiles.mockResolvedValue([
       {
         name: "a.md",
@@ -263,20 +295,11 @@ describe("wikilink index", () => {
 
     await expect(rebuildLinkIndex("/workspace")).resolves.toBeUndefined();
     expect(linkIndexUnreadablePaths.value).toEqual(["/workspace/a.md"]);
-    // Still resolvable and still contributing the same backlinks as the
-    // last successful read, not silently emptied out by the failure.
     expect(linkIndex.value.pathsByNoteName.has("a")).toBe(true);
     expect([...linkIndex.value.backlinksByPath.keys()]).toEqual(
       firstBacklinkTargets,
     );
 
-    // A third rebuild where the file becomes readable again (the lock
-    // cleared): the retained cache entry still reflects the last
-    // *confirmed* mtime/size (from the first, successful read), not the
-    // failed attempt's unconfirmed one, so this mismatches the file's
-    // real current mtime/size and triggers a genuine re-read rather than
-    // wrongly trusting stale content paired with an identity nobody ever
-    // actually verified.
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) throw new Error("no cache file yet");
       return "[[c]]";
@@ -327,7 +350,6 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
 
     await rebuildLinkIndex("/workspace");
     expect(readTextFile).not.toHaveBeenCalledWith("/workspace/a.md");
-    // The links extracted the first time are still reflected in the index.
     expect(
       linkIndex.value.backlinksByPath.get("/workspace/a.md"),
     ).toBeDefined();
@@ -345,7 +367,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
 
     await rebuildLinkIndex("/workspace");
     readTextFile.mockClear();
-    mtime = 2000; // note was edited since the last rebuild
+    mtime = 2000;
 
     await rebuildLinkIndex("/workspace");
     expect(readTextFile).toHaveBeenCalledWith("/workspace/a.md");
@@ -384,7 +406,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
   });
 
   it("re-reads a note whose mtime is unchanged but whose size differs, the same-tick-edit case a coarse or colliding mtime alone would hide (audit follow-up F-012)", async () => {
-    let content = "[[b]]"; // 5 bytes
+    let content = "[[b]]";
     findMarkdownFiles.mockImplementation(async () => [
       {
         name: "a.md",
@@ -402,15 +424,13 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     await rebuildLinkIndex("/workspace");
     readTextFile.mockClear();
 
-    // Same mtime as before (a coarse filesystem clock or a same-tick
-    // rewrite), but the content, and therefore the byte size, changed.
-    content = "[[c]][[d]]"; // 10 bytes: mtime alone would have missed this
+    content = "[[c]][[d]]";
     await rebuildLinkIndex("/workspace");
     expect(readTextFile).toHaveBeenCalledWith("/workspace/a.md");
   });
 
   it("still misses a same-mtime, same-size content change, the accepted residual risk mtime-plus-size narrows but does not eliminate (audit follow-up F-012)", async () => {
-    let content = "[[b]]"; // 5 bytes
+    let content = "[[b]]";
     findMarkdownFiles.mockImplementation(async () => [
       {
         name: "a.md",
@@ -428,10 +448,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     await rebuildLinkIndex("/workspace");
     readTextFile.mockClear();
 
-    // Same mtime and same byte length, different content: this exact
-    // pathological case is documented, not silently assumed, as the one
-    // this fix narrows rather than fully closes.
-    content = "[[c]]"; // also 5 bytes
+    content = "[[c]]";
     await rebuildLinkIndex("/workspace");
     expect(readTextFile).not.toHaveBeenCalledWith("/workspace/a.md");
   });
@@ -449,7 +466,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
         return JSON.stringify({
-          version: 8,
+          version: 10,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -462,6 +479,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
               frontmatterProperties: [],
               wikiLinks: [],
               headings: [],
+              markdownTargets: [],
               blocks: [],
             },
           },
@@ -472,9 +490,6 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
 
     await rebuildLinkIndex("/workspace");
 
-    // The only readTextFile call should have been for the cache file
-    // itself — the note's own content was never read, because the
-    // persisted cache already had a matching mtime for it.
     expect(readTextFile).toHaveBeenCalledTimes(1);
     expect(readTextFile).toHaveBeenCalledWith(CACHE_PATH);
   });
@@ -542,13 +557,8 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     ]);
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
-        // aliases is a string, not an array: without a runtime decoder,
-        // the cache-hit path's `cached.aliases.length`/`for...of
-        // cached.aliases` would either misbehave or throw, and a thrown
-        // error inside mapWithConcurrency's worker propagates out of the
-        // whole rebuildLinkIndex call, not just this one entry.
         return JSON.stringify({
-          version: 8,
+          version: 10,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -568,8 +578,6 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
 
     await expect(rebuildLinkIndex("/workspace")).resolves.toBeUndefined();
 
-    // The malformed entry was dropped, not trusted, so the note was read
-    // fresh from disk instead of taking a false cache hit.
     expect(readTextFile).toHaveBeenCalledWith("/workspace/a.md");
     expect(linkIndex.value.pathsByNoteName.get("a")).toEqual([
       "/workspace/a.md",
@@ -590,13 +598,8 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     ]);
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
-        // tasks holds an object missing every required TaskRecord field:
-        // without validating this newest field the same way the older
-        // ones already are, `cached.tasks.length`/`tasks =
-        // cached.tasks` downstream would trust a garbage shape instead
-        // of forcing a real re-read.
         return JSON.stringify({
-          version: 8,
+          version: 10,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -640,7 +643,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
         return JSON.stringify({
-          version: 8,
+          version: 10,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -653,6 +656,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
               frontmatterProperties: [],
               wikiLinks: [],
               headings: [],
+              markdownTargets: [],
               blocks: [],
             },
             "/workspace/b.md": {
@@ -666,6 +670,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
               frontmatterProperties: [],
               wikiLinks: [],
               headings: [],
+              markdownTargets: [],
               blocks: [],
             },
           },
@@ -676,9 +681,6 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
 
     await rebuildLinkIndex("/workspace");
 
-    // a.md's malformed entry forced a real read (which the mock doesn't
-    // provide, and would throw if attempted); b.md's valid entry was kept
-    // and used as a cache hit, so only a.md was ever actually re-read.
     expect(readTextFile).toHaveBeenCalledWith("/workspace/a.md");
     expect(readTextFile).not.toHaveBeenCalledWith("/workspace/b.md");
   });
@@ -714,7 +716,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     ]);
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
-        return JSON.stringify({ version: 8, entries: ["not", "a", "record"] });
+        return JSON.stringify({ version: 10, entries: ["not", "a", "record"] });
       }
       return "[[c]]";
     });
@@ -747,7 +749,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     expect(savedRoot).toBe("/workspace");
     expect(savedRelativePath).toBe(CACHE_RELATIVE_PATH);
     const saved = JSON.parse(savedContent);
-    expect(saved.version).toBe(8);
+    expect(saved.version).toBe(10);
     expect(saved.entries["/workspace/a.md"]).toEqual({
       mtime: 1000,
       size: 5,
@@ -771,6 +773,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
         },
       ],
       headings: [],
+      markdownTargets: [],
       blocks: [],
     });
   });
@@ -805,7 +808,7 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     });
 
     await rebuildLinkIndex("/workspace");
-    entries = entries.filter((e) => e.name !== "b.md"); // b.md deleted
+    entries = entries.filter((e) => e.name !== "b.md");
 
     await rebuildLinkIndex("/workspace");
 
@@ -848,11 +851,6 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     await rebuildLinkIndex("/workspace");
     readTextFile.mockClear();
 
-    // Simulates App.tsx's workspaceTransitions.registerReset(resetLinkIndexCache)
-    // firing on a workspace switch, even back to the exact same root with
-    // files reporting the exact same mtime/size as before (a pathological
-    // edge case, but the reset must not depend on anything actually having
-    // changed on disk to take effect).
     resetLinkIndexCache();
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) throw new Error("no cache file yet");
@@ -871,8 +869,6 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
       return "";
     });
 
-    // Workspace A's rebuild starts and stalls partway through its
-    // recursive walk.
     let resolveStaleWalk!: (
       entries: { name: string; path: string; isDir: boolean }[],
     ) => void;
@@ -884,22 +880,10 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
     findMarkdownFiles.mockImplementationOnce(() => staleWalk);
     const stalePromise = rebuildLinkIndex("/workspace");
 
-    // Let A's rebuild genuinely reach its (stalled) recursive walk before
-    // continuing -- mirrors "the walk is actually in flight" rather than
-    // merely started, and keeps this call the one that consumes the
-    // implementation queued above (the fix makes A bail out at its very
-    // next isCurrentRequest() check once B's request is current, so
-    // without this wait A might never reach findMarkdownFiles at all and
-    // B would wrongly consume A's stalled promise instead of its own).
     await vi.waitFor(() => expect(findMarkdownFiles).toHaveBeenCalledTimes(1));
 
-    // The user switches workspaces before A's rebuild finishes. On
-    // Android, every workspace grant shares this exact synthetic path, so
-    // this is the realistic case, not a contrived one.
     resetLinkIndexCache();
 
-    // Workspace B's rebuild starts and completes in full before A's
-    // stalled walk ever resolves.
     findMarkdownFiles.mockResolvedValueOnce([
       { name: "b-note.md", path: "/workspace/b-note.md", isDir: false },
     ]);
@@ -908,11 +892,6 @@ describe("rebuildLinkIndex: mtime-based caching", () => {
       "/workspace/b-note.md",
     ]);
 
-    // A's stale rebuild finally resolves with A's own, different files.
-    // Before the fix, resetLinkIndexCache put the request counter back to
-    // the exact number A's own in-flight call had already captured, so
-    // isCurrentRequest() wrongly read true here and A's results replaced
-    // B's.
     resolveStaleWalk([
       { name: "a-note.md", path: "/workspace/a-note.md", isDir: false },
     ]);
@@ -966,9 +945,6 @@ describe("rebuildLinkIndex: aliases", () => {
   });
 
   it("attributes a backlink to the note an alias resolves to (the two-pass fix)", async () => {
-    // Beta declares the alias "B" but is read concurrently with Alpha, so
-    // whichever finishes first can't yet know the other's aliases; this is
-    // exactly the race the second, in-memory-only pass exists to avoid.
     setupTwoNotes("---\naliases: [B]\n---\n", "[[B]]");
 
     await rebuildLinkIndex("/workspace");
@@ -995,7 +971,6 @@ describe("rebuildLinkIndex: aliases", () => {
     ]);
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) throw new Error("no cache file yet");
-      // Beta claims "Alpha" as its own alias, colliding with Alpha's real name.
       if (path.endsWith("Beta.md")) return "---\naliases: [Alpha]\n---\n";
       return "";
     });
@@ -1015,7 +990,6 @@ describe("rebuildLinkIndex: aliases", () => {
     expect(linkIndex.value.backlinksByPath.get("/workspace/Beta.md")).toEqual(
       [],
     );
-    // Name-based resolution is unaffected by the setting.
     expect(resolveWikilink("Beta")).toBe("/workspace/Beta.md");
   });
 
@@ -1210,8 +1184,6 @@ describe("rebuildLinkIndex: tasks (F02 Phase 1)", () => {
       return "- [ ] A task\n#atag";
     });
 
-    // Both toggles off; tasksByPath is still populated since F02 has no
-    // opt-out toggle (see LinkIndex.tasksByPath's own doc comment).
     await rebuildLinkIndex("/workspace", false, false);
 
     expect(linkIndex.value.tasksByPath.get("/workspace/a.md")).toHaveLength(1);
@@ -1384,7 +1356,7 @@ describe("F09 Phase 1: mtime and frontmatter property indexing", () => {
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
         return JSON.stringify({
-          version: 8,
+          version: 10,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -1394,9 +1366,10 @@ describe("F09 Phase 1: mtime and frontmatter property indexing", () => {
               tags: [],
               tasks: [],
               hasFrontmatter: true,
-              frontmatterProperties: [{ kind: "scalar", key: "x" }], // missing required fields
+              frontmatterProperties: [{ kind: "scalar", key: "x" }],
               wikiLinks: [],
               headings: [],
+              markdownTargets: [],
               blocks: [],
             },
           },
@@ -1579,7 +1552,7 @@ describe("rebuildLinkIndex: wikiLinksByPath/headingsByPath (F03 Phase 1)", () =>
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
         return JSON.stringify({
-          version: 8,
+          version: 10,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -1590,9 +1563,9 @@ describe("rebuildLinkIndex: wikiLinksByPath/headingsByPath (F03 Phase 1)", () =>
               tasks: [],
               hasFrontmatter: false,
               frontmatterProperties: [],
-              // Missing required numeric source-range fields.
               wikiLinks: [{ kind: "link", raw: "[[b]]", noteTarget: "b" }],
               headings: [],
+              markdownTargets: [],
               blocks: [],
             },
           },
@@ -1620,7 +1593,7 @@ describe("rebuildLinkIndex: wikiLinksByPath/headingsByPath (F03 Phase 1)", () =>
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
         return JSON.stringify({
-          version: 8,
+          version: 10,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -1632,7 +1605,6 @@ describe("rebuildLinkIndex: wikiLinksByPath/headingsByPath (F03 Phase 1)", () =>
               hasFrontmatter: false,
               frontmatterProperties: [],
               wikiLinks: [],
-              // level out of the valid 1-6 range.
               headings: [
                 {
                   key: "x",
@@ -1651,6 +1623,7 @@ describe("rebuildLinkIndex: wikiLinksByPath/headingsByPath (F03 Phase 1)", () =>
                   childIndexes: [],
                 },
               ],
+              markdownTargets: [],
               blocks: [],
             },
           },
@@ -1786,7 +1759,7 @@ describe("rebuildLinkIndex: blocksByPath (F04 Phase 5c)", () => {
     readTextFile.mockImplementation(async (path: string) => {
       if (path === CACHE_PATH) {
         return JSON.stringify({
-          version: 8,
+          version: 10,
           entries: {
             "/workspace/a.md": {
               mtime: 1000,
@@ -1799,7 +1772,7 @@ describe("rebuildLinkIndex: blocksByPath (F04 Phase 5c)", () => {
               frontmatterProperties: [],
               wikiLinks: [],
               headings: [],
-              // kind is not one of the valid BlockRecord kinds.
+              markdownTargets: [],
               blocks: [
                 {
                   id: "x",
@@ -1865,5 +1838,33 @@ describe("rebuildLinkIndex: blocksByPath (F04 Phase 5c)", () => {
     await rebuildLinkIndex("/workspace");
 
     expect(readTextFile).toHaveBeenCalledWith("/workspace/a.md");
+  });
+});
+
+describe("resetLinkIndexCache during a rebuild", () => {
+  it("discards the old workspace's index and ignores its late result", async () => {
+    resetLinkIndexCache();
+    isNativePlatform.mockReturnValue(false);
+    readTextFile.mockImplementation(async () => "");
+    findMarkdownFiles.mockResolvedValueOnce([
+      { name: "first.md", path: "/a/first.md", isDir: false },
+    ]);
+    await rebuildLinkIndex("/a");
+    let release: (entries: unknown[]) => void = () => {};
+    findMarkdownFiles.mockImplementationOnce(
+      () => new Promise((resolve) => (release = resolve)),
+    );
+    const pending = rebuildLinkIndex("/a");
+    await vi.waitFor(() =>
+      expect(findMarkdownFiles).toHaveBeenLastCalledWith("/a"),
+    );
+
+    resetLinkIndexCache();
+    release([{ name: "late.md", path: "/a/late.md", isDir: false }]);
+    await pending;
+
+    expect(resolveWikilink("first")).toBeNull();
+    expect(resolveWikilink("late")).toBeNull();
+    expect(linkIndexBuilding.value).toBe(false);
   });
 });

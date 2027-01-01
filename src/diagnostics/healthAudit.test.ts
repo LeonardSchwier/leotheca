@@ -5,17 +5,6 @@ import {
   groupHealthAuditFindings,
 } from "./healthAudit";
 
-/**
- * Builds a minimal `LinkIndex` fixture for workspace-level health audit
- * tests. Unlike `diagnostics.test.ts`'s `buildFixtureIndex` (which runs
- * the real scanners over note content), this helper lets us control the
- * exact map contents directly, which is what we need to test the
- * orphaned/empty heuristics independently of the scanner behaviour.
- *
- * The `linkIndex` signal is not assigned here: `computeWorkspaceHealthAudit`
- * is a pure function over its `index` argument and does not call
- * `resolveWikiLinkTarget`, so no signal assignment is needed.
- */
 function makeIndex(
   notePaths: string[],
   opts: {
@@ -59,7 +48,6 @@ describe("computeWorkspaceHealthAudit", () => {
   });
 
   it("flags a single isolated note as orphaned and appears-empty", () => {
-    // One note, no links in or out, no headings, no tasks.
     const index = makeIndex(["/vault/Solo.md"]);
     const findings = computeWorkspaceHealthAudit(index);
     const orphans = findings.filter((f) => f.kind === "orphaned");
@@ -72,14 +60,11 @@ describe("computeWorkspaceHealthAudit", () => {
 
   it("does not flag a note that has incoming backlinks", () => {
     const index = makeIndex(["/vault/A.md", "/vault/B.md"], {
-      // A links to B, so B has an incoming backlink.
       backlinksByPath: new Map([
         ["/vault/A.md", []],
         ["/vault/B.md", ["/vault/A.md"]],
       ]),
-      wikiLinksByPath: new Map([
-        ["/vault/A.md", [{} as never]], // A has one outgoing wikilink
-      ]),
+      wikiLinksByPath: new Map([["/vault/A.md", [{} as never]]]),
     });
     const findings = computeWorkspaceHealthAudit(index);
     const bOrphans = findings.filter(
@@ -90,9 +75,7 @@ describe("computeWorkspaceHealthAudit", () => {
 
   it("does not flag a note that has outgoing wikilinks", () => {
     const index = makeIndex(["/vault/A.md", "/vault/B.md"], {
-      wikiLinksByPath: new Map([
-        ["/vault/A.md", [{} as never]], // A links out → not orphaned
-      ]),
+      wikiLinksByPath: new Map([["/vault/A.md", [{} as never]]]),
     });
     const findings = computeWorkspaceHealthAudit(index);
     const aOrphans = findings.filter(
@@ -103,9 +86,7 @@ describe("computeWorkspaceHealthAudit", () => {
 
   it("does not flag a note that has headings (not appears-empty)", () => {
     const index = makeIndex(["/vault/A.md", "/vault/B.md"], {
-      headingsByPath: new Map([
-        ["/vault/A.md", [{} as never]], // A has headings → not empty
-      ]),
+      headingsByPath: new Map([["/vault/A.md", [{} as never]]]),
     });
     const findings = computeWorkspaceHealthAudit(index);
     const aEmpties = findings.filter(
@@ -116,9 +97,7 @@ describe("computeWorkspaceHealthAudit", () => {
 
   it("does not flag a note that has tasks (not appears-empty)", () => {
     const index = makeIndex(["/vault/A.md", "/vault/B.md"], {
-      tasksByPath: new Map([
-        ["/vault/A.md", [{} as never]], // A has tasks → not empty
-      ]),
+      tasksByPath: new Map([["/vault/A.md", [{} as never]]]),
     });
     const findings = computeWorkspaceHealthAudit(index);
     const aEmpties = findings.filter(
@@ -149,7 +128,6 @@ describe("computeWorkspaceHealthAudit", () => {
   });
 
   it("handles a mixed workspace: linked + isolated notes", () => {
-    // A ↔ B are linked; C is isolated.
     const index = makeIndex(["/vault/A.md", "/vault/B.md", "/vault/C.md"], {
       backlinksByPath: new Map([
         ["/vault/A.md", ["/vault/B.md"]],
@@ -166,16 +144,15 @@ describe("computeWorkspaceHealthAudit", () => {
       ]),
     });
     const findings = computeWorkspaceHealthAudit(index);
-    // C is the only orphaned + empty note.
     const cFindings = findings.filter((f) => f.notePath === "/vault/C.md");
-    expect(cFindings).toHaveLength(2); // orphaned + empty
+    expect(cFindings).toHaveLength(2);
     const aFindings = findings.filter((f) => f.notePath === "/vault/A.md");
     expect(aFindings).toHaveLength(0);
   });
 
   it("returns an empty array when noteCount is 0 even if pathsByNoteName is non-empty (defensive)", () => {
     const index = makeIndex(["/vault/A.md"]);
-    index.noteCount = 0; // simulate inconsistency
+    index.noteCount = 0;
     expect(computeWorkspaceHealthAudit(index)).toEqual([]);
   });
 });

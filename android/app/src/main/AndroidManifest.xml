@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application
-        android:allowBackup="true"
+        tools:targetApi="31"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -56,6 +60,11 @@
 
         </activity>
 
+        <activity-alias
+            android:name=".TrustedLaunchActivity"
+            android:targetActivity=".MainActivity"
+            android:exported="false" />
+
         <receiver android:name=".LeothecaNewNoteWidgetProvider" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/leotheca_widget_new_note_info" />
@@ -79,11 +88,6 @@
         <receiver android:name=".LeothecaRecentNotesWidgetProvider" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/leotheca_widget_recent_notes_info" />
-        </receiver>
-
-        <receiver android:name=".LeothecaViewNoteWidgetProvider" android:exported="false">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/leotheca_widget_view_note_info" />
         </receiver>
 
         <service

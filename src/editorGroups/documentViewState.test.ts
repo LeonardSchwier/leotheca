@@ -119,7 +119,7 @@ describe("LRU bound", () => {
       docLength: 1,
     });
 
-    expect(getDocumentViewState("/note-0.md", 1)).toBeUndefined(); // least recently used, evicted
+    expect(getDocumentViewState("/note-0.md", 1)).toBeUndefined();
     expect(getDocumentViewState("/note-1.md", 1)).toBeDefined();
     expect(getDocumentViewState("/note-200.md", 1)).toBeDefined();
   });
@@ -138,7 +138,7 @@ describe("LRU bound", () => {
       head: 9,
       scrollTop: 9,
       docLength: 1,
-    }); // touch it again, now most-recent
+    });
 
     saveDocumentViewState("/note-200.md", {
       anchor: 0,
@@ -147,7 +147,7 @@ describe("LRU bound", () => {
       docLength: 1,
     });
 
-    expect(getDocumentViewState("/note-0.md", 1)?.scrollTop).toBe(9); // survived
-    expect(getDocumentViewState("/note-1.md", 1)).toBeUndefined(); // now the least-recently-used, evicted instead
+    expect(getDocumentViewState("/note-0.md", 1)?.scrollTop).toBe(9);
+    expect(getDocumentViewState("/note-1.md", 1)).toBeUndefined();
   });
 });

@@ -113,9 +113,6 @@ describe("scanTasks", () => {
   });
 
   it("ignores a task-like line that reads as a top-level indented code block", () => {
-    // Four leading spaces with no shallower open task above it: no list
-    // context to nest under, so this reads as an indented code block per
-    // the spec's own exclusion, not a deeply nested task.
     const source = "Paragraph.\n\n    - [ ] Looks like a task but is code\n";
     expect(scanTasks(source)).toEqual([]);
   });

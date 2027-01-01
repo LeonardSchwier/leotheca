@@ -47,15 +47,15 @@ Every governance and hygiene file in this repository, what it does, and what act
 
 | Workflow                                                    | Jobs                                                                                            |
 | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| [`ci.yml`](../.github/workflows/ci.yml)                     | `frontend`, `e2e`, `backend`, `android`, `appimage-smoke`, `validation`                         |
+| [`ci.yml`](../.github/workflows/ci.yml)                     | `frontend`, `factory`, `e2e`, `backend`, `android`, `appimage-smoke`, `validation`              |
 | [`rules.yml`](../.github/workflows/rules.yml)               | `commits-and-lines`, `format`, `supply-chain` (also weekly)                                     |
 | [`agent-policy.yml`](../.github/workflows/agent-policy.yml) | `ledger`, `master-spec`, `ledger-audit` (scheduled)                                             |
 | [`release.yml`](../.github/workflows/release.yml)           | `validation`, `version-guard`, per-platform builds, `publish` (the rolling `dev-build` release) |
 
 ## Hosting settings the repository files cannot set
 
-These live in the GitHub settings, not in the tree, so no file can turn them on. State on 2026-11-07, read-only through the API:
+These live in the GitHub settings, not in the tree, so no file can turn them on. State on 2026-12-25, read-only through the API:
 
-- Private vulnerability reporting is **off**; the route in `SECURITY.md` works once the maintainer enables it (Settings, Code security).
-- `main` has **no branch protection**. Required status checks and Code Owner review would make `CODEOWNERS` and the CI jobs binding, but they conflict with agents pushing directly to `main` (`AGENTS.md`), so the choice is the maintainer's.
-- Secret scanning and push protection are on; Dependabot security updates are off.
+- Private vulnerability reporting is **on**, so the route in `SECURITY.md` works.
+- `main` is protected by the ruleset "main protection" with no bypass actors: no deletion, no force push, and changes only through a pull request (0 approvals, so `CODEOWNERS` is not a gate) whose required status checks pass. The ruleset is described in [`BRANCH_MODEL.md`](BRANCH_MODEL.md).
+- Secret scanning, push protection and Dependabot security updates are on.

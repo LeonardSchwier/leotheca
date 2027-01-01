@@ -29,4 +29,4 @@ Out of scope: vulnerabilities that need a device the attacker already controls (
 
 ## What to expect
 
-Leotheca has one maintainer and a set of automated agents, and no security team or paid service. The maintainer aims to acknowledge a report within a week, but this is a goal and not a guarantee. Fixes are prioritised by impact and land on `main` directly; the roadmap in `ROADMAP.md` tracks the work. After a fix is released the report can be disclosed, and reporters who want to be credited will be named in the changelog. There is no bug bounty.
+Leotheca has one maintainer and a set of automated agents, and no security team or paid service. The maintainer aims to acknowledge a report within a week, but this is a goal and not a guarantee. Fixes are prioritised by impact and land on `main` through pull requests; the roadmap in `ROADMAP.md` tracks the work. After a fix is released the report can be disclosed, and reporters who want to be credited will be named in the changelog. There is no bug bounty.

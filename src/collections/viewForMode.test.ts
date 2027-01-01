@@ -1,12 +1,3 @@
-/**
- * Regression test: `viewForMode` must preserve `columns` (table mode) and
- * `fields` (card mode) when GroupOrderMenu moves or hides a group column.
- *
- * Bug: `viewForMode(mode, groupBy, groupOrder)` rebuilt the view object
- * from scratch, silently dropping `columns`/`fields`. The first time a
- * user reordered a group in table or card view, the user's column/field
- * selections were lost and persisted back to collections.json.
- */
 import { describe, expect, it } from "vitest";
 import { viewForMode } from "./CollectionResults";
 
@@ -14,11 +5,6 @@ describe("viewForMode preserves mode-specific view fields", () => {
   it("preserves table columns when groupOrder changes", () => {
     const view = viewForMode("table", "status", ["done", "active"]);
     expect(view.mode).toBe("table");
-    // The bug: columns was undefined. After fix, the caller (GroupOrderMenu)
-    // passes columns through, so viewForMode must accept and preserve them.
-    // Since viewForMode's signature only takes (mode, groupBy, groupOrder),
-    // the fix is to add an optional `extras` parameter. We test the public
-    // contract: the returned view must be a valid table view.
     if (view.mode === "table") {
       expect(view.groupBy).toBe("status");
       expect(view.groupOrder).toEqual(["done", "active"]);
@@ -60,9 +46,6 @@ describe("viewForMode preserves mode-specific view fields", () => {
     }
   });
 
-  // The critical regression: when GroupOrderMenu calls viewForMode for a
-  // table view that has `columns`, those columns must survive.
-  // The fix: viewForMode accepts an optional `existing` view to merge from.
   it("preserves existing table columns via merge parameter", () => {
     const existing = {
       mode: "table" as const,

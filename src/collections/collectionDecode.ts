@@ -24,23 +24,6 @@ import {
   type SystemFieldName,
 } from "./collectionTypes";
 
-/**
- * F09 Phase 1 (spec section 5.2, "Runtime decoding"): turns
- * `.leotheca/collections.json`'s raw text into `CollectionsFileV1` without
- * ever trusting `JSON.parse(...) as CollectionsFileV1` outright, following
- * this codebase's established decoder style (settings/decode.ts,
- * settings/workspaceSettings.ts, bookmarks/store.ts). One invalid
- * collection, or one invalid clause inside an otherwise-fine collection,
- * is dropped without discarding its valid siblings (spec section 5.2 and
- * FR-02); the file's own `corrupt` flag tells the caller when that
- * happened, so it can avoid silently persisting a "repaired" file over
- * data that might still be worth the user's own look (FR-03). The
- * `Open raw file`/`Restore from backup`/`Create new collection file`
- * recovery actions spec section 5.2 also describes are explicitly Phase 2
- * scope ("persistence recovery" in the spec's own section 22 rollout
- * plan), not implemented here.
- */
-
 const QUERY_OPERATOR_SET: ReadonlySet<string> = new Set(QUERY_OPERATORS);
 const SYSTEM_FIELD_SET: ReadonlySet<string> = new Set(SYSTEM_FIELD_NAMES);
 const SORT_SYSTEM_FIELDS = new Set(["name", "path", "folder", "modified"]);
@@ -103,13 +86,6 @@ function decodeQueryClause(raw: Record<string, unknown>): QueryClauseV1 | null {
   const field = decodeQueryField(raw.field);
   const operator = decodeQueryOperator(raw.operator);
   if (!field || !operator) return null;
-  // An operator outside the no-value set (e.g. "is-not", "does-not-contain")
-  // is meaningless without a value to compare against, and the evaluator
-  // cannot tell "no value" apart from "narrows to nothing" on its own: drop
-  // the clause here rather than let a value-less negation silently decode
-  // into a filter that matches everything (see this operator's own
-  // evaluateStringLike/evaluatePathLike handling in collectionQuery.ts). A
-  // no-value operator still rejects a *present but malformed* value.
   const requiresValue = !NO_VALUE_QUERY_OPERATORS.has(operator);
   if (requiresValue && !isValidQueryValue(raw.value)) return null;
   if (
@@ -131,13 +107,6 @@ interface QueryDecodeResult {
   corrupt: boolean;
 }
 
-/** `counter` is shared across the whole recursive decode of one
- * collection's query so MAX_QUERY_CLAUSES is enforced against the tree's
- * total clause count, not per-group. `depth` counts groups below the root
- * (the root call passes 0), enforcing MAX_QUERY_DEPTH the same way the
- * spec states it (section 6.1). A clause or group past either limit, or
- * shaped wrong in any other way, is dropped (not kept as a false "match
- * everything" placeholder) and reported via `corrupt`. */
 function decodeQueryNode(
   raw: unknown,
   depth: number,
@@ -299,11 +268,6 @@ function decodeCollection(raw: unknown): {
     return { collection: null, corrupt: true };
   const record = raw as Record<string, unknown>;
 
-  // No sensible default exists for a missing/blank id: it's this
-  // collection's only stable identity (spec section 5.1), so unlike every
-  // other field below there is nothing to fall back to. Same reasoning
-  // bookmarks/store.ts's decodeBookmarks already applies to a bookmark
-  // missing its own id.
   if (typeof record.id !== "string" || record.id.trim() === "") {
     return { collection: null, corrupt: true };
   }
@@ -354,10 +318,6 @@ export function decodeCollectionsFile(raw: string): {
   }
   const record = parsed as Record<string, unknown>;
 
-  // Only version 1 exists today; an unrecognized version is flagged as
-  // corrupt (so it's never silently persisted back over) but decoding
-  // still proceeds best-effort, same convention as
-  // workspaceSettings.ts's decodeWorkspaceSettings.
   const versionCorrupt = record.version !== undefined && record.version !== 1;
 
   const collectionsShapeCorrupt =
@@ -373,9 +333,6 @@ export function decodeCollectionsFile(raw: string): {
     const { collection, corrupt } = decodeCollection(rawCollection);
     if (corrupt) anyCollectionCorrupt = true;
     if (!collection) continue;
-    // A duplicate id "should only occur from corrupt input" (spec section
-    // 8.4): keep the first occurrence, drop the rest, rather than letting
-    // a later entry silently shadow an earlier one's identity.
     if (seenIds.has(collection.id)) {
       anyCollectionCorrupt = true;
       continue;
@@ -387,9 +344,6 @@ export function decodeCollectionsFile(raw: string): {
   const decodedOrder = decodeStringArray(record.order, []);
   const knownIds = new Set(collections.map((c) => c.id));
   const orderedIds = decodedOrder.value.filter((id) => knownIds.has(id));
-  // A collection missing from `order` (e.g. one an older app build added
-  // before `order` existed, or a corrupt `order` that got reset above) is
-  // appended rather than silently hidden from the list.
   for (const collection of collections) {
     if (!orderedIds.includes(collection.id)) orderedIds.push(collection.id);
   }

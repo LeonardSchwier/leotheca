@@ -1,10 +1,3 @@
-/**
- * Force-directed graph layout with an explicit CPU-work budget. Small graphs
- * keep the exact all-pairs Fruchterman-Reingold behavior. Larger graphs use a
- * deterministic, evenly-spaced repulsion sample and a bounded edge sample so
- * layout cost cannot grow as O(nodes² * 300) without limit on the UI thread.
- */
-
 export interface Point {
   x: number;
   y: number;

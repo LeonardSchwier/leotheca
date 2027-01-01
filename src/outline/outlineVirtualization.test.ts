@@ -38,7 +38,7 @@ describe("flattenVisibleRows", () => {
     const headings = scanHeadings(
       "# Product\n## Delivery\n### Android\n## Web",
     );
-    const collapsed = new Set([headingKeyId(headings[1])]); // collapse "Delivery"
+    const collapsed = new Set([headingKeyId(headings[1])]);
     const rows = flattenVisibleRows(headings, collapsed, false, null);
     expect(rows.map((r) => headings[r.index].displayText)).toEqual([
       "Product",
@@ -49,8 +49,7 @@ describe("flattenVisibleRows", () => {
 
   it("ignores collapse state entirely while filtering, matching OutlineRow's own rule", () => {
     const headings = scanHeadings("# Product\n## Delivery\n### Android");
-    const collapsed = new Set([headingKeyId(headings[0])]); // collapse "Product"
-    // Filter matches "Android" only, but its ancestor chain must stay reachable.
+    const collapsed = new Set([headingKeyId(headings[0])]);
     const visibleIndexes = new Set([2, 1, 0]);
     const rows = flattenVisibleRows(headings, collapsed, true, visibleIndexes);
     expect(rows.map((r) => headings[r.index].displayText)).toEqual([
@@ -62,7 +61,7 @@ describe("flattenVisibleRows", () => {
 
   it("excludes a heading the filter does not match and is not an ancestor of a match", () => {
     const headings = scanHeadings("# Product\n## Delivery\n## Marketing");
-    const visibleIndexes = new Set([0, 1]); // "Delivery" and its ancestor match; "Marketing" doesn't
+    const visibleIndexes = new Set([0, 1]);
     const rows = flattenVisibleRows(headings, new Set(), true, visibleIndexes);
     expect(rows.map((r) => headings[r.index].displayText)).toEqual([
       "Product",
@@ -81,8 +80,6 @@ describe("flattenVisibleRows", () => {
     ].join("\n");
     const headings = scanHeadings(content);
     const rows = flattenVisibleRows(headings, new Set(), false, null);
-    // OutlineRow's own DFS: siblings in source order, each one's children
-    // immediately after it before moving to the next sibling.
     expect(rows.map((r) => headings[r.index].displayText)).toEqual([
       "Product",
       "Delivery",
@@ -114,7 +111,6 @@ describe("computeVirtualWindow", () => {
 
   it("windows to the top of a long list when scrollTop is 0", () => {
     const window = computeVirtualWindow(1000, 28, 0, 280, 8);
-    // visibleRowCount = ceil(280/28) = 10; overscan 8 on each side, clamped at 0.
     expect(window.startIndex).toBe(0);
     expect(window.endIndex).toBe(18);
     expect(window.topSpacerHeight).toBe(0);
@@ -123,7 +119,6 @@ describe("computeVirtualWindow", () => {
 
   it("moves the window forward as scrollTop increases, keeping it centered on the scrolled position", () => {
     const window = computeVirtualWindow(1000, 28, 28 * 100, 280, 8);
-    // firstVisible = 100; start = 100-8 = 92; visibleRowCount=10; end = 100+10+8=118.
     expect(window.startIndex).toBe(92);
     expect(window.endIndex).toBe(118);
     expect(window.topSpacerHeight).toBe(92 * 28);
@@ -143,10 +138,6 @@ describe("computeVirtualWindow", () => {
   });
 
   it("covers every row across a full simulated scroll pass, proving the windowing shortcut never skips a real row", () => {
-    // This is the guard the codebase's own "performance shortcut" rule
-    // (CONSTITUTION.md, the search '-exclude' bug) calls for: proving
-    // what happens when scrolling actually walks the whole list, not
-    // just spot-checking one scrollTop.
     const rowCount = 733;
     const rowHeight = 28;
     const viewportHeight = 300;

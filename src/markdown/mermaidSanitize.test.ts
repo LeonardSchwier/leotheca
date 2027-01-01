@@ -1,11 +1,7 @@
-/** @vitest-environment jsdom */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import DOMPurify from "dompurify";
 import { sanitizeMermaidSvg, sanitizeMermaidSvgForInjection } from "./mermaid";
 
-// The injection-site guard (sanitizeMermaidSvgForInjection) is the last line
-// of defense in MarkdownPreview's mermaid effect (W-2026-11-01-2): the SVG it
-// returns is written to the DOM via outerHTML *after* the main DOMPurify pass.
 describe("sanitizeMermaidSvgForInjection", () => {
   beforeEach(() => {
     vi.restoreAllMocks();

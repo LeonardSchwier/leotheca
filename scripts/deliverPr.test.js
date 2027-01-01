@@ -11,8 +11,6 @@ import { join } from "node:path";
 import process from "node:process";
 import { spawnSync } from "node:child_process";
 
-// deliver-pr.sh must say MERGED only when the pull request really merged.
-// `gh` is replaced by a stub whose answers come from environment variables.
 const SCRIPT = join(process.cwd(), "scripts", "deliver-pr.sh");
 const cleanup = [];
 afterEach(() => {

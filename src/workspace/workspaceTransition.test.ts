@@ -44,9 +44,6 @@ describe("workspace transition authority", () => {
     await expect(a).resolves.toBe(false);
 
     expect(published).toEqual(["B"]);
-    // Each transition owns a pre-connect outgoing reset. A clears the old
-    // workspace before waiting on its settings load; B then supersedes A and
-    // clears that outgoing state again before connecting B. Only B publishes.
     expect(reset).toHaveBeenCalledTimes(2);
   });
 
@@ -284,8 +281,6 @@ describe("workspace transition state (F20 Phase 2b-iii-b, spec section 16.1)", (
     loadA.reject(new Error("stale failure from A"));
     await expect(a).resolves.toBe(false);
 
-    // B already published and returned to idle; A's own late rejection must
-    // not overwrite that with a spurious error state.
     expect(coordinator.state.value).toEqual({ status: "idle" });
   });
 });

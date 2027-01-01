@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Fast pre-commit gate: staged files only, no builds, no test suite (about 10 s).
-# Whole-project checks live in hooks/pre-push and CI. See hooks/README.md.
-# Portable to the bash 3.2 that ships with macOS (no mapfile).
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
@@ -12,8 +9,7 @@ fail() { failed=1; }
 staged="$(git diff --cached --name-only --diff-filter=ACMR)"
 [ -z "$staged" ] && exit 0
 
-# Newline-separated list of staged paths matching an extended regex.
-matching() { printf '%s\n' "$staged" | grep -E "$1" || true; }
+matching() { printf '%s\n' "$staged" | PATTERN="$1" awk '$0 ~ ENVIRON["PATTERN"]'; }
 
 step "whitespace errors (git diff --cached --check)"
 git diff --cached --check || fail
@@ -24,8 +20,6 @@ node scripts/check-rules.mjs files --staged || fail
 step "em dashes, competitor names, secret-shaped tokens in added lines"
 node scripts/check-rules.mjs lines --staged || fail
 
-# Broader secret scan when gitleaks is installed. Never silent: a missing tool is
-# reported on every commit (the built-in scan above and CI still run).
 if command -v gitleaks >/dev/null 2>&1; then
   step "gitleaks (staged changes)"
   if gitleaks git --help >/dev/null 2>&1; then
@@ -44,7 +38,7 @@ else
   echo "  pre-commit: node_modules missing, skipping prettier and eslint (run npm ci)"
 fi
 
-js="$(matching '\.(js|jsx|mjs|cjs|ts|tsx)$' | grep -v -E '^(control-[^/]*/|public/pdfjs/|dist/|android/app/(build|src/main/assets/public)/)' || true)"
+js="$(matching '\.(js|jsx|mjs|cjs|ts|tsx)$' | awk '!/^(control-[^\/]*\/|public\/pdfjs\/|dist\/|android\/app\/(build|src\/main\/assets\/public)\/)/')"
 if [ -n "$js" ] && [ -x node_modules/.bin/eslint ]; then
   step "eslint ($(printf '%s\n' "$js" | wc -l | tr -d ' ') staged files)"
   printf '%s\n' "$js" | tr '\n' '\0' | xargs -0 node_modules/.bin/eslint --no-warn-ignored || fail

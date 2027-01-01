@@ -7,18 +7,6 @@ import {
   computeWorkspaceLinkDiagnostics,
 } from "./diagnostics";
 
-/** Builds a fixture `LinkIndex` from real note content, running the real
- * scanners (`parseWikiLinks`/`scanHeadings`) over each note rather than
- * hand-building `WikiLinkRecord`/`HeadingRecord` literals, matching this
- * codebase's established fixture convention (see TaskHubPanel.test.tsx's
- * own use of `scanTasks` on real content). `pathsByNoteName` is derived
- * from each note's own basename, same as `rebuildLinkIndex` itself.
- *
- * Also assigns the built index to the real `linkIndex` signal: as
- * `diagnostics.ts`'s own header comment explains, `resolveWikiLinkTarget`
- * resolves note targets against that live signal, not any argument, so a
- * fixture only classifies correctly once it's also the current
- * `linkIndex.value` (exactly true at every real call site). */
 function buildFixtureIndex(notes: Record<string, string>): LinkIndex {
   const wikiLinksByPath = new Map<string, ReturnType<typeof parseWikiLinks>>();
   const headingsByPath = new Map<string, ReturnType<typeof scanHeadings>>();

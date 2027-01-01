@@ -1,6 +1,3 @@
-/* global document, location, window */
-
-// Firefox exposes `browser`; Chrome exposes `chrome` (and `browser` only in recent versions).
 const api = globalThis.browser ?? globalThis.chrome;
 
 function selectedFragment() {
@@ -10,8 +7,6 @@ function selectedFragment() {
   return selection.getRangeAt(0).cloneContents();
 }
 
-// Reply synchronously through sendResponse: a bare return value is ignored by
-// Chrome, and a Promise is not accepted by every Chrome version.
 api.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.type !== "build-clip") return false;
   sendResponse(buildResponse(message));

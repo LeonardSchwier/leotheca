@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/preact";
 import { SplitSeparator } from "./SplitSeparator";
@@ -91,13 +90,13 @@ describe("SplitSeparator", () => {
     const { getByRole, onChange } = renderSeparator(0.5);
     const separator = getByRole("separator");
     fireEvent.pointerDown(separator);
-    fireEvent.pointerMove(window, { clientX: 800 }); // 800/1000 = 0.8, clamps to 0.70
+    fireEvent.pointerMove(window, { clientX: 800 });
     expect(onChange).toHaveBeenLastCalledWith(0.7);
-    fireEvent.pointerMove(window, { clientX: 100 }); // 100/1000 = 0.10, clamps to 0.30
+    fireEvent.pointerMove(window, { clientX: 100 });
     expect(onChange).toHaveBeenLastCalledWith(0.3);
     fireEvent.pointerUp(window);
     onChange.mockClear();
-    fireEvent.pointerMove(window, { clientX: 500 }); // no longer dragging after pointerup
+    fireEvent.pointerMove(window, { clientX: 500 });
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -108,10 +107,6 @@ describe("SplitSeparator", () => {
     fireEvent.pointerMove(window, { clientX: 800 });
     expect(onChange).toHaveBeenLastCalledWith(0.7);
 
-    // A drag interrupted by an OS/browser context switch, a multi-touch
-    // conflict, or the tab losing focus delivers pointercancel instead
-    // of pointerup; without handling it the next unrelated pointer move
-    // anywhere on the page would keep silently resizing the split.
     fireEvent.pointerCancel(window);
     onChange.mockClear();
     fireEvent.pointerMove(window, { clientX: 500 });

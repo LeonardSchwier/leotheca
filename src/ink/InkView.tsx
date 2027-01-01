@@ -1,10 +1,3 @@
-/**
- * Freehand Phase 2b: InkView - Standalone drawing note viewer/editor
- *
- * A workspace-integrated component for viewing and editing .ink files.
- * Owns the ink document state and persistence for a single file.
- */
-
 import { useState, useEffect, useCallback } from "preact/hooks";
 import type { InkStroke, InkPoint } from "./inkDocument";
 import {
@@ -29,20 +22,10 @@ export interface InkViewProps {
   onChange: (newSource: string) => void;
 }
 
-/**
- * Decode an ink document from its JSON source, falling back to an empty one
- * only for unparsable/structurally unusable input. decodeInkDocument itself
- * tolerates missing/invalid version and viewport fields and preserves
- * unrecognized top-level fields and stroke shapes, so a minor format
- * deviation never discards strokes this build already understands.
- */
 function decodeInkSource(source: string): DecodedInkDocument {
   return decodeInkDocument(source) ?? createEmptyInkDocument();
 }
 
-/**
- * Freehand Phase 2b: Standalone drawing note viewer/editor
- */
 export function InkView({ path, source, onChange }: InkViewProps) {
   const [decoded, setDecoded] = useState<DecodedInkDocument>(() =>
     decodeInkSource(source),
@@ -54,14 +37,12 @@ export function InkView({ path, source, onChange }: InkViewProps) {
   const [color, setColor] = useState<string>("#1f2937");
   const [width, setWidth] = useState<number>(3);
 
-  // Sync document from props (e.g., when switching tabs)
   useEffect(() => {
     const next = decodeInkSource(source);
     setDecoded(next);
     setHistory(createInkHistory(next.document.strokes));
   }, [source, path]);
 
-  // Handle stroke creation from InkSurface
   const handleCommitStroke = useCallback(
     (stroke: InkStroke) => {
       const newStrokes = [...decoded.document.strokes, stroke];
@@ -76,7 +57,6 @@ export function InkView({ path, source, onChange }: InkViewProps) {
     [decoded, history, onChange],
   );
 
-  // Handle eraser input from InkSurface
   const handleEraseAt = useCallback(
     (point: InkPoint) => {
       const newStrokes = eraseInkAtPoint(
@@ -95,7 +75,6 @@ export function InkView({ path, source, onChange }: InkViewProps) {
     [decoded, history, width, onChange],
   );
 
-  // Handle undo
   const handleUndo = useCallback(() => {
     const newHistory = undoInkEdit(history);
     if (newHistory === history) return;
@@ -108,7 +87,6 @@ export function InkView({ path, source, onChange }: InkViewProps) {
     onChange(serializeInkDocument(newDecoded));
   }, [history, decoded, onChange]);
 
-  // Handle redo
   const handleRedo = useCallback(() => {
     const newHistory = redoInkEdit(history);
     if (newHistory === history) return;
@@ -121,17 +99,14 @@ export function InkView({ path, source, onChange }: InkViewProps) {
     onChange(serializeInkDocument(newDecoded));
   }, [history, decoded, onChange]);
 
-  // Tool selection handlers
   const handleToolChange = useCallback((newTool: InkSurfaceTool) => {
     setTool(newTool);
   }, []);
 
-  // Color selection handlers
   const handleColorChange = useCallback((newColor: string) => {
     setColor(newColor);
   }, []);
 
-  // Width selection handlers
   const handleWidthChange = useCallback((newWidth: number) => {
     setWidth(newWidth);
   }, []);
@@ -139,7 +114,6 @@ export function InkView({ path, source, onChange }: InkViewProps) {
   return (
     <div class="ink-view">
       <div class="ink-toolbar" role="toolbar" aria-label="Drawing tools">
-        {/* Tool selection */}
         <div class="ink-tool-group" role="radiogroup" aria-label="Drawing tool">
           <button
             type="button"
@@ -170,7 +144,6 @@ export function InkView({ path, source, onChange }: InkViewProps) {
           </button>
         </div>
 
-        {/* Color selection */}
         <div class="ink-color-group" role="group" aria-label="Color selection">
           <label class="ink-color-button">
             <input
@@ -184,7 +157,6 @@ export function InkView({ path, source, onChange }: InkViewProps) {
           </label>
         </div>
 
-        {/* Width selection */}
         <div class="ink-width-group" role="group" aria-label="Stroke width">
           <select
             value={width}
@@ -200,7 +172,6 @@ export function InkView({ path, source, onChange }: InkViewProps) {
           </select>
         </div>
 
-        {/* Action buttons */}
         <div class="ink-action-group" role="group" aria-label="Drawing actions">
           <button
             type="button"
@@ -223,7 +194,6 @@ export function InkView({ path, source, onChange }: InkViewProps) {
         </div>
       </div>
 
-      {/* Drawing surface */}
       <div class="ink-surface-container">
         <InkSurface
           strokes={decoded.document.strokes}

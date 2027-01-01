@@ -64,7 +64,7 @@ describe("openOrFocusTab", () => {
     openOrFocusTab("/a.md", "a.md", "ignored, tab already exists", "text");
 
     expect(openTabs.value).toHaveLength(2);
-    expect(openTabs.value[0].content).toBe("content"); // untouched by the re-open
+    expect(openTabs.value[0].content).toBe("content");
     expect(activeTabPath.value).toBe("/a.md");
   });
 
@@ -276,8 +276,6 @@ describe("closeTabsUnder", () => {
   it("does not match a differently-named sibling that merely shares a prefix", () => {
     openOrFocusTab("/folder-extra/a.md", "a.md", "", "text");
     closeTabsUnder("/folder");
-    // "/folder-extra/a.md" is not "/folder" and does not start with
-    // "/folder/", so it must survive a closeTabsUnder("/folder") call.
     expect(openTabs.value.map((t) => t.path)).toEqual(["/folder-extra/a.md"]);
   });
 
@@ -297,7 +295,6 @@ describe("closeTabsUnder", () => {
 
     closeTabsUnder("/unrelated");
 
-    // Same array reference: the early-return path never reassigned it.
     expect(openTabs.value).toBe(before);
   });
 });
@@ -329,7 +326,7 @@ describe("renameOpenTab", () => {
     renameOpenTab("/folder", "/renamed", "renamed");
 
     expect(openTabs.value[0].path).toBe("/renamed/note.md");
-    expect(openTabs.value[0].name).toBe("note.md"); // not "renamed"
+    expect(openTabs.value[0].name).toBe("note.md");
   });
 
   it("leaves unrelated tabs and an unrelated activeTabPath untouched", () => {
@@ -344,8 +341,6 @@ describe("renameOpenTab", () => {
   });
 });
 
-// ============ F07 Phase 3: secondary group commands ============
-
 describe("splitRight", () => {
   it("creates an empty secondary group without a target path, primary staying active", () => {
     openOrFocusTab("/a.md", "a.md", "", "text");
@@ -353,9 +348,9 @@ describe("splitRight", () => {
     splitRight();
 
     expect(editorLayout.value.splitEnabled).toBe(true);
-    expect(editorLayout.value.activeGroupId).toBe("primary"); // documentGroups.ts's createSplitLayout leaves primary active without a target
+    expect(editorLayout.value.activeGroupId).toBe("primary");
     expect(secondaryOpenTabs.value).toEqual([]);
-    expect(openTabs.value).toHaveLength(1); // "/a.md" stays in primary
+    expect(openTabs.value).toHaveLength(1);
   });
 
   it("moves the given tab into a new secondary group and activates it there", () => {
@@ -372,10 +367,10 @@ describe("splitRight", () => {
 
   it("is a no-op once a split already exists", () => {
     openOrFocusTab("/a.md", "a.md", "", "text");
-    splitRight("/a.md"); // secondary now exists, holds "/a.md", and is active
-    openOrFocusTab("/b.md", "b.md", "", "text"); // lands in the now-active secondary
+    splitRight("/a.md");
+    openOrFocusTab("/b.md", "b.md", "", "text");
 
-    splitRight("/c.md"); // must not re-run createSplitLayout and disturb placement ("/c.md" isn't even open)
+    splitRight("/c.md");
 
     expect(secondaryOpenTabs.value.map((t) => t.path)).toEqual([
       "/a.md",
@@ -388,7 +383,7 @@ describe("splitRight", () => {
 describe("openOrFocusTab routes through the active group (spec 7.1)", () => {
   it("opens a genuinely new path into the active group, not always primary", () => {
     openOrFocusTab("/a.md", "a.md", "", "text");
-    splitRight("/a.md"); // moves "/a.md" into secondary and activates it; primary is now empty
+    splitRight("/a.md");
 
     openOrFocusTab("/b.md", "b.md", "new in the active group", "text");
 
@@ -401,7 +396,7 @@ describe("openOrFocusTab routes through the active group (spec 7.1)", () => {
 
   it("focuses an already-open path's real owner group instead of duplicating it", () => {
     openOrFocusTab("/a.md", "a.md", "content", "text");
-    splitRight(); // empty secondary created; primary (still owning "/a.md") stays active
+    splitRight();
     focusGroup("secondary");
 
     openOrFocusTab("/a.md", "a.md", "must not overwrite or duplicate", "text");
@@ -418,7 +413,7 @@ describe("openOrFocusTab routes through the active group (spec 7.1)", () => {
       },
     ]);
     expect(secondaryOpenTabs.value).toEqual([]);
-    expect(editorLayout.value.activeGroupId).toBe("primary"); // focusing it moved activation back from secondary
+    expect(editorLayout.value.activeGroupId).toBe("primary");
     expect(activeTabPath.value).toBe("/a.md");
   });
 });
@@ -437,9 +432,9 @@ describe("moveActiveTabToOtherGroup", () => {
 
   it("moves the active group's active tab back and forth between existing groups", () => {
     openOrFocusTab("/a.md", "a.md", "content stays put", "text");
-    splitRight("/a.md"); // "/a.md" now in secondary, secondary active
+    splitRight("/a.md");
 
-    moveActiveTabToOtherGroup(); // secondary -> primary
+    moveActiveTabToOtherGroup();
 
     expect(openTabs.value.map((t) => t.path)).toEqual(["/a.md"]);
     expect(secondaryOpenTabs.value).toEqual([]);
@@ -461,18 +456,16 @@ describe("openInOtherGroup", () => {
 
     openInOtherGroup("/b.md", "b.md", "linked content", "text");
 
-    expect(openTabs.value.map((t) => t.path)).toEqual(["/a.md"]); // current tab preserved in its group
+    expect(openTabs.value.map((t) => t.path)).toEqual(["/a.md"]);
     expect(secondaryOpenTabs.value.map((t) => t.path)).toEqual(["/b.md"]);
     expect(secondaryActiveTabPath.value).toBe("/b.md");
-    // Regression: the compact/narrow-viewport switcher must follow the
-    // note into secondary, not silently stay pointed at primary.
     expect(editorLayout.value.compactVisibleGroupId).toBe("secondary");
   });
 
   it("moves an already-open note to the other group instead of duplicating it", () => {
     openOrFocusTab("/a.md", "a.md", "", "text");
     openOrFocusTab("/b.md", "b.md", "keep me", "text");
-    splitRight(); // secondary empty and active, both "/a.md"/"/b.md" stay in primary
+    splitRight();
 
     openInOtherGroup("/b.md", "b.md", "ignored, already open", "text");
 
@@ -485,18 +478,11 @@ describe("openInOtherGroup", () => {
   });
 
   it("still moves an already-open note when activeGroupId is stale relative to where the link was clicked", () => {
-    // Both the clicked note and its already-open target tab live in
-    // secondary, but activeGroupId still names primary -- the exact race
-    // this function's own doc comment describes (a click's pane-focus side
-    // effect hasn't run yet). openInOtherGroup must resolve the move from
-    // sourceNotePath, not the stale activeGroupId, all the way through to
-    // moveTabToGroup actually finding and moving the tab.
     openOrFocusTab("/a.md", "a.md", "", "text");
     splitRight();
     focusGroup("secondary");
     openOrFocusTab("/clicked-in.md", "clicked-in.md", "", "text");
     openOrFocusTab("/target.md", "target.md", "", "text");
-    // Simulate the stale-activeGroupId race directly.
     editorLayout.value = { ...editorLayout.value, activeGroupId: "primary" };
 
     openInOtherGroup(
@@ -544,19 +530,19 @@ describe("closeSecondaryGroup (merge into primary)", () => {
 describe("per-group tab commands operate on the owning group only", () => {
   it("closeTab/closeOtherTabs/closeAllUnpinnedTabs only affect the group the path belongs to", () => {
     openOrFocusTab("/a.md", "a.md", "", "text");
-    splitRight(); // empty secondary, primary (holding "/a.md") stays active
+    splitRight();
     focusGroup("secondary");
     openOrFocusTab("/b.md", "b.md", "", "text");
     openOrFocusTab("/c.md", "c.md", "", "text");
 
-    closeOtherTabs("/b.md"); // both "/b.md" and "/c.md" are in secondary
+    closeOtherTabs("/b.md");
 
     expect(secondaryOpenTabs.value.map((t) => t.path)).toEqual(["/b.md"]);
-    expect(openTabs.value.map((t) => t.path)).toEqual(["/a.md"]); // primary untouched
+    expect(openTabs.value.map((t) => t.path)).toEqual(["/a.md"]);
 
     closeTab("/a.md");
     expect(openTabs.value).toEqual([]);
-    expect(secondaryOpenTabs.value.map((t) => t.path)).toEqual(["/b.md"]); // secondary untouched
+    expect(secondaryOpenTabs.value.map((t) => t.path)).toEqual(["/b.md"]);
   });
 
   it("closeAllUnpinnedTabs(groupId) targets exactly one group's tab bar", () => {
@@ -641,18 +627,18 @@ describe("focusGroup / focusOtherGroup / activeGroupTab", () => {
 
     const before = editorLayout.value;
     closeSecondaryGroup();
-    focusGroup("secondary"); // no secondary group anymore
+    focusGroup("secondary");
     expect(editorLayout.value.activeGroupId).toBe("primary");
-    expect(editorLayout.value).not.toBe(before); // still changed by the merge above, just not by this call
+    expect(editorLayout.value).not.toBe(before);
   });
 
   it("focusOtherGroup toggles between primary and secondary, no-op without a secondary", () => {
     openOrFocusTab("/a.md", "a.md", "", "text");
     focusOtherGroup();
-    expect(editorLayout.value.activeGroupId).toBe("primary"); // no secondary to switch to
+    expect(editorLayout.value.activeGroupId).toBe("primary");
 
     splitRight();
-    expect(editorLayout.value.activeGroupId).toBe("primary"); // splitRight() without a target leaves primary active
+    expect(editorLayout.value.activeGroupId).toBe("primary");
     focusOtherGroup();
     expect(editorLayout.value.activeGroupId).toBe("secondary");
     focusOtherGroup();
@@ -666,7 +652,7 @@ describe("focusGroup / focusOtherGroup / activeGroupTab", () => {
     openOrFocusTab("/b.md", "b.md", "secondary content", "text");
 
     expect(activeGroupTab()?.path).toBe("/b.md");
-    expect(activeTab()?.path).toBe("/a.md"); // compatibility selector still follows primary only
+    expect(activeTab()?.path).toBe("/a.md");
   });
 });
 
@@ -679,7 +665,7 @@ describe("per-group view mode and split ratio", () => {
     setGroupViewMode("secondary", "source");
 
     expect(editorLayout.value.groups.secondary?.viewMode).toBe("source");
-    expect(editorLayout.value.groups.primary.viewMode).toBe("source"); // unchanged default
+    expect(editorLayout.value.groups.primary.viewMode).toBe("source");
   });
 
   it("setSplitRatio clamps and resetSplitRatio restores 0.5", () => {
@@ -690,8 +676,6 @@ describe("per-group view mode and split ratio", () => {
     expect(editorLayout.value.preferredRatio).toBe(0.5);
   });
 });
-
-// ============ F07 Phase 3 follow-up: within-group tab reordering ============
 
 describe("reorderTabWithinGroup", () => {
   it("swaps a tab with its left/right neighbor in the unpinned region", () => {
@@ -719,10 +703,10 @@ describe("reorderTabWithinGroup", () => {
     openOrFocusTab("/a.md", "a.md", "", "text");
     openOrFocusTab("/b.md", "b.md", "", "text");
 
-    reorderTabWithinGroup("/a.md", "left"); // already first
+    reorderTabWithinGroup("/a.md", "left");
     expect(openTabs.value.map((t) => t.path)).toEqual(["/a.md", "/b.md"]);
 
-    reorderTabWithinGroup("/b.md", "right"); // already last
+    reorderTabWithinGroup("/b.md", "right");
     expect(openTabs.value.map((t) => t.path)).toEqual(["/a.md", "/b.md"]);
   });
 
@@ -733,7 +717,7 @@ describe("reorderTabWithinGroup", () => {
     pinTab("/a.md");
     pinTab("/b.md");
 
-    reorderTabWithinGroup("/a.md", "right"); // swaps within {a,b}, the pinned region
+    reorderTabWithinGroup("/a.md", "right");
 
     expect(openTabs.value.map((t) => t.path)).toEqual([
       "/b.md",
@@ -759,7 +743,7 @@ describe("reorderTabWithinGroup", () => {
       "/c.md",
       "/b.md",
     ]);
-    expect(openTabs.value.map((t) => t.path)).toEqual(["/a.md"]); // untouched
+    expect(openTabs.value.map((t) => t.path)).toEqual(["/a.md"]);
   });
 });
 
@@ -793,14 +777,14 @@ describe("moveTabWithinGroup", () => {
   });
 
   it("does not implicitly pin or unpin: dropping across regions is a no-op", () => {
-    openOrFocusTab("/a.md", "a.md", "", "text"); // pinned
-    openOrFocusTab("/b.md", "b.md", "", "text"); // unpinned
+    openOrFocusTab("/a.md", "a.md", "", "text");
+    openOrFocusTab("/b.md", "b.md", "", "text");
     pinTab("/a.md");
 
-    moveTabWithinGroup("/b.md", "/a.md"); // b (unpinned) dropped onto a (pinned) -- invalid region
+    moveTabWithinGroup("/b.md", "/a.md");
 
-    expect(openTabs.value.map((t) => t.path)).toEqual(["/a.md", "/b.md"]); // unchanged
-    expect(editorLayout.value.groups.primary.pinnedPaths).toEqual(["/a.md"]); // still just a
+    expect(openTabs.value.map((t) => t.path)).toEqual(["/a.md", "/b.md"]);
+    expect(editorLayout.value.groups.primary.pinnedPaths).toEqual(["/a.md"]);
   });
 
   it("is a no-op for a path or target that isn't actually open", () => {
@@ -814,22 +798,20 @@ describe("moveTabWithinGroup", () => {
   });
 });
 
-// ============ F07 Phase 4: compact layout ============
-
 describe("setCompactVisibleGroup", () => {
   it("switches which group is visible on a compact layout, independent of activeGroupId", () => {
     openOrFocusTab("/a.md", "a.md", "", "text");
     splitRight();
-    focusGroup("primary"); // active stays primary throughout this test
+    focusGroup("primary");
 
     setCompactVisibleGroup("secondary");
 
     expect(editorLayout.value.compactVisibleGroupId).toBe("secondary");
-    expect(editorLayout.value.activeGroupId).toBe("primary"); // untouched
+    expect(editorLayout.value.activeGroupId).toBe("primary");
   });
 
   it("is a no-op for a group that doesn't exist", () => {
-    openOrFocusTab("/a.md", "a.md", "", "text"); // no split, no secondary
+    openOrFocusTab("/a.md", "a.md", "", "text");
 
     setCompactVisibleGroup("secondary");
 

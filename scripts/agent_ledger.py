@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Edit one ROADMAP lease in a clean control checkout; never commit or push.
-
-Use --root explicitly. JSON output describes local state only. A claim becomes
-authoritative only after its ordinary fast-forward push succeeds and a fresh
-fetch confirms the same token. Run a losing transaction again from fresh main.
-"""
-
 import argparse
 from datetime import datetime, timedelta, timezone
 import json
@@ -19,7 +12,7 @@ import tempfile
 
 
 class LedgerError(Exception):
-    """An unsafe or unsupported ledger operation."""
+    pass
 
 
 ICONS = {"open": "⬜", "claimed": "🚧", "legacy": "🚧", "blocked": "⏸", "done": "✅"}
@@ -106,10 +99,6 @@ def path_overlap(left, right):
     return left == "." or right == "." or left == right or left.startswith(right + "/") or right.startswith(left + "/")
 
 
-# Documents that nearly every change must edit and that merge line by line:
-# two claims naming the same one do not conflict. CI still requires the edit
-# (scripts/check_master_spec.py). A claim on "." or on a parent directory still
-# conflicts, and so does every other path, ROADMAP.md included.
 SHARED_APPEND_PATHS = frozenset({"master-spec.md", "CHANGELOG.md"})
 
 
@@ -154,12 +143,6 @@ def validate_state(state, icon):
 
 
 def scan_items(lines):
-    """Parse ROADMAP bullet items and their adjacent agent-state metadata out of `lines`.
-
-    Pure and config-free (no CONSTITUTION.md, no filesystem) so callers other than
-    `Ledger` -- e.g. a formatting linter comparing two revisions of the file -- can
-    reuse the exact same parsing/validation `Ledger` relies on.
-    """
     items = []
     recognized_metadata = set()
     for index, line in enumerate(lines):
@@ -282,7 +265,6 @@ class Ledger:
         first = old[0][:2] + ICONS[state["state"]] + old[0][3:]
         if not first.endswith("\n"):
             first += self.eol
-        # Escaping markup delimiters keeps arbitrary notes inside one HTML comment.
         metadata = json.dumps(state, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c").replace(">", "\\u003e")
         owner = state.get("owner") or ("completed by " + state["completed_by"] if state["state"] == "done" else "legacy owner unknown" if state["state"] == "legacy" else "unclaimed")
         label = f"  Agent: {owner} | item: {state['id']}"
@@ -331,8 +313,6 @@ class Ledger:
             if command == "observe":
                 if existing:
                     require(existing["state"] == "legacy", "Observe applies only to legacy claims")
-                    # New evidence can widen a reservation, but cannot erase its
-                    # previous scope or keep an abandoned worker alive forever.
                     widened = dict(existing, touch=sorted(set(existing["touch"]) | set(touch)),
                                    resources=sorted(set(existing["resources"]) | set(semantic)), note=args["note"])
                     if widened == existing:

@@ -1,12 +1,13 @@
 name: Flatpak Submission Verify
 
 on:
-  push:
-    branches:
-      - agent/flathub-submission
+  workflow_dispatch:
+  pull_request:
     paths:
-      - flatpak/**
-      - .github/workflows/flathub-submission-verify.yml
+      - flatpak/com.leonardschwier.leotheca.yml
+
+permissions:
+  contents: read
 
 jobs:
   submission-build:
@@ -23,7 +24,7 @@ jobs:
       image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-50
       options: --privileged
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Lint AppStream metadata
         run: flatpak-builder-lint appstream flatpak/com.leonardschwier.leotheca.metainfo.xml
@@ -32,7 +33,7 @@ jobs:
         run: flatpak-builder-lint manifest flatpak/com.leonardschwier.leotheca.yml
 
       - name: Build submission candidate
-        uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6
         with:
           bundle: leotheca-${{ matrix.arch }}.flatpak
           manifest-path: flatpak/com.leonardschwier.leotheca.yml

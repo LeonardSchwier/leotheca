@@ -126,14 +126,6 @@
   font-size: 11px;
 }
 
-/* F06 Phase 3 (spec section 9): copy/insert-link actions, shared by
- * OutlineRowContent (a row's own action pair) and HeadingBreadcrumbs (the
- * active heading's action pair). Hidden until the row is hovered or one
- * of its own buttons has focus, so a note with many headings doesn't turn
- * into a wall of buttons; `opacity` (not `display`/`visibility`) keeps
- * them present for keyboard tab order and screen readers regardless of
- * visibility, and the compact media query below forces them visible
- * unconditionally, since touch has no hover state to reveal them with. */
 .heading-link-actions {
   display: flex;
   flex: 0 0 auto;
@@ -239,13 +231,6 @@
   font-weight: 600;
 }
 
-/* spec/f06-note-outline-heading-breadcrumbs.md section 15.4: focus
- * indicators must remain visible, including in forced-colors mode.
- * `outline` (not `box-shadow`) survives forced-colors/high-contrast
- * mode, where a shadow is typically suppressed. These buttons all set
- * `border: none`, and some browsers (notably Safari) draw no default
- * focus ring at all on a button without one, so without this rule
- * keyboard focus here would be silently invisible. */
 .outline-chevron:focus-visible,
 .outline-label:focus-visible,
 .outline-text-button:focus-visible,
@@ -256,17 +241,6 @@
   outline-offset: 2px;
 }
 
-/* section 15.4: "every compact action meets the minimum touch target,"
- * matching this app's existing 44px compact convention (see
- * src/app/App.css's `@media (max-width: 720px)` block). Deliberately
- * excludes `.outline-list--virtual` (large, windowed outlines, Phase
- * 4a): its rows use a fixed VIRTUAL_ROW_HEIGHT_PX (28px) that the
- * windowing math in outlineVirtualization.ts depends on being the
- * row's actual rendered height; enlarging it here without also making
- * that constant viewport-responsive would either clip the enlarged
- * button or desync the scroll math. Large-note outline rows keep their
- * current row height at every viewport size until a follow-up makes
- * that constant responsive too. */
 @media (max-width: 720px) {
   .outline-list:not(.outline-list--virtual) .outline-row,
   .outline-children .outline-row {
@@ -292,10 +266,6 @@
     align-items: center;
   }
 
-  /* Touch has no hover state to reveal these with (see the rule above
-   * that hides them until :hover/:focus-within), so make them visible
-   * unconditionally in compact layouts, sized to the same 44px minimum
-   * touch target as every other compact action here. */
   .heading-link-actions {
     opacity: 1;
   }

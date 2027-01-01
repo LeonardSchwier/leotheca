@@ -2,10 +2,6 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// Product rule (documentation/PROJECT_RULES.md): no camera, no microphone.
-// This guard fails when audio or video capture creeps back into the shipped
-// sources, the Android manifest or the desktop command set.
-
 const SKIP_DIRS = new Set(["node_modules", "target", "gen", "build"]);
 
 function walk(dir, extensions, found = []) {

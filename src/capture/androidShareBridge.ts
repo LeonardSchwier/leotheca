@@ -1,20 +1,16 @@
-/**
- * F05: Android Share Intent Bridge
- * Transfers Android share intent data to the TypeScript pending captures system.
- */
-
-import { getPendingShareData } from "../workspace/tauriBridge";
-import { addPendingCapture, type PendingAttachment } from "./pendingCaptures";
+import { Capacitor } from "@capacitor/core";
+import { getPendingShareData, onShareReceived } from "../workspace/tauriBridge";
+import {
+  addPendingCapture,
+  hasRoomForCapture,
+  MAX_PENDING_CAPTURES,
+  type PendingAttachment,
+} from "./pendingCaptures";
 import type { AndroidStagedAttachment } from "../workspace/capacitorBridgeImpl";
 
-/**
- * Map Android staged attachment to pending capture attachment format
- * Returns null if attachment data is malformed or incomplete
- */
 function mapAndroidAttachment(
   androidAtt: AndroidStagedAttachment,
 ): PendingAttachment | null {
-  // F05: Validate required fields - filePath, fileName, and fileSize are essential
   if (!androidAtt.filePath || androidAtt.filePath.trim() === "") {
     console.warn("F05: Skipping Android attachment with empty filePath");
     return null;
@@ -40,44 +36,62 @@ function mapAndroidAttachment(
   };
 }
 
-/**
- * Check for and process any pending Android share intent data.
- * This is called during app initialization to transfer data from
- * Android shared preferences to the TypeScript pending captures queue.
- */
-export async function processAndroidPendingShareData(): Promise<void> {
-  try {
-    const result = await getPendingShareData();
+const MAX_DRAINED_SHARES = MAX_PENDING_CAPTURES;
 
-    if (result.data && result.timestamp > 0) {
-      // Map Android staged attachments to pending capture attachments
-      // Filter out any malformed attachments (null from mapAndroidAttachment)
-      const attachments =
-        result.data.attachments && result.data.attachments.length > 0
-          ? result.data.attachments
-              .map(mapAndroidAttachment)
-              .filter((a): a is PendingAttachment => a !== null)
-          : undefined;
+async function takeOnePendingShare(): Promise<number> {
+  const result = await getPendingShareData();
 
-      // Android share intent successfully transferred to pending captures
-      // Attachments processed successfully (empty blocks removed)
+  if (result.data && result.timestamp > 0) {
+    const attachments =
+      result.data.attachments && result.data.attachments.length > 0
+        ? result.data.attachments
+            .map(mapAndroidAttachment)
+            .filter((a): a is PendingAttachment => a !== null)
+        : undefined;
 
-      // Transfer the Android share data to pending captures
+    try {
       addPendingCapture({
         source: "android-share",
         text: result.data.text || "",
         title: result.data.title || undefined,
-        sourceUrl: undefined, // Android share doesn't currently include URL
-        mode: "new", // Default mode for Android shares
+        sourceUrl: undefined,
+        mode: "new",
         openAfterCommit: true,
         attachments,
-        // Note: id, receivedAt, and status are added automatically by addPendingCapture
       });
+    } catch (error) {
+      console.warn("F05: Error processing Android pending share data:", error);
+    }
+  }
+  return result.remaining ?? 0;
+}
+
+let draining: Promise<void> = Promise.resolve();
+
+export function processAndroidPendingShareData(): Promise<void> {
+  draining = draining.then(drainPendingShares);
+  return draining;
+}
+
+async function drainPendingShares(): Promise<void> {
+  try {
+    let remaining = 1;
+    for (
+      let taken = 0;
+      remaining > 0 && taken < MAX_DRAINED_SHARES && hasRoomForCapture();
+      taken++
+    ) {
+      remaining = await takeOnePendingShare();
     }
   } catch (error) {
-    // On desktop, this method doesn't exist, which is fine
     if (!String(error).includes("getPendingShareData is not a function")) {
       console.warn("F05: Error processing Android pending share data:", error);
     }
   }
+}
+
+export function watchAndroidShares(): () => void {
+  void processAndroidPendingShareData();
+  if (!Capacitor.isNativePlatform()) return () => {};
+  return onShareReceived(() => void processAndroidPendingShareData());
 }

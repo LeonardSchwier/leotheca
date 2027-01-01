@@ -1,8 +1,3 @@
-/**
- * F05: Universal Quick Capture - Capture Processor
- * Handles queueing of capture requests that cannot commit immediately.
- */
-
 import { addPendingCapture, type PendingAttachment } from "./pendingCaptures";
 
 export interface CaptureRequest {
@@ -10,14 +5,11 @@ export interface CaptureRequest {
   title?: string;
   sourceUrl?: string;
   mode: "append" | "new" | "date";
-  targetProfileId?: string; // F05-FR-08: F20 profile UUID for capture destination
+  targetProfileId?: string;
   openAfterCommit: boolean;
-  attachments?: PendingAttachment[]; // F05-FR-04: Support for attachments
+  attachments?: PendingAttachment[];
 }
 
-/**
- * Queue a capture for later processing (when workspace becomes available)
- */
 export function queueCaptureIfNoWorkspace(
   capture: CaptureRequest,
   workspacePath: string | null | undefined,
@@ -34,7 +26,7 @@ export function queueCaptureIfNoWorkspace(
       openAfterCommit: capture.openAfterCommit,
       attachments: capture.attachments || [],
     });
-    return true; // Was queued
+    return true;
   }
-  return false; // Was not queued (workspace available)
+  return false;
 }

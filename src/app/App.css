@@ -2,14 +2,7 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  /* Whole-UI zoom (see WorkspaceSettings.uiZoom's doc comment for why this
-     is `zoom` and not a transform-based scale). A no-op at the default 1. */
   zoom: var(--ui-zoom, 1);
-  /* Keeps content clear of the gesture nav bar and any display cutouts on
-     edge-to-edge Android (enforced by default since Android 15). The top
-     inset is handled by the toolbar itself instead, so its background
-     extends into the status bar rather than leaving a bare strip above it.
-     All a no-op on desktop, where these resolve to 0. */
   padding-bottom: env(safe-area-inset-bottom);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
@@ -20,9 +13,6 @@
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
-  /* Extends the toolbar's own background up into the status bar on
-     edge-to-edge Android, instead of just clearing it, so the header reads
-     as one continuous surface. A no-op on desktop (resolves to 0). */
   padding-top: calc(var(--space-2) + env(safe-area-inset-top));
   background: var(--bg-raised);
   border-bottom: 1px solid var(--border);
@@ -43,8 +33,6 @@
   white-space: nowrap;
 }
 
-/* F20 Phase 1: minimal workspace switcher (spec
-   leotheca-workspace-profiles-sdd.md section 10.1). */
 .workspace-switcher {
   position: relative;
 }
@@ -68,13 +56,6 @@
 }
 
 .workspace-switcher-menu {
-  /* `fixed`, not `absolute`: `.toolbar` sets `overflow-x: auto` on narrow
-     viewports (see the `max-width: 720px` block below) to let its buttons
-     scroll horizontally, which clips any `absolute` descendant that
-     overflows the toolbar's box — this menu was rendering but invisible on
-     Android because of it. `top`/`left` come from an inline style computed
-     from the trigger's own bounding rect in WorkspaceSwitcher.tsx, the same
-     approach FileContextMenu.tsx already uses for `.context-menu`. */
   position: fixed;
   z-index: 20;
   min-width: 240px;
@@ -182,7 +163,6 @@ button.icon-button.active {
   color: var(--text-primary);
 }
 
-/* RTL Phase 2: Workspace-level right-to-left layout */
 .rtl .app-body {
   flex-direction: row-reverse;
 }
@@ -227,10 +207,6 @@ button.icon-button.active {
   color: var(--text-primary);
 }
 
-/* Same look as .view-mode-switch, but for the Settings panel's text-label
-   toggles (Theme, Default view mode, Delete behavior): those need each
-   button sized to its own label, not the toolbar's fixed 30px icon slot,
-   which was clipping/overlapping multi-word labels like "Follow System". */
 .settings-switch {
   display: flex;
   flex-wrap: wrap;
@@ -260,16 +236,9 @@ button.icon-button.active {
   flex: 1;
   display: flex;
   min-height: 0;
-  /* Anchors .sidebar--overlay/.sidebar-overlay-backdrop below (Medium
-     width, spec 12.1/12.4): both position themselves relative to this
-     element, not the viewport, so they stay confined to the document
-     area and never cover the Global Top Bar. */
   position: relative;
 }
 
-/* UX-01 spec section 12.2/13.2: 48px fixed strip, Wide+ only for now (see
-   adaptiveLayout.ts's showsActivityRail doc comment for why Medium isn't
-   included yet). */
 .activity-rail {
   width: 48px;
   flex-shrink: 0;
@@ -309,10 +278,6 @@ button.icon-button.active {
   color: var(--text-primary);
 }
 
-/* Section 13.2: "Selection is communicated by icon treatment, a shape or
-   side indicator, and accessible state, not color alone" -- the left bar
-   below and aria-current (set in ActivityRail.tsx) are that indicator and
-   accessible state; the background/text color change is reinforcement. */
 .activity-rail-button.active {
   background: var(--color-selected);
   color: var(--text-primary);
@@ -334,9 +299,6 @@ button.icon-button.active {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  /* The two regions below manage their own scrolling; the sidebar itself
-     never scrolls as one long blob (that was forcing a scroll through the
-     whole file tree just to reach the backlinks panel at the bottom). */
   overflow: hidden;
   background: var(--bg-sunken);
   border-right: 1px solid var(--border);
@@ -349,16 +311,11 @@ button.icon-button.active {
   padding: var(--space-2);
 }
 
-/* Spec 12.1/12.4: Medium width's "collision-safe side sheet" -- floats
-   over the document surface, after the Activity Rail, instead of taking
-   up permanent flex-row space the way the Wide/Expanded docked column
-   does. Same .sidebar content and width as docked; only positioning,
-   elevation, and the backdrop below are Medium-specific. */
 .sidebar--overlay {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 48px; /* .activity-rail's own fixed width */
+  left: 48px;
   z-index: 20;
   box-shadow: var(--shadow-high);
 }
@@ -387,12 +344,6 @@ button.icon-button.active {
   }
 }
 
-/* UX-01 spec section 13.7: consolidated Properties/Backlinks panel,
-   overlaying from the right at every width it appears at (Medium+, see
-   Inspector.tsx's own doc comment for why this pass always overlays
-   rather than adding an optional docked mode at Expanded). Mirrors
-   .sidebar--overlay's own anchoring/elevation/backdrop pattern exactly,
-   mirrored to the opposite edge. */
 .inspector {
   position: absolute;
   top: 0;
@@ -481,10 +432,6 @@ button.icon-button.active {
   min-width: 0;
 }
 
-/* UX-01 spec section 13.5: title/icon, save-state, view-mode, and bookmark
-   for the active note, Wide+ only for now (see DocumentHeader.tsx's own
-   doc comment for what's deliberately not here yet: Inspector, overflow,
-   and a full clickable path breadcrumb beyond the tooltip variant). */
 .document-header {
   display: flex;
   align-items: center;
@@ -541,13 +488,6 @@ button.icon-button.active {
   flex-shrink: 0;
 }
 
-/* The Retry control is now the section 20 `Button` primitive (variant
-   ghost, size sm, see DocumentHeader.tsx) -- its base appearance comes
-   from Leoforma. `.ds-btn-sm` is 28px tall, which is a poor
-   inline fit inside the 12px-tall StatusIndicator label, so this
-   call-site override keeps the button as a true inline text action
-   (the `Button` contract -- size, token colors, hover, focus ring --
-   still applies to everything it does define). */
 .document-header-savestate-retry {
   height: auto;
   padding: 0;
@@ -562,17 +502,6 @@ button.icon-button.active {
   flex-shrink: 0;
 }
 
-/* The view-mode switch is the section 20 Leoforma `SegmentedControl`
-   (see DocumentHeader.tsx). 13.5 requires visible text labels at Wide and
-   Expanded widths -- the only widths this header renders at -- so the
-   call site passes icon+label options; the primitive already renders
-   both when set. Icon+label is wider than the legacy icon-only row, so
-   the call site also passes the `document-header-viewmode` class, which
-   this override narrows: drop the 30px icon-slot minimum (the label is
-   the size now, not the icon) and tighten the icon-text gap so the
-   option reads as one labeled control. Everything else -- border, radius,
-   colors, hover, focus ring, active state -- stays the primitive's, per
-   the section 20 contract. */
 .document-header-viewmode .ds-segmented-option {
   min-width: 0;
   column-gap: var(--space-1-5);
@@ -611,10 +540,6 @@ button.icon-button.active {
   border-right: 1px solid var(--border);
 }
 
-/* F07 Phase 3: split-pane shell. `.editor-area` (primary) keeps its
-   existing flex:1 rule for the unsplit case; when split, App.tsx sets its
-   inline flex-basis from the persisted ratio and `.secondary-group` (also
-   `.editor-area`) fills the remainder via that same flex:1. */
 .editor-groups-shell {
   flex: 1;
   display: flex;
@@ -627,11 +552,6 @@ button.icon-button.active {
   min-width: 0;
 }
 
-/* F07 Phase 4: compact-layout group switcher (spec 8.2). `flex-basis: 100%`
-   on a wrapping flex parent forces it onto its own row above whichever
-   single pane App.tsx currently mounts, without a separate wrapper element
-   around the switcher and the (mutually-exclusive) primary/secondary
-   panes. */
 .compact-group-switcher {
   flex: 0 0 100%;
   display: flex;
@@ -702,8 +622,6 @@ button.icon-button.active {
   overflow: auto;
 }
 
-/* Inline live-preview styling for the editor's normal (source) mode, see
-   src/editor/livePreview.ts for which markup gets hidden and when. */
 .cm-live-heading-1 {
   font-size: 1.7em;
   font-weight: 700;
@@ -733,10 +651,6 @@ button.icon-button.active {
   border-radius: var(--radius-sm);
   padding: 0 4px;
 }
-/* ROADMAP.md rm-c2a2c2d840b60a2e: editor-side live decoration for
-   `==text==`, the source-mode analog of .markdown-preview mark.lt-highlight
-   above (same color tokens, same class-naming scheme, see
-   editor/livePreview.ts's Highlight branch in buildLiveDecorations). */
 .cm-live-highlight {
   background-color: var(--color-mark-default);
   color: var(--color-mark-text);
@@ -767,35 +681,18 @@ button.icon-button.active {
   text-decoration: underline dashed;
   text-underline-offset: 2px;
 }
-/* F04 Phase 2: a heading-link (`[[Note#Heading]]`/`[[#Heading]]`) whose
-   note resolves but whose named heading is missing or ambiguous, the same
-   two states linking/linking.css already distinguishes with a dotted
-   underline in Preview mode (see its headingStatus=missing/ambiguous
-   rule). Distinct from cm-live-wikilink-broken (the note itself doesn't
-   exist) and cm-live-wikilink-resolved (both note and heading resolved),
-   which this phase reuses as-is rather than duplicating. */
 .cm-live-wikilink-heading-missing,
 .cm-live-wikilink-heading-ambiguous {
   color: var(--text-secondary);
   text-decoration: underline dotted;
   text-underline-offset: 2px;
 }
-/* F04 Phase 3c: the same treatment as the heading-missing/ambiguous rule
-   above, for a block-link (`[[Note#^block-id]]`/`[[#^block-id]]`) whose
-   note resolves but whose block id is missing or ambiguous. */
 .cm-live-wikilink-block-missing,
 .cm-live-wikilink-block-ambiguous {
   color: var(--text-secondary);
   text-decoration: underline dotted;
   text-underline-offset: 2px;
 }
-/* F04 Phase 3f: an embed (`![[Note]]`/`![[Note#Heading]]`/
-   `![[Note#^block-id]]`) whose target fully resolves or is fully broken
-   (a missing/ambiguous fragment reuses the heading/block classes above
-   as-is, since that state means the same thing for an embed as for a
-   link). Same color pairing as cm-live-wikilink-resolved/broken, with an
-   added italic so an embed still reads as visually distinct from a plain
-   link even when both point at a fully valid target. */
 .cm-live-embed-resolved {
   color: var(--accent);
   text-decoration: underline;
@@ -812,13 +709,6 @@ button.icon-button.active {
   color: var(--text-faint);
 }
 
-/* UX-01 spec section 14.2/READ-002: centered content column at a readable
-   maximum line length (72ch, with an 820px hard cap for very large font
-   sizes/zoom levels where 72ch alone would grow too wide) instead of the
-   previous full-width stretch. Wide-layout padding widened from
-   --space-6 (24px) to --space-8 (32px) per the spec's 32-48px reference
-   range; the existing narrow-breakpoint override below still applies its
-   own --space-4 (16px), within the spec's 16-20px narrow range. */
 .markdown-preview {
   max-width: min(72ch, 820px);
   margin-inline: auto;
@@ -873,11 +763,6 @@ button.icon-button.active {
   color: var(--text-secondary);
 }
 
-/* ROADMAP.md rm-c2a2c2d840b60a2e: `==text==` -> <mark>, rendered by
-   MarkdownPreview.tsx's "highlight" marked extension. .lt-highlight-<color>
-   backs the emoji-color prefix convention
-   (markdown/highlight.ts); with no recognized color emoji, only the base
-   class applies and the highlight uses --color-mark-default. */
 .markdown-preview mark.lt-highlight {
   background-color: var(--color-mark-default);
   color: var(--color-mark-text);
@@ -997,11 +882,6 @@ button.icon-button.active {
   padding: 2px var(--space-2) 2px 2px;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  /* On Android, a long-press on this label can trigger the WebView's
-     native text-selection mode at the same time as our own long-press
-     context menu (openContextMenu), so a follow-up tap meant for the
-     menu sometimes lands on selection handles instead. This item is
-     never meant to be text-selected. */
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -1166,11 +1046,6 @@ button.icon-button.active {
   color: var(--text-secondary);
   cursor: pointer;
   white-space: nowrap;
-  /* On Android, a long-press on this tab can trigger the WebView's
-     native text-selection mode at the same time as our own long-press
-     context menu, so a follow-up tap meant for the menu sometimes
-     lands on selection handles instead. This tab is never meant to
-     be text-selected. */
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -1211,7 +1086,6 @@ button.icon-button.active {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-low);
   padding: var(--space-1);
-  /* Prevent text selection within context menus to avoid conflict with touch/long-press */
   user-select: none;
 }
 
@@ -1239,11 +1113,6 @@ button.icon-button.active {
   background: none;
 }
 
-/* UX-01 spec section 15.3: "destructive actions use semantic danger
-   styling but are not color-only." The button's own text label ("Delete")
-   already names the action; this color is reinforcement, not the sole
-   signal, matching the spec's intent without needing a second visual
-   marker on a plain text menu item. */
 .context-menu-danger {
   color: var(--color-danger);
 }
@@ -1268,27 +1137,7 @@ button.icon-button.active {
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-high);
   padding: var(--space-6);
-  /* A fixed min-width here would exceed the actual viewport on narrow
-     phones, since min-width wins over max-width when the two conflict —
-     .command-palette hit exactly this in session 31 and got its own
-     width: min(...) fix, but every OTHER modal (Settings, License,
-     Markdown help, NamePrompt) inherits this shared class and had the
-     same latent bug. */
   width: min(420px, 92vw);
-  /* The real cause of session 53's on-device "Settings can't be closed"
-     bug, confirmed live on a real device: .modal had no height cap, and
-     Settings' content (General + Appearance + workspace stats + keyboard
-     shortcuts + About) is routinely taller than a phone's viewport. With
-     .modal-overlay centering an over-tall child and nowhere to scroll,
-     the excess overflows equally above AND below the screen — pushing
-     the header, including the close button, up under the status bar,
-     where it's not just visually clipped but physically untappable
-     (confirmed on-device: neither the X, the backdrop, nor the hardware
-     back button could close it; the theme toggle *inside* the panel,
-     lower down and still on-screen, worked instantly). Capping the
-     modal's own height and scrolling internally instead keeps the whole
-     dialog, including its header, within the visible/touchable viewport
-     no matter how much content it holds. */
   max-height: 85vh;
   overflow-y: auto;
 }
@@ -1297,13 +1146,6 @@ button.icon-button.active {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  /* Sticks to the top of .modal's own scroll area (not the page), so the
-     close button stays reachable regardless of how far the dialog's body
-     is scrolled, rather than only being reachable at scroll position
-     zero. Cancels .modal's own padding on this element's edges and
-     re-applies it as padding instead, so the sticky header still lines
-     up flush with the modal's rounded top corners and has its own
-     background to sit above scrolled-under content, not transparent. */
   position: sticky;
   top: calc(-1 * var(--space-6));
   margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-6)) var(--space-4);
@@ -1329,29 +1171,12 @@ button.icon-button.active {
   padding-top: 12vh;
 }
 
-/* UX-01 spec section 16.1: "Settings opens as a large adaptive dialog,
-   approximately 800px wide." Settings previously had no width override at
-   all, so it inherited .modal's own 420px -- reasonable for a short
-   confirmation dialog, cramped for Settings' actual content (General,
-   Appearance, Features, Workspace Profiles, Shortcuts, Health, About).
-   Desktop width matches 16.1's "approximately 800px wide"; the
-   `max-width: 720px` media query below overrides this to a true
-   full-screen presentation per 16.2. Same width: min(...) shape as
-   .command-palette just below, for the same narrow-viewport reason its own
-   comment explains. */
 .settings-panel {
   width: min(800px, 92vw);
 }
 
 .command-palette {
   padding: 0;
-  /* A fixed min-width here (like .modal's 420px) would exceed the actual
-     viewport on narrow phones, since min-width wins over max-width when
-     the two conflict, causing the whole palette to overflow off-screen.
-     A single width expression that already accounts for the viewport
-     avoids that. UX-01 spec section 15.2: "centered dialog, approximately
-     560px to 640px wide" -- widened from 480px to the middle of that
-     range. */
   width: min(600px, 92vw);
   overflow: hidden;
 }
@@ -1367,10 +1192,6 @@ button.icon-button.active {
   font-size: 15px;
 }
 
-/* `.command-palette`'s `overflow: hidden` would clip theme.css's default
- * outward `outline-offset: 2px` ring on this always-top, edge-to-edge
- * input, so it draws inset instead (same technique as
- * resizable-sidebar.css's `.sidebar-resize-handle`). */
 .command-palette-input:focus-visible {
   outline-offset: -2px;
 }
@@ -1408,9 +1229,6 @@ button.icon-button.active {
   font-size: 14px;
 }
 
-/* Wider than the shared .modal's 420px default: a Markdown preview needs
-   real reading width, unlike the form-shaped dialogs (Settings, Capture,
-   License) that class was originally sized for. */
 .external-file-view {
   width: min(720px, 92vw);
 }
@@ -1500,14 +1318,6 @@ button.icon-button.active {
   font-size: 13px;
 }
 
-/* UX-01 spec section 16.1: "left category navigation; right scrollable
-   content pane." Both regions scroll together as one unit within .modal's
-   own existing scroll container (see .modal's own comment on why it has a
-   height cap and scrolls at all) rather than each having an independent
-   scroll region: the simpler, already-proven-correct behavior, at the
-   disclosed cost of the category nav not staying pinned in view on a very
-   tall Settings page. A real independent-scroll-regions version is
-   follow-up work, not attempted here. */
 .settings-body {
   display: flex;
   align-items: flex-start;
@@ -1550,12 +1360,6 @@ button.icon-button.active {
   min-width: 0;
 }
 
-/* UX-01 spec 16.2's compact category-list-then-detail Back action.
-   Hidden outside the `max-width: 720px` compact breakpoint below, where
-   the category list and detail content already sit side by side and a
-   Back control would be meaningless -- see SettingsPanel.tsx's own
-   compactDetailOpen doc comment for why this needs no JS-side width
-   check to stay correct at every width. */
 .settings-compact-back {
   display: none;
 }
@@ -1598,10 +1402,6 @@ button.icon-button.active {
   color: var(--text-faint);
 }
 
-/* Feature selection's own switch descriptions only, not every
-   .settings-hint in the panel: a scoped modifier rather than italicizing
-   .settings-hint everywhere, so this styling choice for "which optional
-   features are on" doesn't ripple into unrelated settings rows. */
 .settings-hint-italic {
   font-style: italic;
 }
@@ -1633,10 +1433,6 @@ button.icon-button.active {
   margin-bottom: var(--space-4);
 }
 
-/* F20 Phase 2b-iii-a: the recovery/recent-profiles variant of the welcome
-   dialog (spec sections 17.2/17.3). Reuses .workspace-switcher-row's own
-   left-aligned row styling for the profile list, overriding
-   .welcome-dialog's centered text just for that list. */
 .workspace-launcher-actions {
   display: flex;
   justify-content: center;
@@ -1675,11 +1471,6 @@ button.icon-button.active {
   margin: 0 0 var(--space-2);
 }
 
-/* F20 Phase 2b-iii-b: in-session failed-transition recovery banner (spec
-   sections 16.4/23). Sits inline at the top of the app shell rather than as
-   a modal overlay, deliberately: the previously-active workspace stays
-   authoritative and visible underneath it, unlike WelcomeDialog's
-   full-screen startup-failure surface. */
 .workspace-transition-banner {
   display: flex;
   align-items: center;
@@ -1750,10 +1541,6 @@ button.icon-button.active {
 .markdown-help-table {
   width: 100%;
   border-collapse: collapse;
-  /* The dialog now holds two of these (markdown syntax, then keyboard
-     shortcuts) stacked in one modal; 60vh each was fine when there was
-     only one, but risks the dialog itself overflowing a short viewport
-     now that there can be two, so each gets a smaller share instead. */
   max-height: 34vh;
   display: block;
   overflow-y: auto;
@@ -1911,7 +1698,6 @@ button.icon-button.active {
     border-radius: 2px;
   }
 
-  /* Fullscreen Image Viewer Overlay - Phase 1 */
   .image-overlay {
     position: fixed;
     top: 0;
@@ -1958,16 +1744,6 @@ button.icon-button.active {
     justify-content: center;
   }
 
-  /* This overlay's own backdrop is a fixed, theme-independent dark scrim
-     (rgba(0, 0, 0, 0.9) above, on .image-overlay) regardless of whether the
-     app is in Light or Dark mode -- the usual "lightbox" convention, since
-     photos read better against black either way. These buttons previously
-     read `color: var(--text-primary, #fff)`, but --text-primary is always
-     defined (theme.css's :root sets it unconditionally), so that fallback
-     could never actually apply: in Light theme this rendered dark ink-colored
-     text on the always-dark #333 button background, a real, near-unreadable
-     contrast failure. Colors here are intentionally hardcoded rather than
-     theme tokens, since the surface itself never changes with the theme. */
   .image-overlay-button {
     background: #333;
     color: #fff;
@@ -1993,7 +1769,6 @@ button.icon-button.active {
     background: #b71c1c;
   }
 
-  /* Enhanced Image Viewer for standalone tabs */
   .image-viewer {
     height: 100%;
     display: flex;
@@ -2031,9 +1806,6 @@ button.icon-button.active {
     border-radius: var(--radius-sm);
   }
 
-  /* Same theme-independent-dark reasoning and same real contrast fix as
-     .image-overlay-button above: this sits over the same kind of fixed
-     dark scrim (.image-viewer-controls' rgba(0, 0, 0, 0.7) background). */
   .image-viewer-button {
     background: #333;
     color: #fff;
@@ -2050,9 +1822,6 @@ button.icon-button.active {
     background: #444;
   }
 
-  /* Mirror of .image-overlay-close above: the standalone viewer's close
-     button sits on the same fixed dark scrim (.image-viewer-controls), so it
-     shares that surface's same intentional always-dark treatment. */
   .image-viewer-close {
     background: #d32f2f;
     border-color: #d32f2f;
@@ -2062,20 +1831,6 @@ button.icon-button.active {
     background: #b71c1c;
   }
 
-  /* F05: Capture Sheet. Its own backdrop/surface sizing now comes from
-     the shared Sheet from @leonardschwier/leoforma (.ds-sheet), which
-     already governs width responsively at every viewport size -- this
-     compact-only override predates that migration and would otherwise
-     fight the primitive's own max-width. Only the field/textarea-level
-     styling below is still this component's own. */
-
-  /* border-primary/bg-secondary/accent-blue below were never-defined
-     custom properties (no such tokens exist in theme.css), so these
-     rules were quietly falling back to CSS's own invalid-at-computed-
-     value handling -- an implicit transparent background and a
-     currentColor border -- rather than any deliberately chosen color.
-     Mapped onto this file's real tokens, respecting the user's chosen
-     accent/theme like the rest of the app instead of a fixed blue. */
   .capture-sheet-textarea {
     width: 100%;
     min-height: 150px;
@@ -2137,16 +1892,6 @@ button.icon-button.active {
     cursor: not-allowed;
   }
 
-  /* UX-01 spec 16.2: compact Settings uses a full-screen presentation
-     with a category landing page, then a detail page per category.
-     .settings-panel grows to fill the viewport (overriding just this one
-     modal's own width/height, not .modal generally -- every other dialog
-     sharing that class is unaffected); .settings-body's two children
-     (the category list and the detail content) are toggled by
-     compactDetailOpen's settings-body--compact-detail class rather than
-     being shown side by side, both only true here, under this same
-     breakpoint SettingsPanel.tsx's own narrow-width behavior already
-     used before this pass. */
   .settings-panel {
     width: 100vw;
     max-width: 100vw;
@@ -2192,7 +1937,6 @@ button.icon-button.active {
   }
 }
 
-/* ── Quick Capture target picker ────────────────────────────────────── */
 .capture-sheet-select {
   width: 100%;
   padding: var(--space-2) var(--space-3);

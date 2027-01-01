@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/preact";
 import { InkView } from "./InkView";
@@ -67,8 +66,6 @@ describe("InkView undo/redo persistence (maintenance review: rm-a28bbd97a6233ac4
 
     fireEvent.click(getByLabelText("Undo"));
 
-    // Before the fix, handleUndo updated only local state and never called
-    // onChange again, so the reverted (empty) document was never persisted.
     expect(onChange).toHaveBeenCalledTimes(2);
     expect(strokesFromChange(onChange, 1)).toHaveLength(0);
 
@@ -100,8 +97,6 @@ describe("InkView undo/redo persistence (maintenance review: rm-a28bbd97a6233ac4
       <InkView path="note.ink" source={EMPTY_SOURCE} onChange={onChange} />,
     );
 
-    // Buttons are disabled, but exercise the handlers directly against the
-    // no-op case regardless of the disabled attribute.
     fireEvent.click(getByLabelText("Undo"));
     fireEvent.click(getByLabelText("Redo"));
 
@@ -122,9 +117,6 @@ describe("InkView tolerant decoding (maintenance review: local decoder discarded
         { x: 10, y: 10, pressure: 0.5, tiltX: 0, tiltY: 0, time: 10 },
       ],
     };
-    // No top-level "viewport" key at all: the old local decoder's
-    // `!parsed.viewport` check discarded the whole document (including
-    // this real stroke) for input shaped exactly like this.
     const sourceMissingViewport = JSON.stringify({
       version: 1,
       strokes: [strokeFromOlderOrExternalWriter],
@@ -139,15 +131,11 @@ describe("InkView tolerant decoding (maintenance review: local decoder discarded
       />,
     );
 
-    // The pre-existing stroke must still be rendered, not silently dropped.
     const surface = getByLabelText("Ink drawing surface");
     expect(surface.querySelectorAll("line, polyline").length).toBeGreaterThan(
       0,
     );
 
-    // Drawing a new stroke must persist alongside the original one, not
-    // overwrite it: this is the actual on-disk data-loss scenario the
-    // silent in-memory drop leads to once autosave writes onChange's output.
     drawOneStroke(getByLabelText);
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(strokesFromChange(onChange, 0)).toHaveLength(2);

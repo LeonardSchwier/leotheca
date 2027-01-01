@@ -1,29 +1,3 @@
-//! Markdown vault import (roadmap rm-a41aae16d492653c).
-//!
-//! Copies a user-chosen folder of Markdown notes (for example an exported or
-//! synced note vault from another app) into a new folder inside the active
-//! workspace. Plain Markdown already opens in Leotheca, so the import only
-//! adds what a plain copy cannot:
-//!
-//! * the source is never modified (it is only ever opened for reading);
-//! * the source's config and trash folders are skipped;
-//! * names never overwrite an existing workspace file (a clash gets a
-//!   suffix and is reported);
-//! * symlinks are not followed, so a vault cannot pull in files from
-//!   outside itself, and every destination is checked to stay inside the
-//!   workspace after symlink resolution;
-//! * note text is rewritten only where the vault's syntax differs from what
-//!   Leotheca's parser supports (attachment embeds and links, nested heading
-//!   links, `%%comments%%`); everything Leotheca already understands is left
-//!   byte-for-byte alone and merely counted;
-//! * anything not convertible or not renderable is reported, never dropped
-//!   silently;
-//! * files that are not valid UTF-8 are copied byte-for-byte and reported.
-//!
-//! The source folder is chosen by a native dialog inside the Tauri command
-//! (never a path the webview supplies), the same defence the export dialog
-//! uses. All logic lives in `run_import` so tests can drive it directly.
-
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{self, OpenOptions};
@@ -32,14 +6,9 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-/// Lists in the report are capped so a vault with tens of thousands of
-/// problems cannot produce an unreadable (or oversized IPC) report. The
-/// counts always stay exact.
 const MAX_LISTED: usize = 100;
 const MAX_EXAMPLES: usize = 5;
 const MAX_DEPTH: usize = 64;
-/// A hidden (dot-prefixed) folder at the vault root is the source app's own
-/// configuration, trash or version-control data, never notes: not copied.
 fn is_skipped_root_dir(name: &str) -> bool {
     name.starts_with('.')
 }
@@ -71,9 +40,6 @@ impl IssueList {
     }
 }
 
-/// One kind of syntax finding. `kind` is "preserved" (supported as is),
-/// "converted" (rewritten) or "unsupported" (kept as text but Leotheca
-/// does not render or resolve it).
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Finding {
@@ -86,7 +52,6 @@ pub struct Finding {
 #[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportReport {
-    /// Workspace-relative destination folder, `/` separated.
     pub destination: String,
     pub cancelled: bool,
     pub total_files: usize,
@@ -110,17 +75,12 @@ pub struct ImportProgress {
     pub current: String,
 }
 
-/// Cancel flag shared between the running import and the cancel command.
-/// Unused on non-desktop builds, whose commands are stubs.
 #[derive(Default)]
 #[cfg_attr(not(desktop), allow(dead_code))]
 pub struct MarkdownImportState {
     cancel: Arc<AtomicBool>,
     running: Mutex<bool>,
 }
-
-// ---------------------------------------------------------------------
-// Findings collection
 
 #[derive(Default)]
 struct Findings {
@@ -155,13 +115,8 @@ impl Findings {
     }
 }
 
-// ---------------------------------------------------------------------
-// Scan and plan
-
 struct Planned {
     source: PathBuf,
-    /// Final destination path relative to the destination folder, `/`
-    /// separated, after collision renaming.
     dest_rel: String,
     original_rel: String,
     is_note: bool,
@@ -191,8 +146,6 @@ fn is_note_name(name: &str) -> bool {
     )
 }
 
-/// Walks the source without following symlinks. Returns planned files in a
-/// deterministic order plus the skipped entries.
 fn scan(
     source: &Path,
     cancel: &AtomicBool,
@@ -229,7 +182,6 @@ fn scan(
             }
         }
         names.sort();
-        // Reverse so the stack pops in sorted order.
         for (name, path) in names.into_iter().rev() {
             let child_rel = if rel.is_empty() {
                 name.clone()
@@ -249,7 +201,6 @@ fn scan(
             };
             let file_type = meta.file_type();
             if file_type.is_symlink() {
-                // Never followed: the target may sit outside the vault.
                 skipped.push(&child_rel, "symbolic link, not followed");
             } else if file_type.is_dir() {
                 if depth == 0 && is_skipped_root_dir(&name) {
@@ -273,9 +224,6 @@ fn scan(
     files
 }
 
-/// Resolves an existing-or-future path to a canonical form by canonicalizing
-/// its nearest existing ancestor, so a symlinked ancestor cannot hide an
-/// escape from the workspace.
 fn canonical_with_suffix(path: &Path) -> io::Result<PathBuf> {
     let mut existing = path.to_path_buf();
     let mut suffix: Vec<std::ffi::OsString> = Vec::new();
@@ -319,13 +267,8 @@ fn validate_target_rel(target_rel: &str) -> Result<Vec<String>, String> {
     Ok(parts)
 }
 
-// ---------------------------------------------------------------------
-// Link index
-
 struct Index {
-    /// Final destination path of every planned file, indexed like `paths`.
     paths: Vec<String>,
-    /// Lower-case basename (with extension) to indexes.
     by_name: HashMap<String, Vec<usize>>,
 }
 
@@ -350,7 +293,6 @@ impl Index {
     }
 
     fn pick(&self, candidates: &[usize], target_lower: &str, note_dir: &str) -> Option<usize> {
-        // A target containing `/` must match as a path suffix.
         let mut matching: Vec<usize> = candidates
             .iter()
             .copied()
@@ -361,8 +303,6 @@ impl Index {
                 }
             })
             .collect();
-        // Same folder as the note first, then shortest path, then
-        // alphabetical, so the result never depends on directory order.
         matching.sort_by(|&a, &b| {
             let same_a = dir_of(&self.paths[a]) == note_dir;
             let same_b = dir_of(&self.paths[b]) == note_dir;
@@ -381,7 +321,6 @@ impl Index {
         }
         let lower = target.to_lowercase();
         let base = lower.rsplit('/').next().unwrap_or(&lower).to_string();
-        // A note link usually omits `.md`, so try that reading first.
         let note_key = if base.ends_with(".md") {
             base.clone()
         } else {
@@ -425,9 +364,6 @@ fn relative_link(from_dir: &str, to_path: &str) -> String {
     parts.join("/")
 }
 
-/// Leotheca resolves a Markdown image target literally (it does not decode
-/// percent escapes), so only characters that would end the link are
-/// escaped, and the result is flagged to the caller.
 fn encode_link_target(path: &str) -> (String, bool) {
     let mut out = String::with_capacity(path.len());
     let mut changed = false;
@@ -451,16 +387,11 @@ fn encode_link_target(path: &str) -> (String, bool) {
     (out, changed)
 }
 
-// ---------------------------------------------------------------------
-// Note conversion
-
 struct LineState {
     in_comment: bool,
 }
 
 fn sanitize_comment(text: &str) -> String {
-    // `-->` inside the text would end the HTML comment early and leak the
-    // rest of it into the page.
     text.replace("-->", "-- >")
 }
 
@@ -475,7 +406,6 @@ fn find_unescaped(haystack: &str, needle: char) -> Option<usize> {
     None
 }
 
-/// Splits `Target#Fragment|Alias` into (target, fragment segments, alias).
 fn split_wiki(inner: &str) -> (String, Vec<String>, Option<String>) {
     let (expr, alias) = match find_unescaped(inner, '|') {
         Some(i) => (&inner[..i], Some(inner[i + 1..].to_string())),
@@ -515,7 +445,6 @@ fn convert_wikilink(
     let target_trim = target.trim();
     let note_dir = dir_of(ctx.note_path);
     if target_trim.is_empty() {
-        // Same-note link: Leotheca's own grammar, nothing to resolve.
         return finish_note_link(embed, "", &fragment, alias.as_deref(), findings, ctx, raw);
     }
     match ctx.index.resolve(target_trim, note_dir) {
@@ -620,9 +549,6 @@ fn finish_note_link(
         }
     }
     if fragment.len() > 1 {
-        // `[[Note#Section#Sub]]` names a nested heading; Leotheca's link
-        // grammar splits at the first `#` only, so keep the innermost
-        // heading, which is the one the link points to.
         findings.add("nested-heading-link", "converted", ctx.note_path, raw);
         let last = fragment.last().map(String::as_str).unwrap_or("");
         let mut out = String::new();
@@ -643,7 +569,6 @@ fn finish_note_link(
     raw.to_string()
 }
 
-/// Rewrites one line. Inline code spans pass through untouched.
 fn convert_line(
     line: &str,
     state: &mut LineState,
@@ -755,7 +680,6 @@ fn convert_line(
     out
 }
 
-/// Converts a whole note. Front matter and fenced code are copied as is.
 fn convert_note(text: &str, ctx: &NoteContext, findings: &mut Findings) -> String {
     let mut out = String::with_capacity(text.len() + 64);
     let mut state = LineState { in_comment: false };
@@ -805,9 +729,6 @@ fn convert_note(text: &str, ctx: &NoteContext, findings: &mut Findings) -> Strin
     }
     out
 }
-
-// ---------------------------------------------------------------------
-// Import driver
 
 fn unique_name(rel: &str, taken: &HashSet<String>, exists: &dyn Fn(&str) -> bool) -> String {
     let (dir, name) = match rel.rfind('/') {
@@ -895,7 +816,6 @@ pub fn run_import(
     }
     report.total_files = scanned.len();
 
-    // Plan names first so links can point at the final names.
     let mut taken: HashSet<String> = HashSet::new();
     let exists = |rel: &str| fs::symlink_metadata(dest_canon.join(rel)).is_ok();
     let mut planned: Vec<Planned> = Vec::with_capacity(scanned.len());
@@ -928,7 +848,6 @@ pub fn run_import(
     let index = Index::new(planned.iter().map(|p| p.dest_rel.clone()).collect());
 
     fs::create_dir_all(&dest_canon).map_err(|e| format!("cannot create destination: {e}"))?;
-    // Re-check after creation: a racing symlink swap must not escape.
     let created = fs::canonicalize(&dest_canon).map_err(|e| e.to_string())?;
     if !created.starts_with(&root_canon) || created.starts_with(&source_canon) {
         return Err("destination resolves outside the workspace".into());
@@ -981,8 +900,6 @@ fn copy_one(
             return Err("destination folder resolves outside the import folder".into());
         }
     }
-    // Re-check the source at copy time: it may have been swapped for a
-    // symlink since the scan.
     let meta = fs::symlink_metadata(&item.source).map_err(|e| format!("cannot read: {e}"))?;
     if !meta.file_type().is_file() {
         return Err("source changed since the scan and is no longer a regular file".into());
@@ -1022,8 +939,6 @@ fn copy_one(
                 report.bytes_copied += written;
             }
             Err(error) => {
-                // Not UTF-8 (often Latin-1 or UTF-16): converting would
-                // corrupt it, so copy the original bytes.
                 let bytes = error.into_bytes();
                 let written = write_new(dest, |f| {
                     f.write_all(&bytes)?;
@@ -1048,10 +963,6 @@ fn copy_one(
     Ok(())
 }
 
-// ---------------------------------------------------------------------
-// Tauri commands (desktop only: Android cannot supply a second folder grant,
-// so the frontend resolves to a clean no-op there and never invokes these).
-
 #[cfg(desktop)]
 struct RunGuard<'a>(&'a Mutex<bool>);
 
@@ -1064,9 +975,6 @@ impl Drop for RunGuard<'_> {
     }
 }
 
-/// Asks for a source folder with a native dialog, then imports it into
-/// `target_folder` (workspace relative). The source path never comes from
-/// the webview. `Ok(None)` means the user cancelled the dialog.
 #[cfg(desktop)]
 #[tauri::command]
 pub async fn import_markdown_vault(
@@ -1117,9 +1025,6 @@ pub fn cancel_markdown_import(state: tauri::State<'_, MarkdownImportState>) {
     state.cancel.store(true, Ordering::Relaxed);
 }
 
-/// Non-desktop builds (Android) share the handler list but cannot show a
-/// folder dialog for a second folder; the frontend never calls this, and a
-/// direct call gets a clean error instead of an unregistered-command panic.
 #[cfg(not(desktop))]
 #[tauri::command]
 pub async fn import_markdown_vault(_target_folder: String) -> Result<Option<ImportReport>, String> {
@@ -1229,7 +1134,6 @@ mod tests {
             fs::read(d.workspace.join("Imported/vault/img/pic.png")).unwrap(),
             vec![0, 1, 2, 255]
         );
-        // Supported syntax is left byte-for-byte alone.
         assert_eq!(
             d.read("A.md"),
             "# A\n[[B|alias]] and [[B#Heading]] and [[B#^blk]] ==hi== #tag\n"
@@ -1374,7 +1278,6 @@ mod tests {
             "theirs"
         );
         assert!(report.renamed.count >= 1);
-        // The report lists the rename and the link-risk finding.
         assert!(finding(&report, "renamed-note-links").is_some());
         assert_eq!(report.failed.count, 0);
     }
@@ -1507,8 +1410,6 @@ mod tests {
         let report = d.run().unwrap();
         fs::set_permissions(&locked, fs::Permissions::from_mode(0o644)).unwrap();
         if can_still_read {
-            // Running as a user that bypasses permissions (root): the
-            // scenario cannot be produced here.
             return;
         }
         assert_eq!(report.failed.count, 1);

@@ -6,7 +6,6 @@ import {
   treeItem,
 } from "../support/helpers.js";
 
-/** Types a query, then waits for the debounced search to settle on `names`. */
 async function expectResults(
   app: { page: import("@playwright/test").Page },
   query: string,
@@ -32,9 +31,9 @@ test("full-text search with operators, empty state and clear", async ({
   await expectResults(app, "tag:pelican", ["plan.md"]);
   await expectResults(app, "path:research", ["walrus.md"]);
   await expectResults(app, "tusks OR pelican", [
-    "walrus.md",
     "plan.md",
     "retro.md",
+    "walrus.md",
   ]);
 
   await searchBox(page).fill("zzzznomatchzzzz");
@@ -60,7 +59,6 @@ test("clicking a search result opens that note", async ({ app }) => {
   await expect(page.locator(".cm-content")).toContainText(
     "The walrus has tusks.",
   );
-  // Opening it read the real file from the mocked workspace.
   const reads = await app.calls("read_text_file");
   expect(
     reads.some((c) => c.args.path === "/e2e/notes/research/walrus.md"),

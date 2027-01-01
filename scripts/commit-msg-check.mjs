@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-// Commit message convention (PROJECT_RULES, roadmap-workflow): a conventional
-// prefix, no em dashes, no competitor names, and an attribution trailer naming
-// the real agent or tool. Used by hooks/commit-msg and by CI over pushed commits.
-//
-// CLI: node scripts/commit-msg-check.mjs <message-file>
-
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -28,7 +22,6 @@ const SUBJECT_RE = new RegExp(
 const TRAILER_RE =
   /^(Co-Authored-By: .+ <[^<>\s]+@[^<>\s]+>|Authored-By: human)\s*$/im;
 
-/** Returns a list of problems (empty when the message is acceptable). */
 export function checkCommitMessage(message) {
   const problems = [];
   const lines = message
@@ -51,13 +44,6 @@ export function checkCommitMessage(message) {
   return problems;
 }
 
-/**
- * A warning (not an error) when a commit that names an agent as co-author is
- * authored under the owner's GitHub noreply address. Agents commit as
- * "Claude Code (agent) <noreply@anthropic.com>" (scripts/agent-git-env.sh), so
- * history shows who wrote what. A human pairing with an agent is legitimate,
- * hence a warning.
- */
 export function identityWarning(message, authorIdent) {
   const agentTrailer =
     /^Co-Authored-By: .*(Claude|Codex|Hermes|Mistral|opencode|GPT)/im;
@@ -88,9 +74,7 @@ async function cli() {
     });
     const warning = identityWarning(msg, ident);
     if (warning) console.error(`commit-msg warning: ${warning}`);
-  } catch {
-    // No identity configured: git itself will refuse the commit.
-  }
+  } catch {}
   if (problems.length === 0) return 0;
   console.error("Commit message rejected:");
   for (const p of problems) console.error(`  ${p}`);

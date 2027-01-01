@@ -1,19 +1,4 @@
-/**
- * Frontend half of the ROADMAP.md "Set the app as the default handler for
- * `.md` files (OS 'Open with')" item.
- *
- * Mirrors the Rust contract in `src-tauri/src/default_handler.rs`. The Rust
- * side is the source of truth for *how* to set a default per platform; this
- * file is the frontend mirror so that:
- *
- *   - The Settings panel can render the guidance for the *current* platform
- *     without a round-trip to Rust (fast, no IPC needed just to read text).
- *   - The two sides can't drift apart: `defaultHandler.test.ts` below asserts
- *     this TS contract matches the Rust one for every platform, using the
- *     same expected values.
- *
- * Both sides are pure and fully unit-testable on any platform.
- */
+import type { MessageKey } from "../i18n/en";
 
 export type Platform =
   "windows" | "macos" | "linux" | "ios" | "android" | "other";
@@ -26,28 +11,20 @@ export interface MarkdownAssociation {
 }
 
 export interface OpenWithStep {
-  /** The window/screen/panel the user must reach, e.g. "Settings > Apps". */
   target: string;
-  /** What the user does in that window. */
   summary: string;
+  targetKey: MessageKey;
+  summaryKey: MessageKey;
 }
 
 export interface DefaultHandlerContract {
   platform: Platform;
   association: MarkdownAssociation;
-  /** The single most important step for this platform, repeated for quick copy. */
   openWithTarget: string;
   steps: OpenWithStep[];
-  /**
-   * Whether the platform offers a first-party "set as default app" path that
-   * Leotheca can surface in the UI. On Windows/macOS/Linux this is true —
-   * the OS has a native settings page that can be opened. On iOS/Android and
-   * unknown "Other" this is false — the app can only show instructions.
-   */
   isSettable: boolean;
 }
 
-/** The one association Leotheca ships, matching `tauri.conf.json`. */
 export const MARKDOWN_ASSOCIATION: MarkdownAssociation = {
   ext: "md",
   description: "Markdown Document",
@@ -55,12 +32,6 @@ export const MARKDOWN_ASSOCIATION: MarkdownAssociation = {
   role: "Editor",
 };
 
-/**
- * Detect the running platform from a string the app can see: Capacitor's
- * `Capacitor.getPlatform()` value (`"ios"` / `"android"`) or `navigator.
- * userAgent`. Returns "other" for anything unrecognized so the UI never
- * crashes on an unknown platform — it just shows the generic guidance.
- */
 export function detectPlatform(platformOrUa: string): Platform {
   const lower = platformOrUa.toLowerCase();
   if (lower.includes("win")) return "windows";
@@ -87,11 +58,6 @@ export function detectPlatform(platformOrUa: string): Platform {
   return "other";
 }
 
-/**
- * Pure, platform-parameterized "how to make Leotheca the default `.md` app"
- * contract. Tests and the Settings panel both call this; the Rust
- * `default_handler_for_platform` command returns the same shape.
- */
 export function defaultHandlerForPlatform(
   platform: Platform,
 ): DefaultHandlerContract {
@@ -103,11 +69,15 @@ export function defaultHandlerForPlatform(
         openWithTarget: "Settings > Apps > Choose default apps by file type",
         steps: [
           {
+            targetKey: "openWith.windows.0.target",
+            summaryKey: "openWith.windows.0.summary",
             target: "Settings > Apps > Choose default apps by file type",
             summary:
               "Find the `.md` row, click it, and select Leotheca as the handler.",
           },
           {
+            targetKey: "openWith.windows.1.target",
+            summaryKey: "openWith.windows.1.summary",
             target: "Any .md file in File Explorer",
             summary:
               "Right-click → Open with → Choose another app → Leotheca → check " +
@@ -123,12 +93,16 @@ export function defaultHandlerForPlatform(
         openWithTarget: "Any .md file in Finder",
         steps: [
           {
+            targetKey: "openWith.macos.0.target",
+            summaryKey: "openWith.macos.0.summary",
             target: "Any .md file in Finder",
             summary:
               "Right-click → Get Info → Open with → choose Leotheca → click " +
               '"Change All…".',
           },
           {
+            targetKey: "openWith.macos.1.target",
+            summaryKey: "openWith.macos.1.summary",
             target: "Leotheca in Finder (Applications)",
             summary:
               "Confirm Leotheca is the selected handler and restart Leotheca if " +
@@ -144,18 +118,24 @@ export function defaultHandlerForPlatform(
         openWithTarget: "File manager (GNOME Files / Nautilus)",
         steps: [
           {
+            targetKey: "openWith.linux.0.target",
+            summaryKey: "openWith.linux.0.summary",
             target: "File manager (GNOME Files / Nautilus)",
             summary:
               "Right-click a `.md` file → Open With → Leotheca → tick " +
               '"Use as default for "markdown document" files".',
           },
           {
+            targetKey: "openWith.linux.1.target",
+            summaryKey: "openWith.linux.1.summary",
             target: "KDE Dolphin",
             summary:
               "Right-click a `.md` file → Properties → Open With → Leotheca → " +
               '"Set as Default".',
           },
           {
+            targetKey: "openWith.linux.2.target",
+            summaryKey: "openWith.linux.2.summary",
             target: "xdg-mime (terminal)",
             summary: "Run `xdg-mime default <leotheca>.desktop text/markdown`.",
           },
@@ -169,6 +149,8 @@ export function defaultHandlerForPlatform(
         openWithTarget: "Files app",
         steps: [
           {
+            targetKey: "openWith.ios.0.target",
+            summaryKey: "openWith.ios.0.summary",
             target: "Files app",
             summary:
               "Tap a `.md` file → Share → Open in Leotheca. iOS has no per-file-" +
@@ -184,6 +166,8 @@ export function defaultHandlerForPlatform(
         openWithTarget: "File manager",
         steps: [
           {
+            targetKey: "openWith.android.0.target",
+            summaryKey: "openWith.android.0.summary",
             target: "File manager",
             summary:
               "Tap a `.md` file → Open with → Leotheca → tap " + '"Always".',
@@ -198,6 +182,8 @@ export function defaultHandlerForPlatform(
         openWithTarget: "OS file manager",
         steps: [
           {
+            targetKey: "openWith.other.0.target",
+            summaryKey: "openWith.other.0.summary",
             target: "OS file manager",
             summary:
               "Find the `.md` file's context menu or the OS " +
@@ -209,18 +195,9 @@ export function defaultHandlerForPlatform(
   }
 }
 
-/**
- * Convenience: resolve the contract for the *current* environment, reading
- * Capacitor's platform value first (fast, synchronous in app context) and
- * falling back to `navigator.userAgent`. Kept here (not in the Settings
- * panel) so tests can call it with a stubbed `navigator`.
- */
 export function currentDefaultHandlerContract(): DefaultHandlerContract {
   let raw: string;
   try {
-    // Capacitor is only importable in the app bundle context; this is the
-    // same pattern used elsewhere in the codebase (`isNativePlatform()`).
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { Capacitor } = require("@capacitor/core") as {
       Capacitor: { getPlatform(): string };
     };

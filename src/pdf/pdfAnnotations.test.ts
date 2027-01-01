@@ -22,11 +22,6 @@ async function makeBlankPdf(pageCount = 1): Promise<Uint8Array> {
   return doc.save();
 }
 
-/** A simple, internally-consistent stand-in for pdf.js's real `PageViewport`:
- * a uniform scale plus a Y-flip against the page height, with
- * `convertToViewportPoint`/`convertToPdfPoint` exact inverses of each other
- * (as the real implementation's affine transform and its inverse are). Good
- * enough to test this module's coordinate math without pdf.js itself. */
 function makeFakeViewport(
   pageHeight: number,
   scale: number,
@@ -43,7 +38,6 @@ describe("rectToQuadPoints", () => {
     const converter: PdfPointConverter = {
       convertToPdfPoint: (x, y) => {
         calls.push([x, y]);
-        // A trivial identity-ish mapping good enough to verify call order/values.
         return [x, 792 - y];
       },
       convertToViewportPoint: (x, y) => [x, 792 - y],
@@ -55,10 +49,10 @@ describe("rectToQuadPoints", () => {
     );
 
     expect(calls).toEqual([
-      [10, 20], // top-left
-      [110, 20], // top-right
-      [10, 40], // bottom-left
-      [110, 40], // bottom-right
+      [10, 20],
+      [110, 20],
+      [10, 40],
+      [110, 40],
     ]);
     expect(quad).toEqual([10, 772, 110, 772, 10, 752, 110, 752]);
   });
@@ -110,9 +104,6 @@ describe("applyAnnotationsToPdf / countMarkupAnnotations", () => {
 
     expect(await countMarkupAnnotations(annotated)).toBe(1);
 
-    // Round-trip through a fresh pdf-lib load, confirming the annotation is
-    // a real /Type /Annot /Subtype /Highlight dictionary on the page's own
-    // /Annots array, not something only this module's own reader understands.
     const reloaded = await PDFDocument.load(annotated);
     const page = reloaded.getPage(0);
     const annots = page.node.Annots();

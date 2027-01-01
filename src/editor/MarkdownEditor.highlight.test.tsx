@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { describe, expect, it } from "vitest";
 import type { CompletionResult } from "@codemirror/autocomplete";
 import { CompletionContext } from "@codemirror/autocomplete";
@@ -6,7 +5,7 @@ import { EditorState } from "@codemirror/state";
 import { HIGHLIGHT_COLOR_CHOICES } from "./highlightColors";
 import { highlightColorCompletions } from "./MarkdownEditor";
 
-const RED = "\u{1F534}"; // 🔴
+const RED = "\u{1F534}";
 
 function contextAt(doc: string, pos: number): CompletionContext {
   return new CompletionContext(EditorState.create({ doc }), pos, false);
@@ -33,9 +32,7 @@ describe("highlightColorCompletions (typing `==` suggests colors)", () => {
     const doc = "note ==im";
     const result = await run(contextAt(doc, doc.length));
     const r = result!;
-    // from points at the `=` where the replacement starts:
     expect(doc.slice(r.from, r.from + 2)).toBe("==");
-    // Selecting red re-colors the in-progress "im" in place:
     const redOption = r.options.find((o) => o.label === "Highlight (Red)")!;
     const redApply = typeof redOption.apply === "string" ? redOption.apply : "";
     expect(redApply).toBe(`==${RED} im==`);
@@ -62,7 +59,6 @@ describe("highlightColorCompletions (typing `==` suggests colors)", () => {
   it("does not trigger at the very start of the document", async () => {
     const doc = "==";
     const result = await run(contextAt(doc, 0));
-    // Cursor at 0: no text before it, matchBefore finds nothing.
     expect(result).toBeNull();
   });
 
@@ -88,14 +84,10 @@ describe("highlightColorCompletions (typing `==` suggests colors)", () => {
   });
 
   it("plain option strips a previously-typed color emoji back to plain", async () => {
-    // The author has already colored the in-progress `==` — the emoji is
-    // right after `==`, the suggestion is still open. Choosing "Highlight
-    // (plain)" must undo the color, not re-emit the emoji on top of it.
     const doc = `note ==${RED}`;
     const r = (await run(contextAt(doc, doc.length)))!;
     const plain = r.options.find((o) => o.label === "Highlight (plain)")!;
     const plainApply = typeof plain.apply === "string" ? plain.apply : "";
-    // The color emoji is stripped; an empty plain `==` pair is all that remains.
     expect(plainApply).toBe("====");
   });
 
@@ -108,10 +100,7 @@ describe("highlightColorCompletions (typing `==` suggests colors)", () => {
   });
 
   it("plain option does not strip a non-color leading codepoint", async () => {
-    // A leading codepoint the detector does not recognize (a heart, e.g.)
-    // is content, not a color marker — plain keeps it, consistent with
-    // insertHighlightColor's own "don't rewrite what the user typed" rule.
-    const HEART = "\u{2764}"; // ❤ (base heart, single codepoint)
+    const HEART = "\u{2764}";
     const doc = `note ==${HEART}`;
     const r = (await run(contextAt(doc, doc.length)))!;
     const plain = r.options.find((o) => o.label === "Highlight (plain)")!;

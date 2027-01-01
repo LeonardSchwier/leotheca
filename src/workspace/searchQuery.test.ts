@@ -1,8 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  compareSearchResults,
+  FUZZY_NAME_MAX_RESULTS,
+  fuzzyNameQuery,
+  fuzzyNameScore,
+  hasTypoWord,
+  isOneEditAway,
+  typoNameMatches,
+  typoQuery,
+  TYPO_MAX_RESULTS,
   isExcludedDir,
   matchesSearchQuery,
   parseSearchQuery,
+  relevanceBonus,
   scoreSearchResult,
   type SearchContext,
 } from "./searchQuery";
@@ -180,12 +190,6 @@ describe("matchesSearchQuery", () => {
     expect(ctx.getContentLower).not.toHaveBeenCalled();
   });
 
-  // Regression test for a real bug in the first version of this feature:
-  // a negated text clause was decided from `content: null` before ever
-  // reading the file, and null content can never disprove an excluded
-  // word's presence, so `-badword` matched every note whose *name*
-  // didn't contain it, without checking a single file's real content.
-  // See this file's own top-of-file comment for the full story.
   it("excludes a note whose real content contains a negated term", async () => {
     const ctx = contextFor({
       nameLower: "diary.md",
@@ -207,10 +211,6 @@ describe("matchesSearchQuery", () => {
   });
 
   it("a negated term combined with an already-satisfied metadata clause still checks real content", async () => {
-    // Before the fix, tag:work (satisfied) plus -badword (assumed
-    // satisfied from null content) would match here without ever
-    // reading the file; the real content actually contains "badword",
-    // so this must NOT match.
     const ctx = contextFor({
       tagsLower: ["work"],
       content: "contains badword",
@@ -304,10 +304,6 @@ describe("matchesSearchQuery", () => {
   });
 
   it("only ever reads content through the caller's own getContentLower, never bypassing it", async () => {
-    // matchesSearchQuery doesn't memoize on its own, that's the caller's
-    // job (see fileTreeStore.ts's runSearch): this confirms a caller that
-    // does memoize, exactly as runSearch does, only pays for one real
-    // read even though two text clauses both need the content here.
     let reads = 0;
     let cached: Promise<string | null> | null = null;
     const getContentLower = () => {
@@ -324,14 +320,6 @@ describe("matchesSearchQuery", () => {
     expect(reads).toBe(1);
   });
 });
-
-// ─── isExcludedDir ────────────────────────────────────────────────────────────
-// New: folder + contents exclusion for negated text terms.
-// A negated bare term like -archive should hide the folder "archive" and
-// every file inside it (archive/note.md, archive/sub/note.md), but NOT
-// a folder whose name merely *contains* the term (e.g. "archivex") or a
-// file whose content happens to contain it (that is the content-filter
-// semantics, already covered by matchesSearchQuery).
 
 describe("isExcludedDir", () => {
   const clauses = parseSearchQuery("-archive");
@@ -354,12 +342,10 @@ describe("isExcludedDir", () => {
   });
 
   it("excludes the matching folder itself", () => {
-    // When the entry IS the folder "archive", its name matches.
     expect(isExcludedDir(clauses, "archive", "archive")).toBe(true);
   });
 
   it("does NOT exclude a file whose folder name merely contains the term as a substring", () => {
-    // "archivex" is a different folder; the term "archive" should not match it.
     expect(isExcludedDir(clauses, "archivex/note.md", "note.md")).toBe(false);
   });
 
@@ -368,8 +354,6 @@ describe("isExcludedDir", () => {
   });
 
   it("does NOT exclude a file whose name (not folder) matches the negated term", () => {
-    // The exclusion is for folders, not files: a file named "archive.md" at
-    // the root is NOT excluded (that is content-filter territory).
     expect(isExcludedDir(clauses, "archive.md", "archive.md")).toBe(false);
   });
 
@@ -555,5 +539,162 @@ describe("scoreSearchResult", () => {
       undefined,
     );
     expect(score).toBe(10);
+  });
+});
+
+describe("relevanceBonus", () => {
+  const q = parseSearchQuery("milk");
+
+  it("ranks an exact name above a name prefix above a word start above a mid-word hit", () => {
+    const exact = relevanceBonus(q, "milk.md", null);
+    const prefix = relevanceBonus(q, "milk list.md", null);
+    const wordStart = relevanceBonus(q, "oat milk.md", null);
+    const middle = relevanceBonus(q, "buttermilk.md", null);
+    expect(exact).toBeGreaterThan(prefix);
+    expect(prefix).toBeGreaterThan(wordStart);
+    expect(wordStart).toBeGreaterThan(middle);
+    expect(middle).toBe(0);
+  });
+
+  it("gives a content hit at a word start more than one inside a word", () => {
+    expect(relevanceBonus(q, "a.md", "got some milk")).toBeGreaterThan(
+      relevanceBonus(q, "a.md", "got buttermilk"),
+    );
+  });
+
+  it("rewards repeated content hits but only up to a cap", () => {
+    const once = relevanceBonus(q, "a.md", "milk");
+    const thrice = relevanceBonus(q, "a.md", "milk milk milk");
+    const many = relevanceBonus(q, "a.md", "milk ".repeat(50));
+    const capped = relevanceBonus(q, "a.md", "milk ".repeat(5));
+    expect(thrice).toBeGreaterThan(once);
+    expect(many).toBe(capped);
+  });
+
+  it("never lets a content-only hit outrank a plain name hit", () => {
+    const best = relevanceBonus(q, "a.md", "milk ".repeat(50));
+    expect(2 + best).toBeLessThan(10);
+  });
+
+  it("ignores negated, path and tag clauses", () => {
+    expect(
+      relevanceBonus(
+        parseSearchQuery("-milk path:milk tag:milk"),
+        "milk.md",
+        "milk",
+      ),
+    ).toBe(0);
+  });
+});
+
+describe("compareSearchResults", () => {
+  const base = { score: 5, mtime: 100, name: "b.md", path: "x/b.md" };
+
+  it("orders by score, then newer, then name, then path", () => {
+    expect(compareSearchResults({ ...base, score: 6 }, base)).toBeLessThan(0);
+    expect(compareSearchResults({ ...base, mtime: 200 }, base)).toBeLessThan(0);
+    expect(compareSearchResults({ ...base, name: "a.md" }, base)).toBeLessThan(
+      0,
+    );
+    expect(
+      compareSearchResults({ ...base, path: "a/b.md" }, base),
+    ).toBeLessThan(0);
+    expect(compareSearchResults(base, { ...base })).toBe(0);
+  });
+
+  it("gives the same order for any input order of equal scores", () => {
+    const items = ["c", "a", "b"].map((n) => ({
+      ...base,
+      name: `${n}.md`,
+      path: `${n}.md`,
+    }));
+    const forward = [...items].sort(compareSearchResults);
+    const backward = [...items].reverse().sort(compareSearchResults);
+    expect(forward.map((i) => i.name)).toEqual(["a.md", "b.md", "c.md"]);
+    expect(backward).toEqual(forward);
+  });
+});
+
+describe("fuzzyNameQuery", () => {
+  it("accepts only one positive text term of at least three characters", () => {
+    expect(fuzzyNameQuery(parseSearchQuery("mlk"))).toBe("mlk");
+    expect(fuzzyNameQuery(parseSearchQuery("ml"))).toBeNull();
+    expect(fuzzyNameQuery(parseSearchQuery("mlk list"))).toBeNull();
+    expect(fuzzyNameQuery(parseSearchQuery("mlk OR tea"))).toBeNull();
+    expect(fuzzyNameQuery(parseSearchQuery("-mlk"))).toBeNull();
+    expect(fuzzyNameQuery(parseSearchQuery("tag:mlk"))).toBeNull();
+    expect(fuzzyNameQuery(parseSearchQuery("path:mlk"))).toBeNull();
+    expect(fuzzyNameQuery(parseSearchQuery('"mlk list"'))).toBeNull();
+  });
+});
+
+describe("fuzzyNameScore", () => {
+  it("accepts a dense subsequence of the name without its extension", () => {
+    expect(fuzzyNameScore("mlk", "milk list.md")).toBeGreaterThan(0);
+    expect(fuzzyNameScore("grcery", "grocery.md")).toBeGreaterThan(0);
+  });
+
+  it("rejects scattered letters across a long name", () => {
+    expect(fuzzyNameScore("mlk", "my little keepsake.md")).toBe(-1);
+    expect(fuzzyNameScore("mdx", "readme.md")).toBe(-1);
+  });
+});
+
+describe("fuzzy name cap", () => {
+  it("is a small fixed number", () => {
+    expect(FUZZY_NAME_MAX_RESULTS).toBe(20);
+  });
+});
+
+describe("typoQuery", () => {
+  it("accepts one plain word of at least four letters", () => {
+    expect(typoQuery(parseSearchQuery("mlik"), "mlik")).toBe("mlik");
+    expect(typoQuery(parseSearchQuery("mlk"), "mlk")).toBeNull();
+  });
+
+  it("rejects operators, negation, several words and quotes", () => {
+    for (const raw of [
+      "mlik OR tea",
+      "-mlik",
+      "tag:mlik",
+      "path:mlik",
+      "mlik list",
+      '"mlik"',
+      "mlik-list",
+    ]) {
+      expect(typoQuery(parseSearchQuery(raw), raw)).toBeNull();
+    }
+  });
+});
+
+describe("isOneEditAway", () => {
+  it("accepts a transposition, substitution, insertion and deletion", () => {
+    expect(isOneEditAway("milk", "mlik")).toBe(true);
+    expect(isOneEditAway("milk", "mulk")).toBe(true);
+    expect(isOneEditAway("milk", "milks")).toBe(true);
+    expect(isOneEditAway("milk", "mil")).toBe(true);
+    expect(isOneEditAway("milk", "ilmk")).toBe(false);
+  });
+
+  it("rejects equal words and two edits", () => {
+    expect(isOneEditAway("milk", "milk")).toBe(false);
+    expect(isOneEditAway("milk", "mlkx")).toBe(false);
+    expect(isOneEditAway("milk", "mi")).toBe(false);
+    expect(isOneEditAway("milk", "mliks")).toBe(false);
+  });
+});
+
+describe("typo word and name matching", () => {
+  it("finds a mistyped word in text and in a name", () => {
+    expect(hasTypoWord("grocery", "buy groecry and tea")).toBe(true);
+    expect(hasTypoWord("grocery", "buy tea")).toBe(false);
+    expect(typoNameMatches("grocery", "my grocry list.md")).toBe(true);
+    expect(typoNameMatches("grocery", "diary.md")).toBe(false);
+  });
+});
+
+describe("typo cap", () => {
+  it("is a small fixed number", () => {
+    expect(TYPO_MAX_RESULTS).toBe(20);
   });
 });

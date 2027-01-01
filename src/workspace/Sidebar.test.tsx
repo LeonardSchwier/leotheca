@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { signal } from "@preact/signals";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/preact";
@@ -7,11 +6,6 @@ import { languagePreference } from "../i18n";
 import { de } from "../i18n/de";
 import { en } from "../i18n/en";
 
-// vi.mock factories run lazily (after this file's own top-level imports
-// and consts are initialized), so plain module-scope consts like these
-// are safe to close over inside them below. vi.hoisted is not used here:
-// its callback runs before those imports are linked, and would throw
-// trying to call `signal` from one.
 const runSearch = vi.fn<(rootPath: string, query: string) => Promise<void>>(
   async () => {},
 );
@@ -33,6 +27,17 @@ const deleteEntry = vi.fn<(root: string, path: string) => Promise<void>>(
 const renameEntry = vi.fn<
   (oldPath: string, newName: string) => Promise<string>
 >(async (_oldPath, newName) => `/workspace/${newName}`);
+
+const ensureFreshLinkIndex = vi.fn<(rootPath: string) => Promise<void>>(
+  async () => {},
+);
+
+vi.mock("../linking/store", async () => ({
+  ...(await vi.importActual<typeof import("../linking/store")>(
+    "../linking/store",
+  )),
+  ensureFreshLinkIndex,
+}));
 
 vi.mock("./fileTreeStore", () => ({
   runSearch,
@@ -74,6 +79,7 @@ vi.mock("../settings/store", () => ({
     sortOrder: "name-asc",
   }),
   workspaceSession: signal(0),
+  workspacePath: signal("/workspace"),
 }));
 
 const { Sidebar } = await import("./Sidebar");
@@ -139,8 +145,6 @@ describe("Sidebar search debounce", () => {
     fireEvent.click(getByLabelText("Clear search"));
 
     vi.advanceTimersByTime(200);
-    // This is the bug session 29 fixed: without cancelling the timer, this
-    // would still be called once the debounce elapsed, undoing the clear.
     expect(runSearch).not.toHaveBeenCalled();
   });
 
@@ -164,10 +168,6 @@ describe("Sidebar search debounce", () => {
     );
 
     vi.advanceTimersByTime(200);
-    // This is the more serious bug session 29 fixed: without cancelling on
-    // a rootPath change, this would still fire against "/workspaceA" after
-    // the switch to workspace B, and its results would show up in B's
-    // sidebar (searchResults is a single shared signal).
     expect(runSearch).not.toHaveBeenCalled();
   });
 });
@@ -320,10 +320,6 @@ describe("Sidebar rename/delete flush the pending autosave for the affected file
     ) as HTMLInputElement;
     fireEvent.input(nameInput, { target: { value: "renamed.md" } });
     fireEvent.click(getByRole("button", { name: "Rename" }));
-    // F03 Phase 2b-i's confirmRenameWithPreview gate (useRenamePreview.ts)
-    // now sits before flushPendingAutosave, itself awaiting an async
-    // planNoteRename call; a real macrotask wait, not a single microtask
-    // `await`, is needed to let that whole chain settle first.
     await new Promise((resolve) => setTimeout(resolve, 10));
 
     expect(flushPendingAutosave).toHaveBeenCalledWith("/workspace/note.md");
@@ -331,11 +327,59 @@ describe("Sidebar rename/delete flush the pending autosave for the affected file
       "/workspace/note.md",
       "renamed.md",
     );
-    // Order matters: the flush must land before the rename moves the file,
-    // not just happen at some point during the submit.
     const flushOrder = flushPendingAutosave.mock.invocationCallOrder[0];
     const renameOrder = renameEntry.mock.invocationCallOrder[0];
     expect(flushOrder).toBeLessThan(renameOrder);
+  });
+
+  it("renaming a folder waits for a fresh link index too", async () => {
+    contextMenuTarget.value = {
+      name: "Projects",
+      path: "/workspace/Projects",
+      isDir: true,
+    };
+    const { getByText, getByRole, container } = render(
+      <Sidebar
+        rootPath="/workspace"
+        onOpenFile={vi.fn()}
+        flushPendingAutosave={flushPendingAutosave}
+      />,
+    );
+    fireEvent.click(getByText("Rename"));
+    fireEvent.input(container.querySelector(".name-prompt input")!, {
+      target: { value: "Archive" },
+    });
+    fireEvent.click(getByRole("button", { name: "Rename" }));
+
+    await waitFor(() => expect(renameEntry).toHaveBeenCalled());
+    expect(ensureFreshLinkIndex.mock.calls[0]?.[0]).toBe("/workspace");
+  });
+
+  it("renaming a note waits for a fresh link index before anything is renamed", async () => {
+    contextMenuTarget.value = note;
+    let release: () => void = () => {};
+    ensureFreshLinkIndex.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (release = resolve)),
+    );
+    const { getByText, getByRole, container } = render(
+      <Sidebar
+        rootPath="/workspace"
+        onOpenFile={vi.fn()}
+        flushPendingAutosave={flushPendingAutosave}
+      />,
+    );
+    fireEvent.click(getByText("Rename"));
+    fireEvent.input(container.querySelector(".name-prompt input")!, {
+      target: { value: "renamed.md" },
+    });
+    fireEvent.click(getByRole("button", { name: "Rename" }));
+
+    await waitFor(() =>
+      expect(ensureFreshLinkIndex.mock.calls[0]?.[0]).toBe("/workspace"),
+    );
+    expect(renameEntry).not.toHaveBeenCalled();
+    release();
+    await waitFor(() => expect(renameEntry).toHaveBeenCalled());
   });
 
   it("deleting a file flushes its pending autosave before deleteEntry runs", async () => {
@@ -455,8 +499,6 @@ describe("Sidebar: German", () => {
     };
   });
 
-  // The English text of every sidebar key that has no placeholder and reads
-  // differently in German: none of it may be left on screen.
   const englishOnly = Object.keys(en)
     .filter((key) => key.startsWith("sidebar."))
     .map((key) => key as keyof typeof en)

@@ -1,30 +1,20 @@
 # Snap packaging
 
-Status: **Draft** — snapcraft.yaml is a technical starting point. Snap builds
-require a full Rust + Node.js toolchain in the snap build environment, which
-is heavy. Recommended approach: build the Tauri app on a CI runner (Linux
-x86_64/ARM64) and package the pre-built binary into the snap.
+Status: `snapcraft.yaml` builds the app from source on `core24` with the `gnome` extension, which provides WebKitGTK. `.github/workflows/snap-build.yml` builds it for every pull request that changes this directory and on request (Actions, Snap build, Run workflow), and keeps the snap as an artifact. It is not published.
 
-## What's needed before this is submittable
-
-1. **CI build job** for Linux x86_64 + ARM64 producing a release binary
-2. **Desktop file** (`leotheca.desktop`) — reuse from `flatpak/` directory
-3. **Icon** in `assets/icons/` — already present
-4. **Snap Store account** + app registration (external step)
-5. **`snapcraft.yaml`** in this directory with the pre-built binary URL + SHA256
-
-## Build approach (recommended)
+## Build it yourself
 
 ```sh
-# On CI:
-cargo build --release --target x86_64-unknown-linux-gnu
-# Package into snap:
-snapcraft
-# Push to Snap Store:
-snapcraft publish
+snapcraft pack
 ```
+
+Snapcraft needs LXD. The Rust toolchain comes from the `rustup` snap, Node.js from a pinned release archive that is checked against its SHA-256.
+
+## What is missing before a submission
+
+1. A Snap Store account and the registered name (external step).
+2. A test of the installed snap on a real desktop: opening a folder below the home directory, saving, and `leotheca://` links.
 
 ## Files
 
-- `snapcraft.yaml` — manifest (draft, needs pre-built binary URL)
-- `leotheca.desktop`: symlink to `flatpak/com.leonardschwier.leotheca.desktop`
+- `snapcraft.yaml`: the manifest. The desktop entry comes from `flatpak/`, the icon from `assets/icons/`.

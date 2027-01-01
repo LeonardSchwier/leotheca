@@ -1,21 +1,3 @@
-//! Native registry of workspace folders the user has granted to the app.
-//!
-//! `set_active_workspace_root` used to accept any string from the webview
-//! and then widen the unscoped-path allow-list and the asset protocol scope
-//! to it, so those containment checks only held while the webview was
-//! trusted. A root may now become active only when it is in this registry.
-//! Roots enter the registry in exactly two ways, neither of which takes a
-//! path from the webview: the native folder dialog (`pick_workspace_folder`)
-//! and a one-time seed from the legacy `config.json` workspace profiles the
-//! first time the registry file is absent.
-//!
-//! The registry lives in `<app_data_dir>/workspace-grants.json`. That
-//! directory is not on the unscoped-path allow-list (which is the active
-//! workspace plus the app config directory), so the webview has no command
-//! that can edit the file. Granted roots are stored canonicalized, and a
-//! lookup canonicalizes the candidate too, so a symlink or `..` spelling
-//! cannot alias a different folder onto a granted entry.
-
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -24,17 +6,6 @@ use std::sync::Mutex;
 pub const GRANTS_FILE_NAME: &str = "workspace-grants.json";
 const GRANTS_VERSION: u32 = 1;
 
-/// True when the final component of `path` names the registry file or any
-/// spelling of it that shares its prefix (its own `.tmp`, a trailing dot or
-/// an alternate data stream on Windows, any letter case on a
-/// case-insensitive volume).
-///
-/// On Windows and macOS the app config and app data directories are the
-/// same folder, so the registry sits inside the directory the unscoped
-/// path gate allows; and a granted workspace may even be an ancestor of it.
-/// Every gate a webview-supplied path passes through therefore refuses these
-/// names, which keeps the registry readable and writable by native code
-/// only (Tier 2 audit 2026-11-08, finding F2).
 pub fn is_grant_store_name(path: &Path) -> bool {
     path.file_name()
         .map(|name| {
@@ -53,28 +24,19 @@ struct GrantsFile {
 
 #[derive(Default)]
 struct Inner {
-    /// `None` only for the unit-test default; a real registry always has a file.
     file: Option<PathBuf>,
     roots: Vec<PathBuf>,
 }
 
-/// Tauri managed state: the set of granted workspace roots.
 #[derive(Default)]
 pub struct WorkspaceGrants(Mutex<Inner>);
 
 impl WorkspaceGrants {
-    /// Loads the registry at `file`. When the file does not exist yet, seeds
-    /// it from the legacy `config.json` at `legacy_config` (every workspace
-    /// profile path and `lastWorkspacePath` that is an existing directory)
-    /// and writes the result. A corrupt or unreadable existing file loads as
-    /// empty (fail closed): the user re-grants by picking the folder again.
     pub fn load(file: PathBuf, legacy_config: Option<&Path>) -> Self {
         let roots = match fs::read_to_string(&file) {
             Ok(text) => parse_roots(&text),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 let seeded = legacy_config.map(read_legacy_roots).unwrap_or_default();
-                // Best-effort: failing to persist the seed only means the
-                // seed is recomputed next start, never a wider grant.
                 let _ = write_roots(&file, &seeded);
                 seeded
             }
@@ -86,8 +48,6 @@ impl WorkspaceGrants {
         }))
     }
 
-    /// Registers `root` (an existing directory) and persists the registry.
-    /// Returns the canonical path that was stored.
     pub fn grant(&self, root: &Path) -> Result<PathBuf, String> {
         let canonical = fs::canonicalize(root).map_err(|e| e.to_string())?;
         if !canonical.is_dir() {
@@ -109,8 +69,6 @@ impl WorkspaceGrants {
         Ok(canonical)
     }
 
-    /// True when `root` resolves to a granted folder. A path that cannot be
-    /// canonicalized (missing, unreadable) is never granted.
     pub fn is_granted(&self, root: &Path) -> bool {
         let Ok(canonical) = fs::canonicalize(root) else {
             return false;
@@ -154,9 +112,6 @@ fn write_roots(file: &Path, roots: &[PathBuf]) -> Result<(), String> {
     })
 }
 
-/// Workspace folders named by an existing `config.json`, canonicalized and
-/// de-duplicated. Anything unreadable, malformed or not an existing
-/// directory is skipped.
 fn read_legacy_roots(config: &Path) -> Vec<PathBuf> {
     let Ok(text) = fs::read_to_string(config) else {
         return Vec::new();
@@ -215,7 +170,6 @@ mod tests {
         assert!(!grants.is_granted(&ws));
         grants.grant(&ws).unwrap();
         assert!(grants.is_granted(&ws));
-        // A different folder, a missing one, and a parent are not granted.
         assert!(!grants.is_granted(&base));
         assert!(!grants.is_granted(&base.join("missing")));
         fs::remove_dir_all(&base).unwrap();
@@ -307,9 +261,6 @@ mod tests {
         assert!(!seeded.is_granted(&base));
         assert!(file.exists());
 
-        // Once the file exists the config is no longer consulted: a root
-        // added to config.json later (for example by a compromised webview
-        // writing into the config directory) is not granted.
         let c = base.join("c");
         fs::create_dir_all(&c).unwrap();
         fs::write(

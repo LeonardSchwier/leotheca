@@ -1,7 +1,3 @@
-/**
- * F05: Universal Quick Capture module exports
- */
-
 export {
   CaptureSheet,
   openCaptureSheet,
@@ -34,4 +30,7 @@ export {
   queueCaptureIfNoWorkspace,
   type CaptureRequest,
 } from "./captureProcessor";
-export { processAndroidPendingShareData } from "./androidShareBridge";
+export {
+  processAndroidPendingShareData,
+  watchAndroidShares,
+} from "./androidShareBridge";

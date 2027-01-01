@@ -1,22 +1,4 @@
 #!/usr/bin/env bash
-# Local CI/CD runner: replicates the GitHub Actions CI pipeline locally.
-# Run this before pushing to catch all errors early.
-#
-# Usage:
-#   ./scripts/ci-local.sh           # Run all checks
-#   ./scripts/ci-local.sh --quick   # Skip slow checks (build, appimage, flatpak)
-#   ./scripts/ci-local.sh --frontend  # Frontend only
-#   ./scripts/ci-local.sh --backend   # Backend only
-#   ./scripts/ci-local.sh --android   # Android only
-#   ./scripts/ci-local.sh --appimage  # AppImage only
-#   ./scripts/ci-local.sh --flatpak   # Flatpak only
-#
-# Environment variables:
-#   CI_LOCAL_SKIP_ANDROID=1    Skip Android checks
-#   CI_LOCAL_SKIP_FLATPAK=1    Skip Flatpak checks
-#   CI_LOCAL_SKIP_APPIMAGE=1   Skip AppImage checks
-#   CI_LOCAL_QUICK=1           Skip slow checks (equivalent to --quick)
-
 set -o pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -56,12 +38,11 @@ SKIPPED=0
 TOTAL=0
 START_TIME=$(date +%s)
 
-# Color output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[0;33m'
 CYAN='\033[0;36m'
-NC='\033[0m' # No Color
+NC='\033[0m'
 
 step() {
   TOTAL=$((TOTAL + 1))
@@ -112,9 +93,6 @@ echo "Repo: $REPO_ROOT"
 echo "Time: $(date)"
 echo ""
 
-# ──────────────────────────────────────────────────────────────
-# 1. Frontend checks (always run unless backend/android/appimage/flatpak only)
-# ──────────────────────────────────────────────────────────────
 if [ "$BACKEND_ONLY" -eq 0 ] && [ "$ANDROID_ONLY" -eq 0 ] && [ "$APPIMAGE_ONLY" -eq 0 ] && [ "$FLATPAK_ONLY" -eq 0 ]; then
   run_check "Type check (tsc --noEmit)" "npx tsc -p tsconfig.json --noEmit"
   run_check "Lint (eslint)" "npm run lint"
@@ -128,9 +106,6 @@ if [ "$BACKEND_ONLY" -eq 0 ] && [ "$ANDROID_ONLY" -eq 0 ] && [ "$APPIMAGE_ONLY" 
   fi
 fi
 
-# ──────────────────────────────────────────────────────────────
-# 2. Backend checks (always run unless frontend/android/appimage/flatpak only)
-# ──────────────────────────────────────────────────────────────
 if [ "$FRONTEND_ONLY" -eq 0 ] && [ "$ANDROID_ONLY" -eq 0 ] && [ "$APPIMAGE_ONLY" -eq 0 ] && [ "$FLATPAK_ONLY" -eq 0 ]; then
   if command -v cargo &>/dev/null && [ -d "src-tauri" ]; then
     run_check "Rust fmt check" "cd src-tauri && cargo fmt --all -- --check"
@@ -141,16 +116,12 @@ if [ "$FRONTEND_ONLY" -eq 0 ] && [ "$ANDROID_ONLY" -eq 0 ] && [ "$APPIMAGE_ONLY"
   fi
 fi
 
-# ──────────────────────────────────────────────────────────────
-# 3. Android checks
-# ──────────────────────────────────────────────────────────────
 if [ "$FRONTEND_ONLY" -eq 0 ] && [ "$BACKEND_ONLY" -eq 0 ] && [ "$APPIMAGE_ONLY" -eq 0 ] && [ "$FLATPAK_ONLY" -eq 0 ]; then
   if [ "${CI_LOCAL_SKIP_ANDROID:-0}" -eq 1 ]; then
     skip_check "Android checks" "CI_LOCAL_SKIP_ANDROID=1"
   elif [ "$QUICK" -eq 1 ]; then
     skip_check "Android checks" "skipped (--quick)"
   elif [ -z "${ANDROID_HOME:-}" ] && [ -z "${ANDROID_SDK_ROOT:-}" ]; then
-    # Auto-detect SDK in common locations
     if [ -d "$HOME/Android/Sdk" ]; then
       export ANDROID_HOME="$HOME/Android/Sdk"
     else
@@ -168,16 +139,12 @@ if [ "$FRONTEND_ONLY" -eq 0 ] && [ "$BACKEND_ONLY" -eq 0 ] && [ "$APPIMAGE_ONLY"
   fi
 fi
 
-# ──────────────────────────────────────────────────────────────
-# 4. AppImage checks
-# ──────────────────────────────────────────────────────────────
 if [ "$FRONTEND_ONLY" -eq 0 ] && [ "$BACKEND_ONLY" -eq 0 ] && [ "$ANDROID_ONLY" -eq 0 ] && [ "$FLATPAK_ONLY" -eq 0 ]; then
   if [ "${CI_LOCAL_SKIP_APPIMAGE:-0}" -eq 1 ]; then
     skip_check "AppImage build" "CI_LOCAL_SKIP_APPIMAGE=1"
   elif [ "$QUICK" -eq 1 ]; then
     skip_check "AppImage build" "skipped (--quick)"
   else
-    # AppImage build via custom script (linuxdeploy-native)
     if [ -f "scripts/build-appimage.sh" ]; then
       run_check "AppImage build (linuxdeploy)" "./scripts/build-appimage.sh 2>&1 | tail -20"
     else
@@ -186,9 +153,6 @@ if [ "$FRONTEND_ONLY" -eq 0 ] && [ "$BACKEND_ONLY" -eq 0 ] && [ "$ANDROID_ONLY" 
   fi
 fi
 
-# ──────────────────────────────────────────────────────────────
-# 5. Flatpak checks
-# ──────────────────────────────────────────────────────────────
 if [ "$FRONTEND_ONLY" -eq 0 ] && [ "$BACKEND_ONLY" -eq 0 ] && [ "$ANDROID_ONLY" -eq 0 ] && [ "$APPIMAGE_ONLY" -eq 0 ]; then
   if [ "${CI_LOCAL_SKIP_FLATPAK:-0}" -eq 1 ]; then
     skip_check "Flatpak build" "CI_LOCAL_SKIP_FLATPAK=1"
@@ -198,7 +162,6 @@ if [ "$FRONTEND_ONLY" -eq 0 ] && [ "$BACKEND_ONLY" -eq 0 ] && [ "$ANDROID_ONLY" 
     if command -v flatpak-builder &>/dev/null; then
       run_check "Flatpak manifest lint" "flatpak-builder-lint manifest flatpak/com.leonardschwier.leotheca.yml 2>&1 || echo 'flatpak-builder-lint not available, skipping lint'"
       run_check "Flatpak AppStream lint" "flatpak-builder-lint appstream flatpak/com.leonardschwier.leotheca.metainfo.xml 2>&1 || echo 'flatpak-builder-lint not available, skipping lint'"
-      # Full flatpak build is very slow, only do it if explicitly requested
       if [ "${CI_LOCAL_FLATPAK_BUILD:-0}" -eq 1 ]; then
         run_check "Flatpak build" "flatpak-builder --force-clean /tmp/leotheca-flatpak-build flatpak/com.leonardschwier.leotheca.yml 2>&1 | tail -20"
       else
@@ -210,9 +173,6 @@ if [ "$FRONTEND_ONLY" -eq 0 ] && [ "$BACKEND_ONLY" -eq 0 ] && [ "$ANDROID_ONLY" 
   fi
 fi
 
-# ──────────────────────────────────────────────────────────────
-# Summary
-# ──────────────────────────────────────────────────────────────
 END_TIME=$(date +%s)
 ELAPSED=$((END_TIME - START_TIME))
 MINUTES=$((ELAPSED / 60))

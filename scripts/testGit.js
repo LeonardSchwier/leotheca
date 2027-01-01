@@ -1,18 +1,9 @@
-// Helpers for tests that run git in a temporary repository.
-//
-// Git exports GIT_DIR, GIT_INDEX_FILE, GIT_WORK_TREE and friends into every
-// hook. The pre-push gate runs the whole test suite from a hook, so a test that
-// calls git with only `cwd` set acts on the REAL repository: on 2026-11-07 such
-// a test committed an emptied tree to the real branch, set user.name to "Test" in
-// the real config, and the result reached main. Every git call made by a test
-// must go through this file (scripts/testHygiene.test.js enforces it).
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 
-/** The current environment without any GIT_* variable, and without user or system git config. */
 export function cleanGitEnv(extra = {}) {
   const env = {};
   for (const [key, value] of Object.entries(process.env)) {
@@ -27,11 +18,6 @@ export function cleanGitEnv(extra = {}) {
   };
 }
 
-/**
- * Creates an empty repository in the system temp directory and returns a git
- * runner bound to it. Fails closed: if git does not resolve to that directory,
- * nothing runs.
- */
 export function makeTempRepo(prefix = "git-test-") {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
   const git = (...args) =>
@@ -51,7 +37,6 @@ export function makeTempRepo(prefix = "git-test-") {
   return { dir, git };
 }
 
-/** Runs node with the clean git environment in `cwd`. */
 export function runNode(args, cwd) {
   return spawnSync("node", args, {
     cwd,

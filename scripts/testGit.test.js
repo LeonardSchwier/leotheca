@@ -12,8 +12,6 @@ afterEach(() => {
   }
 });
 
-// The pre-push hook exports GIT_DIR and GIT_INDEX_FILE. Simulate it with a
-// decoy repository that stands for the real one: it must stay untouched.
 describe("a temporary test repository under hook-like git variables", () => {
   it("never touches the repository named by GIT_DIR", () => {
     const decoy = makeTempRepo("decoy-");

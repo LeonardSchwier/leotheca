@@ -1,12 +1,6 @@
-/**
- * F05-FR-27: Tests for CaptureSheet accessibility features
- */
-
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/preact";
 
-// Template capture tests drive a fake workspace; every other bridge function
-// keeps its real implementation (the no-op/jsdom behavior earlier tests use).
 const fakeFs = vi.hoisted(() => ({
   files: new Map<string, string>(),
   dirs: new Map<string, string[]>(),
@@ -53,9 +47,6 @@ vi.mock("../workspace/tauriBridge", async (importOriginal) => {
   };
 });
 
-// CaptureSheet.tsx imports workspacePath from settings/store.ts, which reads
-// window.matchMedia at module load time; same jsdom + dynamic-import setup
-// as settings/store.test.ts, see its own comment.
 window.matchMedia = vi.fn().mockImplementation((query: string) => ({
   matches: false,
   media: query,
@@ -85,7 +76,6 @@ const { act } = await import("@testing-library/preact");
 
 describe("CaptureSheet Accessibility (F05-FR-27)", () => {
   beforeEach(() => {
-    // Reset state
     captureSheetOpen.value = false;
     captureContent.value = "";
     captureTitle.value = "";
@@ -153,7 +143,6 @@ describe("CaptureSheet Accessibility (F05-FR-27)", () => {
   });
 
   it("should export all required signals and functions", () => {
-    // Export check for F05-FR-27 accessibility
     expect(CaptureSheet).toBeDefined();
     expect(captureSheetOpen).toBeDefined();
     expect(captureContent).toBeDefined();
@@ -167,10 +156,6 @@ describe("CaptureSheet Accessibility (F05-FR-27)", () => {
   });
 });
 
-// UX-01 spec sections 20/24.5: CaptureSheet now renders inside the shared
-// Sheet primitive rather than a bespoke modal, so it inherits Sheet's
-// modal semantics (title labeling, Escape/backdrop dismissal, initial
-// focus, scroll lock, focus restoration) instead of reimplementing them.
 describe("CaptureSheet Sheet-primitive integration", () => {
   beforeEach(() => {
     captureSheetOpen.value = false;
@@ -231,7 +216,6 @@ describe("CaptureSheet Sheet-primitive integration", () => {
   });
 });
 
-// ── Quick Capture target picker (rm-dd5994dcac66ebf8) ──────────────────────
 describe("CaptureSheet target picker", () => {
   beforeEach(() => {
     captureSheetOpen.value = false;
@@ -265,7 +249,6 @@ describe("CaptureSheet target picker", () => {
       name: /capture into/i,
     }) as HTMLSelectElement;
     expect(select).toBeDefined();
-    // Default target is the inbox
     expect(select.value).toBe("inbox");
   });
 
@@ -281,7 +264,6 @@ describe("CaptureSheet target picker", () => {
     captureSheetOpen.value = true;
     captureTargetKind.value = "specific";
     const { queryByLabelText, queryByRole } = render(<CaptureSheet />);
-    // The sub-picker renders a <select> labelled "Note" (id: capture-target-note)
     const input =
       queryByLabelText(/^note/i) ?? queryByRole("combobox", { name: /^note/i });
     expect(input).not.toBeNull();
@@ -291,7 +273,6 @@ describe("CaptureSheet target picker", () => {
     captureSheetOpen.value = true;
     captureTargetKind.value = "inbox";
     const { queryByRole } = render(<CaptureSheet />);
-    // Only the main target select should be present, no note sub-picker
     const selects = queryByRole("combobox", { name: /^note/i });
     expect(selects).toBeNull();
   });

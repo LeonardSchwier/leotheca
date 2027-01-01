@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/preact";
 import { TagsPanel } from "./TagsPanel";
@@ -91,8 +90,6 @@ describe("TagsPanel", () => {
   it("a pure grouping node (no notes of its own) shows the aggregate count from its children", () => {
     setPathsByTag(new Map([["work/project", ["/vault/a.md", "/vault/b.md"]]]));
     const { getByText } = render(<TagsPanel onOpenFile={vi.fn()} />);
-    // "work" itself was never used as a tag directly, only "work/project",
-    // so its own count is the aggregate of its one child.
     expect(getByText("work").closest("li")!.textContent).toContain("2");
   });
 
@@ -114,7 +111,6 @@ describe("TagsPanel", () => {
     );
     fireEvent.click(getByText("work"));
     fireEvent.click(getByText("a.md"));
-    // Let the promise rejection propagate
     await new Promise((r) => setTimeout(r, 0));
     const error = getByRole("alert");
     expect(error.textContent).toContain("a.md");
@@ -130,11 +126,9 @@ describe("TagsPanel", () => {
       <TagsPanel onOpenFile={onOpenFile} />,
     );
     fireEvent.click(getByText("work"));
-    // First click fails
     fireEvent.click(getByText("a.md"));
     await new Promise((r) => setTimeout(r, 0));
     expect(queryByRole("alert")).not.toBeNull();
-    // Second click succeeds — error should clear
     fireEvent.click(getByText("a.md"));
     await new Promise((r) => setTimeout(r, 0));
     expect(queryByRole("alert")).toBeNull();

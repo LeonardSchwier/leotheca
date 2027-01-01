@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { afterAll, describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import {
@@ -12,12 +11,6 @@ import { join } from "node:path";
 import { URL, fileURLToPath } from "node:url";
 import { eolRecords, phantomLineEndingFiles } from "./lineEndings.js";
 import { makeTempRepo } from "./testGit.js";
-
-// A tracked file with an explicit `text` attribute whose stored copy has CRLF
-// line endings never matches what git computes from the working file, so git
-// reports it as modified whenever it re-reads the file, and
-// scripts/agent_ledger.py refuses to claim, renew or finish in it.
-// `git ls-files --eol` shows the stored ending in its `i/` column.
 
 const entry = (index, attr, path, worktree = "crlf") =>
   `i/${index.padEnd(5)} w/${worktree.padEnd(5)} attr/${attr.padEnd(17)}\t${path}`;
@@ -72,8 +65,6 @@ describe("phantomLineEndingFiles", () => {
   });
 
   it("still names a CRLF index copy when the working file is missing", () => {
-    // A deleted file, or one outside a sparse checkout, has an empty `w/`
-    // column; git prints `w/` followed by spaces.
     const out = [
       entry("crlf", "text eol=crlf", "android/gradlew.bat", ""),
       entry("lf", "text eol=crlf", "present.bat", ""),
@@ -82,8 +73,6 @@ describe("phantomLineEndingFiles", () => {
   });
 
   it("fails loudly on a listing it cannot read instead of reporting nothing", () => {
-    // A changed `git ls-files --eol` format must not turn the check into a
-    // pass that inspects nothing.
     expect(() => phantomLineEndingFiles("100644 abc 0\tfile.txt\n")).toThrow(
       /unrecognised/i,
     );
@@ -116,8 +105,6 @@ describe("eolRecords", () => {
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 describe("this repository", () => {
-  // Skipped only when the tree has no .git entry (a source archive); a clone,
-  // a worktree, a CI checkout and a git hook all run it.
   it.skipIf(!existsSync(join(root, ".git")))(
     "stores no text file with CRLF line endings",
     () => {
@@ -126,14 +113,10 @@ describe("this repository", () => {
         encoding: "utf8",
         maxBuffer: 64 * 1024 * 1024,
       });
-      // Repair with `git add --renormalize <path>` and commit it. The file
-      // keeps its working-tree ending (`eol=crlf` for a Windows batch file).
       expect(phantomLineEndingFiles(listing)).toEqual([]);
     },
   );
 
-  // A check that parses nothing would pass for every tree. This file's own
-  // line proves the installed git still prints the format the parser reads.
   it.skipIf(!existsSync(join(root, ".git")))(
     "reads its own line from the real `git ls-files --eol` output",
     () => {
@@ -164,17 +147,11 @@ describe("the symptom the check stands for", () => {
     writeFileSync(join(dir, ".gitattributes"), "*.bat text eol=crlf\n");
     writeFileSync(join(dir, "run.bat"), batch);
     git("add", ".gitattributes");
-    // Store the CRLF bytes untouched, as the blob was stored before the rule.
     const blob = git("hash-object", "-w", "--no-filters", "run.bat");
     git("update-index", "--add", "--cacheinfo", `100644,${blob},run.bat`);
     git("commit", "-q", "-m", "store a CRLF batch file");
 
     const listing = (repo) => git("-C", repo, "ls-files", "--eol", "-z");
-    // Right after a clone git trusts the stat data it just recorded and may not
-    // read the file at all (the CRLF blob and the CRLF file have the same
-    // size), so whether a stale blob shows up would depend on timestamps. A
-    // changed modification time makes git compare the content, as it does after
-    // any later touch of the file.
     const touch = (repo) => {
       const later = new Date(Date.now() + 10_000);
       utimesSync(join(repo, "run.bat"), later, later);

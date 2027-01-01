@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { readTextFile, writeTextFile } = vi.hoisted(() => ({
@@ -6,13 +5,6 @@ const { readTextFile, writeTextFile } = vi.hoisted(() => ({
   writeTextFile: vi.fn<(path: string, content: string) => Promise<void>>(),
 }));
 
-// A partial mock: taskMutation.ts only needs readTextFile/writeTextFile
-// overridden, but this module transitively pulls in settings/store.ts,
-// whose own top-level effects call other real tauriBridge exports
-// (setStatusBarAppearance, etc.) that must stay real, not become
-// `undefined`, or module import itself throws. The save coordinator's
-// capability-aware writer is mapped to the same spy because this suite
-// tests task mutation ordering, while tauriBridge.test.ts owns containment.
 vi.mock("../workspace/tauriBridge", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("../workspace/tauriBridge")>();
@@ -24,14 +16,6 @@ vi.mock("../workspace/tauriBridge", async (importOriginal) => {
   };
 });
 
-// taskMutation.ts imports settings/store.ts (for workspaceSession), whose
-// own top-level effects read window.matchMedia/document at module load
-// time; jsdom provides document but not matchMedia, and it must be stubbed
-// before that module chain is ever imported. A static top-level `import`
-// is hoisted ahead of any plain statement in this file regardless of
-// source order, so the module under test is loaded dynamically, after the
-// stub is in place, the same pattern src/bookmarks/store.test.ts already
-// uses for the same reason.
 window.matchMedia = vi.fn().mockImplementation((query: string) => ({
   matches: false,
   media: query,
@@ -92,7 +76,6 @@ describe("toggleTaskCompletion: open (in-tab) note", () => {
     const expected = "Intro text\n- [x] Call the dentist\nTrailing text\n";
     expect(openTabs.value[0].content).toBe(expected);
     expect(writeTextFile).toHaveBeenCalledWith("/vault/a.md", expected);
-    // Only the one marker character actually differs from the original.
     const diffIndices = [...content].reduce<number[]>((acc, ch, i) => {
       if (ch !== expected[i]) acc.push(i);
       return acc;
@@ -136,7 +119,6 @@ describe("toggleTaskCompletion: open (in-tab) note", () => {
   it("fails closed when the note's in-memory content no longer contains the recorded task", async () => {
     const original = "- [ ] Call the dentist\n";
     const task = scanTasks(original)[0];
-    // The note changed underneath the Task Hub's last render (task text edited).
     openDocument("/vault/a.md", "- [ ] Call the vet instead\n");
     const save = createSaveCoordinator();
 
@@ -164,7 +146,6 @@ describe("toggleTaskCompletion: open (in-tab) note", () => {
     );
 
     expect(result).toEqual({ status: "error", message: "disk full" });
-    // The index still reflects the old (unsaved) state, not the failed edit.
     expect(linkIndex.value.tasksByPath.get("/vault/a.md")?.[0].checked).toBe(
       false,
     );
@@ -218,8 +199,6 @@ describe("toggleTaskCompletion: closed note", () => {
   it("fails closed with no write when the file changed on disk since the task was indexed", async () => {
     const original = "- [ ] Call the dentist\n";
     const task = scanTasks(original)[0];
-    // The note changed on disk (a different tool, or an external edit)
-    // between the Task Hub's last index read and this toggle.
     readTextFile.mockResolvedValue("- [ ] Call the dentist urgently\n");
     const save = createSaveCoordinator();
 

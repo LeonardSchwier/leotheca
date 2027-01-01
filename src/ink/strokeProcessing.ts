@@ -17,7 +17,6 @@ function finiteOr(value: number | undefined, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
-/** Normalizes Pointer Events data into the stable values persisted in ink files. */
 export function normalizeInkSample(sample: RawInkSample): InkPoint {
   return {
     x: finiteOr(sample.x, 0),
@@ -51,12 +50,6 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-/**
- * Converts raw sampled points into a Catmull-Rom spline approximation while
- * preserving the first/last samples exactly. Position follows the spline;
- * pressure, tilt and time interpolate linearly so those physical values never
- * overshoot their measured ranges merely because the path is smoothed.
- */
 export function smoothInkPoints(
   points: readonly InkPoint[],
   subdivisions = 4,
@@ -91,10 +84,6 @@ export function smoothInkPoints(
   return result;
 }
 
-/**
- * Continuous brush width derived from pressure and stylus tilt. Pressure owns
- * most of the variation; a flatter pen can broaden the mark by at most 20%.
- */
 export function inkWidthAtPoint(
   baseWidth: number,
   point: Pick<InkPoint, "pressure" | "tiltX" | "tiltY">,

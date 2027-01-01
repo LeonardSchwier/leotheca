@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/preact";
 import { signal } from "@preact/signals";
@@ -65,7 +64,10 @@ afterEach(() => {
 
 describe("WelcomeDialog: no profiles at all (spec 9.4)", () => {
   it("shows the plain first-run experience", () => {
-    const { getByText, queryByText } = render(<WelcomeDialog />);
+    const view = render(<WelcomeDialog />);
+    const dialog = view.getByRole("dialog", { name: "Welcome to Leotheca" });
+    expect(dialog.querySelectorAll("button")).toHaveLength(1);
+    const { getByText, queryByText } = view;
     expect(getByText("Welcome to Leotheca")).toBeTruthy();
     expect(getByText("Choose Folder")).toBeTruthy();
     expect(queryByText("Add workspace")).toBeNull();
@@ -329,7 +331,6 @@ describe("WelcomeDialog: German", () => {
       const labels = Array.from(container.querySelectorAll("[aria-label]")).map(
         (element) => element.getAttribute("aria-label") ?? "",
       );
-      // The profile list carries a label; with no profiles there is none.
       if (profiles.length > 0) expect(labels.length).toBeGreaterThan(0);
       for (const label of labels) expect(label).not.toBe("Recent workspaces");
       unmount();

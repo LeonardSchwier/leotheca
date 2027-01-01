@@ -12,11 +12,6 @@ import "./bookmarks.css";
 interface BookmarksPanelProps {
   onOpenFile: (path: string, name: string) => void | Promise<void>;
   onRunSearch: (query: string) => void;
-  /** Reveals a file bookmark's folder in the sidebar tree (expanding
-   * every ancestor between the workspace root and the file). Optional so
-   * existing callers that only need "open in editor" keep working; when
-   * omitted, no "Open in sidebar" button is rendered for file
-   * bookmarks. */
   onRevealInSidebar?: (path: string) => void | Promise<void>;
 }
 
@@ -24,9 +19,6 @@ function fileName(path: string): string {
   return path.split(/[\\/]/).pop() ?? path;
 }
 
-/** Small folder icon, matching the inline-SVG convention used across the
- * sidebar (see NewNoteIcon/NewFolderIcon in workspace/Sidebar.tsx): plain
- * strokes, no emoji, so it renders the same on Android and desktop. */
 function RevealInSidebarIcon() {
   return (
     <svg
@@ -51,21 +43,11 @@ export function BookmarksPanel({
   onRunSearch,
   onRevealInSidebar,
 }: BookmarksPanelProps) {
-  // A bookmark's target can go stale (deleted, renamed outside a live
-  // rename's own metadata migration, or moved/removed by an external
-  // tool), so onOpenFile can reject even though this panel never
-  // re-validates a bookmark's path itself. Tracks which single bookmark's
-  // open attempt most recently failed, so its own row can show an inline
-  // error instead of leaving a rejected promise unhandled and the click
-  // silently doing nothing.
   const [openErrorId, setOpenErrorId] = useState<string | null>(null);
   const [rewriteFailed, setRewriteFailed] = useState(false);
   const [rewriting, setRewriting] = useState(false);
   const unreadable = bookmarksCorrupted.value;
 
-  // A failed rewrite belongs to the file it was tried on. Once the flag is
-  // gone (another workspace was opened, or the rewrite worked), the next
-  // unreadable file starts without it.
   useEffect(() => {
     if (!unreadable) setRewriteFailed(false);
   }, [unreadable]);
@@ -83,10 +65,6 @@ export function BookmarksPanel({
     }
   }
 
-  // A bookmarks file that exists but could not be read is left on disk, so an
-  // empty list here does not mean "no bookmarks", and anything added now is
-  // not saved. Shown with or without entries: the user can add some before
-  // seeing why nothing was kept.
   const unreadableNotice = unreadable ? (
     <div class="bookmarks-corrupt">
       <p role="alert">

@@ -30,7 +30,7 @@ can you fetch/push; execute project checks; read hosted workflow runs/jobs/logs;
 
 A runner's startup prompt should say:
 
-> Read AGENTS.md and CONSTITUTION.md from current main. Run the autonomous session loop for the available budget. Claim one item at a time with an expiring lease; implement, test, review, deliver through a pull request and the merge queue, inspect/fix its checks, then continue. If features are unavailable, use the maintenance review skill. Before ending, publish a checkpoint/handoff and release unfinished work.
+> Read AGENTS.md and CONSTITUTION.md from current main. Run the autonomous session loop for the available budget. Claim one item at a time with an expiring lease; implement, test, review, deliver through a pull request with auto-merge, inspect/fix its checks, then continue. If features are unavailable, use the maintenance review skill. Before ending, publish a checkpoint/handoff and release unfinished work.
 
 This is a prompt for existing runners, not a newly installed scheduler. Different providers must use independent sessions/checkouts and the same remote ledger.
 

@@ -1,59 +1,66 @@
 import { useCallback, useRef, useState } from "preact/hooks";
 import { linkIndex } from "../linking/store";
-import { openDocuments } from "../workspace/store";
+import { openDocuments, updateTabContent } from "../workspace/store";
+import { workspacePath, workspaceSession } from "../settings/store";
+import { getActiveSaveCoordinator } from "../workspace/saveCoordinator";
+import { assertRenameAllowed } from "../workspace/entryNames";
 import { dirname } from "../workspace/paths";
 import { readTextFile, writeTextFile } from "../workspace/tauriBridge";
-import { planNoteRename, type RenamePlan } from "./renamePlan";
-import { applyRenamePlan } from "./renameExecutor";
+import {
+  planFolderRename,
+  planNoteRename,
+  type RenamePlan,
+} from "./renamePlan";
+import { applyRenamePlan, resetRenameExecutor } from "./renameExecutor";
 
 export interface RenamePreviewState {
   oldPath: string;
   newPath: string;
   plan: RenamePlan;
-  /** Set to true after applyRenamePlan succeeds; used by the caller to
-   * know whether the wikilink rewrites have already been applied before
-   * it calls renameEntry. */
   applied: boolean;
-  /** Error message if applyRenamePlan failed; caller should surface this. */
   applyError?: string;
 }
 
 export interface RenamePreviewController {
-  /** Non-null exactly while a Review dialog (spec section 9.2) needs
-   * rendering; the caller renders `RenamePreviewDialog` from this. */
   preview: RenamePreviewState | null;
-  /**
-   * F03 Phase 2b-i (spec section 9.1: "every rename entry point must be
-   * replaced or wrapped so a rename cannot bypass F03"). Call this with
-   * exactly the same `(oldPath, newName)` a caller's own existing rename
-   * flow already has, before its own `renameEntry` call, not instead of
-   * it: this never renames anything itself; instead it plans the rewrite,
-   * shows the Review dialog if there's anything to review, and — once the
-   * user clicks Continue — applies the wikilink/markdown rewrites to the
-   * other notes via `applyRenamePlan`. The caller then proceeds with its
-   * own `renameEntry` call to actually rename the file.
-   *
-   * Resolves `true` immediately (no dialog) for a non-note path or a plan
-   * with nothing to review; resolves `false` if the user cancels or if
-   * the apply step fails (in which case `preview.applyError` carries the
-   * message to surface to the user).
-   */
   confirmRenameWithPreview: (
     oldPath: string,
     newName: string,
+    isDirectory?: boolean,
   ) => Promise<boolean>;
   continueRename: () => void;
   cancelRename: () => void;
 }
 
-/** A candidate note open in a tab may hold unsaved edits newer than disk;
- * see `renamePlan.ts`'s own doc comment on freshness (spec 9.5). Mirrors
- * `tasks/taskMutation.ts`'s identical open-tab-first, disk-fallback
- * read, the one other place in this codebase already needs "the
- * freshest available content for an arbitrary path." */
 function readFreshestNote(path: string): Promise<string> {
   const open = openDocuments.value.find((document) => document.path === path);
   return open ? Promise.resolve(open.content) : readTextFile(path);
+}
+
+async function writeRewrittenNote(
+  path: string,
+  content: string,
+): Promise<void> {
+  const isOpen = openDocuments.value.some((document) => document.path === path);
+  const save = getActiveSaveCoordinator();
+  if (isOpen) updateTabContent(path, content);
+  if (!isOpen || !save) return writeTextFile(path, content);
+
+  const session = workspaceSession.value;
+  save.change(session, path, content);
+  await save.flush(session, path);
+  const error = save.getError(session, path);
+  if (error) throw new Error(error);
+}
+
+async function assertRenameTargetFree(
+  oldPath: string,
+  newPath: string,
+): Promise<void> {
+  const root = workspacePath.value;
+  if (!root) return;
+  const newName = newPath.slice(dirname(oldPath).length + 1);
+  await assertRenameAllowed(root, oldPath, newName);
 }
 
 export function useRenamePreview(): RenamePreviewController {
@@ -61,17 +68,20 @@ export function useRenamePreview(): RenamePreviewController {
   const resolverRef = useRef<((proceed: boolean) => void) | null>(null);
 
   const confirmRenameWithPreview = useCallback(
-    async (oldPath: string, newName: string): Promise<boolean> => {
-      // Only a text note's basename can ever be a wikilink target; skip the
-      // read/plan work entirely for anything else (an image, a canvas...).
-      if (!oldPath.toLowerCase().endsWith(".md")) return true;
-
+    async (
+      oldPath: string,
+      newName: string,
+      isDirectory = false,
+    ): Promise<boolean> => {
+      resetRenameExecutor();
       const newPath = `${dirname(oldPath)}/${newName}`;
-      const plan = await planNoteRename(
+      const planRename = isDirectory ? planFolderRename : planNoteRename;
+      const plan = await planRename(
         oldPath,
         newPath,
         linkIndex.value,
         readFreshestNote,
+        workspacePath.value ?? "",
       );
       const hasNothingToReview =
         plan.edits.length === 0 &&
@@ -79,6 +89,7 @@ export function useRenamePreview(): RenamePreviewController {
         (plan.markdownEdits?.length ?? 0) === 0 &&
         (plan.markdownBlocked?.length ?? 0) === 0;
       if (hasNothingToReview) return true;
+      await assertRenameTargetFree(oldPath, newPath);
 
       return new Promise<boolean>((resolve) => {
         resolverRef.current = resolve;
@@ -91,24 +102,30 @@ export function useRenamePreview(): RenamePreviewController {
   const continueRename = useCallback(() => {
     const current = preview;
     if (current) {
-      // Apply the wikilink/markdown rewrites before resolving.
       void (async () => {
-        const result = await applyRenamePlan(current.plan, {
-          readNote: readFreshestNote,
-          writeNote: (path: string, content: string) =>
-            writeTextFile(path, content),
-        });
+        const result = await assertRenameTargetFree(
+          current.oldPath,
+          current.newPath,
+        ).then(
+          () =>
+            applyRenamePlan(current.plan, {
+              readNote: readFreshestNote,
+              writeNote: writeRewrittenNote,
+            }),
+          (error: unknown) => ({
+            success: false,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
         if (result.success) {
           setPreview(null);
           resolverRef.current?.(true);
+          resolverRef.current = null;
         } else {
-          // Keep the dialog open so the user sees the error and can retry or cancel.
           setPreview((prev) =>
             prev ? { ...prev, applyError: result.error } : null,
           );
-          resolverRef.current?.(false);
         }
-        resolverRef.current = null;
       })();
     } else {
       resolverRef.current?.(true);

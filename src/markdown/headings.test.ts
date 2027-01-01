@@ -6,6 +6,11 @@ import {
 } from "./headings";
 
 describe("scanHeadings", () => {
+  it("recognizes only top-level headings, not heading-like lines in blockquotes or list items", () => {
+    const source = "> # Quoted\n- # Listed\n1. ## Numbered\n# Top\n";
+    expect(scanHeadings(source).map((h) => h.displayText)).toEqual(["Top"]);
+  });
+
   it("returns an empty array for a note with no headings", () => {
     expect(scanHeadings("Just a paragraph.\n\nAnother one.")).toEqual([]);
   });

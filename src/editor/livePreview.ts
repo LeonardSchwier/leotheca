@@ -30,99 +30,10 @@ import {
   highlightClassName,
 } from "../markdown/highlight";
 
-/**
- * Inline live-preview decorations for the editor's normal (source) mode:
- * while a line isn't part of the current selection, its markup characters
- * (#, **, *, `, [[ ]]) are hidden and the content is styled directly
- * instead (bold, italic, code font, larger heading text, link-colored
- * wikilink target). As soon as the cursor or selection touches that line,
- * the raw markup reappears so it stays editable, the same interaction
- * Market Solution #2's own live preview uses. This is deliberately not a separate
- * view mode (see ROADMAP.md): it augments Source mode itself, Split and
- * Preview are unaffected.
- *
- * Covers headings, bold, italic, inline code, wikilinks, and bullet list
- * markers. Ordered list markers are left as-is (the number is meaningful
- * content, not pure decoration, unlike a heading's "#").
- *
- * Decoration computation is limited to the editor's visible ranges. The
- * previous implementation rebuilt decorations for the whole document on
- * every cursor move, which made one unusually large note unnecessarily
- * expensive to edit or scroll through.
- *
- * F04 Phase 2 (spec/f04-heading-block-links-embeds.md section 21 Phase 2)
- * adds a second, dedicated pass for heading-link syntax
- * (`[[Note#Heading]]`/`[[#Heading]]`), reusing F04 Phase 1's structured
- * parser (`linking/wikiSyntax.ts`'s parseWikiLinks) and resolver
- * (`linking/wikiResolver.ts`) instead of teaching the plain-wikilink regex
- * below about fragments, the same "one parser, shared by every consumer"
- * rule MarkdownPreview.tsx's renderWikilinksStructured already follows
- * (spec section 2). A same-note fragment resolves fully against this
- * document's own headings (resolved/missing/ambiguous, see
- * classifyHeadingLink below); a cross-note fragment resolves fully too,
- * as of F04 Phase 5a, against `LinkIndex.headingsByPath` (no file read
- * needed from inside this synchronous decoration pass, since that map is
- * already in memory, see `linking/wikiResolver.ts`'s `crossNoteHeadingsFor`
- * and `linking/store.ts`'s own doc comment on the field), rendering
- * "broken" only when the note itself does not exist.
- *
- * F04 Phase 3c adds the identical treatment for `^block-id` fragments
- * (`classifyBlockLink` below, reusing F04 Phase 3a/3b's `resolveBlockFragment`
- * and `markdown/blocks.ts`'s `scanBlockIds` exactly the way the heading
- * pass reuses `resolveHeadingFragment`/`scanHeadings`): a same-note
- * fragment resolves fully against this document's own scanned blocks, and
- * (as of F04 Phase 5c, the exact analog of Phase 5a for headings) a
- * cross-note fragment resolves fully too, against `LinkIndex.blocksByPath`,
- * rendering "broken" only when the note itself does not exist. A record
- * whose fragment is neither a heading nor a block (a plain
- * `[[Note]]`/`[[Note|Label]]` link) is left to the WIKILINK_PATTERN pass
- * below exactly as before either phase.
- *
- * F04 Phase 3f adds the same decoration for an embed
- * (`![[Note]]`/`![[Note#Heading]]`/`![[Note#^block-id]]`,
- * `record.kind === "embed"`), excluded from the heading/block passes above
- * and handled by its own dedicated pass further down (`embedLinkClass`):
- * unlike a link, an embed's source range includes its leading `!`, so it
- * needs its own from/to and marker-hide offsets rather than reusing the
- * link passes' fixed "the opening `[[` is always the first two characters"
- * assumption.
- */
-
-/** Matches the same `[[target]]` shape the wikilink autocomplete and link
- * index use (see wikilinkCompletions in MarkdownEditor.tsx and
- * extractWikilinks in linking/store.ts), restricted to a single line so a
- * stray unmatched `[[` doesn't swallow the rest of the document. */
 const WIKILINK_PATTERN = /\[\[([^[\]\n]+)\]\]/g;
 
-/** Node types whose content should never be reinterpreted as a wikilink,
- * so `` `[[not a link]]` `` inside a code span or block stays plain text. */
 const CODE_NODE_TYPES = new Set(["InlineCode", "FencedCode", "CodeBlock"]);
 
-/**
- * `==highlight==` (ROADMAP.md rm-c2a2c2d840b60a2e), the editor-side half of
- * the same feature MarkdownPreview.tsx's `highlight` marked extension
- * renders: a `@lezer/markdown` inline extension so the live-preview pass
- * below can decorate it exactly like `StrongEmphasis`/`Emphasis` above
- * (`Highlight`/`HighlightMark` node types, the same "content node wrapping
- * a delimiter-pair mark node" shape `@lezer/markdown`'s own bundled
- * `Strikethrough` extension uses for `~~text~~` -- copied from that exact
- * upstream implementation and adapted from `~~`/tilde to `==`/equals,
- * rather than inventing a new parsing approach for one more delimiter
- * pair).
- *
- * Deliberately simpler than upstream `Strikethrough`'s full CommonMark
- * punctuation-flanking rule: a delimiter opens only when not immediately
- * followed by whitespace and closes only when not immediately preceded by
- * whitespace, nothing else. This is the exact same adjacency rule
- * `MarkdownPreview.tsx`'s `HIGHLIGHT_INLINE` regex already enforces (see
- * its own doc comment for why: so "if x == y and a == b" is never
- * misparsed as a highlight spanning "y and a"); keeping both surfaces on
- * one identical, simple rule -- rather than the source editor
- * additionally accepting punctuation-flanked cases Preview would then
- * render differently -- means what a user sees highlighted while typing
- * is always exactly what Preview will render, with no surface-specific
- * edge case to keep in sync by hand.
- */
 const HighlightDelim: DelimiterType = {
   resolve: "Highlight",
   mark: "HighlightMark",
@@ -140,7 +51,6 @@ export const highlightMarkdownExtension: MarkdownConfig = {
     {
       name: "Highlight",
       parse(cx: InlineContext, next: number, pos: number): number {
-        // 61 === '='.charCodeAt(0)
         if (next !== 61 || cx.char(pos + 1) !== 61 || cx.char(pos + 2) === 61)
           return -1;
         const before = cx.slice(pos - 1, pos);
@@ -160,10 +70,6 @@ export const highlightMarkdownExtension: MarkdownConfig = {
   ],
 };
 
-/** Renders in place of a hidden bullet list marker ("-", "*", or "+"), so
- * the line still visually reads as a list item instead of losing its
- * marker entirely. All three bullet characters render identically, the
- * same interaction Market Solution #2's own live preview uses. */
 class BulletWidget extends WidgetType {
   toDOM(): HTMLElement {
     const span = document.createElement("span");
@@ -188,13 +94,6 @@ const HEADING_NODE_CLASS: Record<string, string> = {
 
 type HeadingLinkStatus = "resolved" | "missing" | "ambiguous" | "broken";
 
-/** Reuses the plain-wikilink classes for the two states this phase shares
- * with it (a fully resolved link; a link whose note doesn't exist at all,
- * indistinguishable in Source mode from a plain broken wikilink), and adds
- * two heading-specific classes for the two states a plain wikilink can
- * never be in: an existing note whose named heading is missing or
- * ambiguous (see App.css and linking/linking.css's own dotted-underline
- * convention for the equivalent Preview-mode states). */
 const HEADING_LINK_CLASS: Record<HeadingLinkStatus, string> = {
   resolved: "cm-live-wikilink-resolved",
   missing: "cm-live-wikilink-heading-missing",
@@ -202,24 +101,6 @@ const HEADING_LINK_CLASS: Record<HeadingLinkStatus, string> = {
   broken: "cm-live-wikilink-broken",
 };
 
-/**
- * Classifies one already-parsed heading-link record for decoration.
- * `currentHeadingsRef` is a lazily-populated one-call cache (populated at
- * most once per buildLiveDecorations invocation, only if a same-note
- * fragment is actually encountered) rather than an unconditional
- * `scanHeadings` call on every decoration rebuild, since a rebuild runs on
- * every keystroke and selection change, and most documents contain no
- * same-note heading link at all.
- *
- * F04 Phase 5a: a cross-note fragment (`record.noteTarget !== ""`) can
- * now reach "missing"/"ambiguous" too, verified against
- * `LinkIndex.headingsByPath` via `crossNoteHeadingsFor` — no file read
- * needed, that map is already in memory (see its own doc comment in
- * `linking/store.ts`). "broken" is reserved for the note itself not
- * resolving; a resolving note with a missing/ambiguous heading gets the
- * more specific status, matching MarkdownPreview.tsx's own equivalent
- * handling for the same case.
- */
 function classifyHeadingLink(
   record: WikiLinkRecord,
   currentHeadingsRef: { value: HeadingRecord[] | null },
@@ -249,9 +130,6 @@ function classifyHeadingLink(
 
 type BlockLinkStatus = "resolved" | "missing" | "ambiguous" | "broken";
 
-/** F04 Phase 3c's analog of HEADING_LINK_CLASS above, for `^block-id`
- * fragments (see App.css's own block-missing/block-ambiguous rule, styled
- * identically to the heading pair). */
 const BLOCK_LINK_CLASS: Record<BlockLinkStatus, string> = {
   resolved: "cm-live-wikilink-resolved",
   missing: "cm-live-wikilink-block-missing",
@@ -259,12 +137,6 @@ const BLOCK_LINK_CLASS: Record<BlockLinkStatus, string> = {
   broken: "cm-live-wikilink-broken",
 };
 
-/** F04 Phase 3c's analog of classifyHeadingLink above, for a `^block-id`
- * fragment: `currentBlocksRef` is the same lazily-populated one-call cache
- * pattern. F04 Phase 5c: a cross-note fragment (`record.noteTarget !==
- * ""`) can now reach "missing"/"ambiguous" too, verified against
- * `LinkIndex.blocksByPath` via `crossNoteBlocksFor`, the exact analog of
- * classifyHeadingLink's own Phase 5a treatment. */
 function classifyBlockLink(
   record: WikiLinkRecord,
   currentBlocksRef: { value: BlockRecord[] | null },
@@ -292,25 +164,6 @@ function classifyBlockLink(
   return "broken";
 }
 
-/** F04 Phase 3f's analog of classifyHeadingLink/classifyBlockLink above,
- * for an embed record (`record.kind === "embed"`), returning the CSS class
- * to apply directly rather than a separate status enum. An embed's
- * fragment can be a heading, a block, or absent entirely (a plain
- * `![[Note]]` whole-note embed, which has no fragment-specific state at
- * all: only whether its target note itself resolves). Delegates to the
- * existing classifyHeadingLink/classifyBlockLink for the two fragment
- * cases rather than a second, duplicate resolution implementation: both
- * functions key only on `record.noteTarget`/`record.fragment`, never on
- * `record.kind`, so they already work correctly for an embed record as-is.
- * A missing or ambiguous fragment reuses the exact same
- * HEADING_LINK_CLASS/BLOCK_LINK_CLASS lookup a plain link's own decoration
- * pass already uses (a missing heading or block is exactly as meaningful
- * for an embed, its target section doesn't exist, as it is for a link);
- * only "resolved" and "broken" get embed-specific classes
- * (cm-live-embed-resolved/broken, styled in App.css as the link pair's own
- * italic variant), so an embed still reads as visually distinct from a
- * plain link at a glance even when both ultimately point at valid
- * targets. */
 function embedLinkClass(
   record: WikiLinkRecord,
   currentHeadingsRef: { value: HeadingRecord[] | null },
@@ -342,10 +195,6 @@ interface SimpleRange {
   to: number;
 }
 
-/** True when any selection range shares at least one document line with
- * [from, to) — the signal used to decide whether a node's raw markup
- * should stay visible (still being edited) or be hidden in favor of its
- * rendered form. */
 export function overlapsSelectedLines(
   doc: EditorState["doc"],
   selectionRanges: readonly SimpleRange[],
@@ -427,8 +276,6 @@ export function buildLiveDecorations(
           if (!active) {
             const mark = node.node.getChild("HeaderMark");
             if (mark) {
-              // Also swallow the single space after the "#"s, so hiding
-              // them doesn't leave a stray leading space on the heading.
               let end = mark.to;
               if (state.doc.sliceString(end, end + 1) === " ") end += 1;
               hide(hidden, mark.from, end);
@@ -466,10 +313,6 @@ export function buildLiveDecorations(
           const marksInNode = node.node.getChildren("HighlightMark");
           const openMark = marksInNode[0];
           const closeMark = marksInNode[marksInNode.length - 1];
-          // Same detection function Preview's marked extension uses
-          // (markdown/highlight.ts), run against the exact same "raw text
-          // between the delimiters" input, so a color emoji is recognized
-          // identically on both surfaces.
           const contentFrom = openMark ? openMark.to : node.from;
           const contentTo =
             closeMark && closeMark !== openMark ? closeMark.from : node.to;
@@ -503,9 +346,6 @@ export function buildLiveDecorations(
         }
 
         if (type === "ListMark") {
-          // ListMark also appears inside OrderedList ("1.", "2.", ...); its
-          // number is meaningful content, not pure markup, so it's left
-          // alone. Only a BulletList's "-"/"*"/"+" marker gets replaced.
           const listType = node.node.parent?.parent?.type.name;
           if (listType !== "BulletList") return;
 
@@ -531,20 +371,6 @@ export function buildLiveDecorations(
 
   const docText = state.doc.toString();
 
-  // F04 Phase 2/3c: heading-link and block-link records
-  // (`[[Note#Heading]]`/`[[#Heading]]`, `[[Note#^block-id]]`/`[[#^block-id]]`)
-  // are decorated through the shared structured parser/resolver below,
-  // never through the plain-wikilink regex; fragmentLinkRanges records
-  // their exact [from, to) source spans (shared by both passes) so the
-  // WIKILINK_PATTERN pass right after can skip them rather than
-  // double-decorating the same occurrence with an incorrect "broken" look
-  // (a fragment's `#` makes the literal bracket contents an unresolvable
-  // note name to that regex). Both loops below exclude an embed record
-  // (`record.kind === "embed"`, a leading `!` before `[[`): F04 Phase 3f's
-  // dedicated embed pass further down handles those, since an embed's
-  // source range includes that extra leading `!` character and needs a
-  // different hide/mark offset than a plain link's identical-looking
-  // `[[...]]` shape.
   const fragmentLinkRanges = new Set<string>();
   const currentHeadingsRef: { value: HeadingRecord[] | null } = { value: null };
   for (const range of scanRanges) {
@@ -571,8 +397,8 @@ export function buildLiveDecorations(
       marks.push({ from, to, class: HEADING_LINK_CLASS[status] });
 
       if (!overlapsSelectedLines(state.doc, selectionRanges, from, to)) {
-        hide(hidden, from, from + 2); // the opening "[["
-        hide(hidden, to - 2, to); // the closing "]]"
+        hide(hidden, from, from + 2);
+        hide(hidden, to - 2, to);
       }
     }
   }
@@ -602,31 +428,12 @@ export function buildLiveDecorations(
       marks.push({ from, to, class: BLOCK_LINK_CLASS[status] });
 
       if (!overlapsSelectedLines(state.doc, selectionRanges, from, to)) {
-        hide(hidden, from, from + 2); // the opening "[["
-        hide(hidden, to - 2, to); // the closing "]]"
+        hide(hidden, from, from + 2);
+        hide(hidden, to - 2, to);
       }
     }
   }
 
-  // F04 Phase 3f: an embed record (`![[Note]]`/`![[Note#Heading]]`/
-  // `![[Note#^block-id]]`, `record.kind === "embed"`) is decorated here,
-  // never through the plain-wikilink regex below or the heading/block
-  // passes above (both now explicitly exclude embeds). `record.sourceFrom`
-  // includes the leading `!` for an embed (see wikiSyntax.ts's own doc
-  // comment on that field), so `from` below points at the `!`, one
-  // character before the opening `[[` — the WIKILINK_PATTERN pass below is
-  // blind to that `!` and would otherwise independently match and
-  // re-decorate the exact same `[[...]]` substring with an unrelated
-  // plain-link status, so this loop also registers that inner range (the
-  // one WIKILINK_PATTERN's own `from`/`to` would compute) into
-  // fragmentLinkRanges to suppress it, the same dedup mechanism the
-  // heading/block passes above already use for their own (non-`!`-shifted)
-  // ranges. Prior to this phase, an embed carrying a heading or block
-  // fragment was actually decorated by the heading/block passes above
-  // (they filtered only on `record.fragment?.kind`, not `record.kind`),
-  // which then hid `from, from + 2`, the `!` and the first `[`, not the
-  // real `[[` two characters later, leaving a stray unhidden `[` behind; a
-  // regression test for that exact case now guards this fix.
   for (const range of scanRanges) {
     const text = docText.slice(range.from, range.to);
     for (const record of parseWikiLinks(text)) {
@@ -643,12 +450,6 @@ export function buildLiveDecorations(
       )
         continue;
 
-      // Reuses the exact same lazily-populated heading/block caches the
-      // passes above already share, rather than a fresh scan: most
-      // documents contain at most one of a same-note heading link, block
-      // link, or embed, so this cache is very likely already empty and
-      // cheap either way, but sharing it means a document with more than
-      // one never scans twice.
       const cls = embedLinkClass(
         record,
         currentHeadingsRef,
@@ -658,8 +459,8 @@ export function buildLiveDecorations(
       marks.push({ from, to, class: cls });
 
       if (!overlapsSelectedLines(state.doc, selectionRanges, from, to)) {
-        hide(hidden, from + 1, from + 3); // the opening "[[", after the leading "!"
-        hide(hidden, to - 2, to); // the closing "]]"
+        hide(hidden, from + 1, from + 3);
+        hide(hidden, to - 2, to);
       }
     }
   }
@@ -693,8 +494,8 @@ export function buildLiveDecorations(
       });
 
       if (!overlapsSelectedLines(state.doc, selectionRanges, from, to)) {
-        hide(hidden, from, from + 2); // the opening "[["
-        hide(hidden, to - 2, to); // the closing "]]"
+        hide(hidden, from, from + 2);
+        hide(hidden, to - 2, to);
       }
     }
   }

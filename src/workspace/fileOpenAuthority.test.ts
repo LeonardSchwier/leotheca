@@ -18,9 +18,6 @@ describe("fileOpenAuthority", () => {
   });
 
   it("a synchronous open (e.g. an image tab) invalidates a slower request started before it", () => {
-    // Simulates: a note click starts an async read, then the user
-    // immediately clicks an image (which never itself awaits anything,
-    // but still must call beginFileOpenAuthority to claim authority).
     const noteRequest = beginFileOpenAuthority();
     const imageRequest = beginFileOpenAuthority();
     expect(isCurrentFileOpen(noteRequest)).toBe(false);
@@ -31,9 +28,6 @@ describe("fileOpenAuthority", () => {
     const authority = beginFileOpenAuthority();
     expect(isCurrentFileOpen(authority)).toBe(true);
 
-    // A transition's generation is bumped synchronously at the very
-    // start of run(), before prepareOutgoing (which clears tabs) even
-    // begins, so authority is already stale by the time any step runs.
     let sawStaleDuringPrepare = false;
     await workspaceTransitions.run({
       prepareOutgoing: async () => {

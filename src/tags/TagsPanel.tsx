@@ -41,9 +41,6 @@ function TagNodeRow({
   const hasChildren = node.children.length > 0;
   const isExpanded = expandedTags.has(node.fullTag);
   const notesOpen = openNoteLists.has(node.fullTag);
-  // A pure grouping node (e.g. "work" when only "work/project" is ever
-  // used) has nothing of its own to list, so clicking its label falls
-  // back to expanding children instead of doing nothing.
   const hasOwnNotes = node.paths.length > 0;
 
   return (
@@ -122,17 +119,6 @@ function TagNodeRow({
   );
 }
 
-/**
- * The "tags: a list/pane, nesting" half of the market-solution-comparison
- * backlog's Tags item (`#tag` syntax and frontmatter tags: itself live in
- * tags/tags.ts, feeding linkIndex.pathsByTag). A `/`-separated tag
- * (`work/project`) nests under a collapsible parent row rather than
- * showing as one flat string, matching the wider note-taking ecosystem's
- * own nested tag panes. Clicking a row with notes of its own toggles an
- * inline list of them (mirroring BacklinksPanel's click-to-open list);
- * clicking a pure grouping row (or its chevron) toggles its children
- * instead, since it has nothing else to show.
- */
 export function TagsPanel({ onOpenFile }: TagsPanelProps) {
   const [expandedTags, setExpandedTags] = useState<Set<string>>(new Set());
   const [openNoteLists, setOpenNoteLists] = useState<Set<string>>(new Set());

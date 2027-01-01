@@ -12,7 +12,7 @@ This directory is the canonical home for technical documentation. Start with the
 ## How the project is run
 
 - [`AGENTIC_PDLC.md`](AGENTIC_PDLC.md): the agent-run lifecycle stage by stage, the enforcing files and the known gaps.
-- [`BRANCH_MODEL.md`](BRANCH_MODEL.md): protected main, pull-request delivery, the merge queue and the ledger branch, with the rollout phases.
+- [`BRANCH_MODEL.md`](BRANCH_MODEL.md): protected main, pull-request delivery, auto-merge and the ledger branch, with the rollout phases.
 - [`PROJECT_RULES.md`](PROJECT_RULES.md): the product rules agents read before changing the app.
 - [`REPO_SETUP.md`](REPO_SETUP.md): every governance and hygiene file, and what actually enforces it.
 - [`REUSE_AGENT_ORCHESTRATION.md`](REUSE_AGENT_ORCHESTRATION.md): how to reuse this orchestration in another repository.

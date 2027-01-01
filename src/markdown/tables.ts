@@ -61,11 +61,6 @@ interface ScanState {
 }
 
 const FENCE_RE = /^ {0,3}(`{3,}|~{3,})/;
-// A block-level HTML comment must *begin* the line (after up to 3 spaces
-// of indentation, the same allowance FENCE_RE above uses); CommonMark's
-// end condition for this HTML block type is "the line contains `-->`",
-// asymmetric with its own start condition, so only the start check below
-// needs the anchored form.
 const COMMENT_START_RE = /^ {0,3}<!--/;
 const UNSUPPORTED_CONTAINER_RE = /^ {0,3}(?:>|(?:[-+*]|\d+[.)])(?:[ \t]+|$))/;
 const INDENTED_CODE_RE = /^(?: {4}|\t)/;
@@ -158,8 +153,6 @@ function trimCell(text: string, absoluteStart: number): TableCell {
   return {
     rawMarkdown,
     sourceFrom: absoluteStart + from,
-    // Exclusive end: points to the position after the last code unit of content.
-    // This ensures surrogate pairs (e.g., emoji) are fully included without trailing whitespace.
     sourceTo: absoluteStart + to,
   };
 }
@@ -259,6 +252,20 @@ function stableFingerprint(text: string): string {
   return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
+export function hasClosingTag(text: string, tag: string): boolean {
+  let from = text.indexOf("</");
+  while (from !== -1) {
+    const nameEnd = from + 2 + tag.length;
+    if (text.slice(from + 2, nameEnd).toLowerCase() === tag) {
+      let cursor = nameEnd;
+      while (cursor < text.length && /\s/.test(text[cursor])) cursor += 1;
+      if (text[cursor] === ">") return true;
+    }
+    from = text.indexOf("</", from + 2);
+  }
+  return false;
+}
+
 function lineIsExcluded(line: LineInfo, state: ScanState): boolean {
   if (state.inFence) {
     const close = FENCE_RE.exec(line.text);
@@ -293,9 +300,8 @@ function lineIsExcluded(line: LineInfo, state: ScanState): boolean {
   }
 
   if (state.rawHtmlClosingTag) {
-    // eslint-disable-next-line security/detect-non-literal-regexp -- reviewed: tag is a matched HTML tag name
-    const close = new RegExp(`</${state.rawHtmlClosingTag}\\s*>`, "i");
-    if (close.test(line.text)) state.rawHtmlClosingTag = null;
+    if (hasClosingTag(line.text, state.rawHtmlClosingTag))
+      state.rawHtmlClosingTag = null;
     return true;
   }
   if (state.rawHtmlUntilBlank) {
@@ -306,9 +312,7 @@ function lineIsExcluded(line: LineInfo, state: ScanState): boolean {
   if (html) {
     const tag = html[1].toLowerCase();
     if (RAW_HTML_UNTIL_CLOSE.has(tag)) {
-      // eslint-disable-next-line security/detect-non-literal-regexp -- reviewed: tag is a matched HTML tag name
-      const close = new RegExp(`</${tag}\\s*>`, "i");
-      if (!close.test(line.text)) state.rawHtmlClosingTag = tag;
+      if (!hasClosingTag(line.text, tag)) state.rawHtmlClosingTag = tag;
     } else {
       state.rawHtmlUntilBlank = line.text.trim() !== "";
     }
@@ -353,11 +357,6 @@ function outerPipeStyle(rows: ParsedRow[]): "both" | "none" | "mixed" {
   return none ? "none" : "mixed";
 }
 
-/**
- * Scans top-level Markdown for supported GFM pipe tables. The scanner is
- * deliberately conservative: code, raw HTML, blockquotes, and list-item
- * containers are excluded rather than guessed through.
- */
 export function scanMarkdownTables(content: string): MarkdownTableRecord[] {
   const lines = splitLines(content);
   if (lines.length < 2) return [];
@@ -432,7 +431,6 @@ export function scanMarkdownTables(content: string): MarkdownTableRecord[] {
   return result;
 }
 
-/** Returns the supported table whose exact source range contains offset. */
 export function findMarkdownTableAt(
   content: string,
   offset: number,
@@ -494,7 +492,6 @@ function canonicalRow(cells: string[], width: number): string {
   return `| ${padded.join(" | ")} |`;
 }
 
-/** Serializes a parsed or draft-shaped table to deterministic canonical GFM. */
 export function serializeMarkdownTable(table: {
   columns: TableColumn[];
   header: Array<TableCell | string>;
@@ -520,7 +517,6 @@ export function serializeMarkdownTable(table: {
   return [header, delimiter, ...body].join(table.lineEnding ?? "\n");
 }
 
-/** Developer-only structural summary suitable for console or fixture inspection. */
 export function inspectMarkdownTables(
   content: string,
 ): MarkdownTableInspection[] {

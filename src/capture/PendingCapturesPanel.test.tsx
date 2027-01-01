@@ -1,13 +1,5 @@
-/**
- * F05-FR-27: Tests for PendingCapturesPanel accessibility features
- */
-
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 
-// PendingCapturesPanel.tsx imports workspacePath from settings/store.ts (via
-// CaptureSheet.tsx), which reads window.matchMedia at module load time;
-// same jsdom + dynamic-import setup as settings/store.test.ts, see its own
-// comment.
 window.matchMedia = vi.fn().mockImplementation((query: string) => ({
   matches: false,
   media: query,
@@ -77,7 +69,6 @@ describe("PendingCapturesPanel Accessibility (F05-FR-27)", () => {
   });
 
   it("should enforce maximum pending captures", () => {
-    // Add up to the maximum
     for (let i = 0; i < MAX_PENDING_CAPTURES; i++) {
       addPendingCapture({
         text: `Test content ${i}`,
@@ -89,7 +80,6 @@ describe("PendingCapturesPanel Accessibility (F05-FR-27)", () => {
 
     expect(pendingCapturesStore.value).toHaveLength(MAX_PENDING_CAPTURES);
 
-    // Adding one more should remove the oldest
     addPendingCapture({
       text: "New content",
       title: "New title",
@@ -97,12 +87,10 @@ describe("PendingCapturesPanel Accessibility (F05-FR-27)", () => {
       mode: "new",
     });
 
-    // Should still be at max
     expect(pendingCapturesStore.value).toHaveLength(MAX_PENDING_CAPTURES);
   });
 
   it("should clear all pending captures", () => {
-    // Add several captures
     addPendingCapture({
       text: "Test content 1",
       title: "Test title 1",
@@ -156,11 +144,8 @@ describe("PendingCapturesPanel Accessibility (F05-FR-27)", () => {
   it("should handle optional fields", () => {
     const capture = addPendingCapture({
       text: "Test content",
-      // title is optional
       source: "in-app",
       mode: "new",
-      // Note: targetNote, targetFolder, targetProfileId, sourceUrl are all optional
-      // status is automatically set to "pending"
     });
 
     expect(capture.text).toBe("Test content");
@@ -180,7 +165,6 @@ describe("PendingCapturesPanel Accessibility (F05-FR-27)", () => {
       mode: "new",
     });
 
-    // All newly added captures should have pending status
     expect(capture.status).toBe("pending");
     removePendingCapture(capture.id);
   });

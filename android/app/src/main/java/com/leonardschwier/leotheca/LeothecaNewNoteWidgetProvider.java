@@ -20,7 +20,7 @@ public class LeothecaNewNoteWidgetProvider extends AppWidgetProvider {
 
     private PendingIntent action(Context context, String url) {
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-        intent.setPackage(context.getPackageName());
+        intent.setClassName(context, TrustedLaunch.ENTRY_CLASS);
         return PendingIntent.getActivity(
             context,
             url.hashCode(),

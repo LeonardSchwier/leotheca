@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildExportDocument, inlineLocalImages } from "./exportNoteHtml";
 
+const readBinaryFile = vi.hoisted(() => vi.fn());
+vi.mock("../workspace/tauriBridgeImpl", () => ({ readBinaryFile }));
+
 function fakeImageResponse(bytes: number[], type = "image/png"): Response {
   return {
     ok: true,
@@ -136,12 +139,6 @@ describe("inlineLocalImages", () => {
 });
 
 describe("inlineLocalImages — faithful fragment pass-through (regression)", () => {
-  // These use the REAL DOMParser (provided by the jsdom test environment), not
-  // the non-mutating `new DOMParser()` that the tests above inject. A
-  // spec-conformant HTML parser restructures fragments that are not body-legal
-  // (tables, divs inside p, unclosed tags), so this is the environment where
-  // the old `return parsed.body.innerHTML` implementation corrupted every
-  // non-image note it was asked to pass through.
   function realDeps() {
     const calls: string[] = [];
     const fetchImpl = vi.fn(async (url: RequestInfo | URL) => {
@@ -177,8 +174,6 @@ describe("inlineLocalImages — faithful fragment pass-through (regression)", ()
     const html =
       '<table><tr><td><img src="asset://image/1"></td></tr></table><p>after</p>';
     const out = await inlineLocalImages(html, deps);
-    // The img src is inlined to the data URI; the table/p structure is preserved
-    // exactly as it was (no <tbody> injection, no reordering, no empty <p> insert).
     expect(out).toBe(
       '<table><tr><td><img src="data:image/png;base64,AQID"></td></tr></table><p>after</p>',
     );
@@ -203,11 +198,8 @@ describe("inlineLocalImages — faithful fragment pass-through (regression)", ()
 
   it("does not corrupt another attribute whose value contains the substring 'src='", async () => {
     const { deps } = realDeps();
-    // The `alt` value contains the literal substring `src=`. A naive `\bsrc=`
-    // match would treat that as the image source and corrupt the alt text.
     const html = '<img alt="use src= for details" src="asset://image/9">';
     const out = await inlineLocalImages(html, deps);
-    // Only the real src attribute is inlined; alt is preserved verbatim.
     expect(out).toBe(
       '<img alt="use src= for details" src="data:image/png;base64,AQID">',
     );
@@ -215,17 +207,8 @@ describe("inlineLocalImages — faithful fragment pass-through (regression)", ()
 
   it("inlines an image even when a preceding attribute value contains a literal '>'", async () => {
     const { deps } = realDeps();
-    // The `alt` value contains a bare `>` (e.g. `a > b`) and appears BEFORE
-    // `src`. A `/<img[^>]*>/` tag match stops at the first `>`, which is inside
-    // the alt value, truncating the tag before `src`; the inner scan then finds
-    // no `src=` and the image is silently left un-inlined. This is reachable:
-    // a note containing a raw-HTML `<img alt="a > b" src="...">` survives
-    // marked (which does not escape `>` in attribute values) and DOMPurify
-    // (which keeps an `http(s)` src) into the Preview pane.
     const html = '<img alt="a > b" src="asset://image/20">';
     const out = await inlineLocalImages(html, deps);
-    // src is inlined to the data URI and the alt value is preserved verbatim,
-    // including the `>` that previously truncated the tag match.
     expect(out).toBe('<img alt="a > b" src="data:image/png;base64,AQID">');
   });
 
@@ -238,24 +221,15 @@ describe("inlineLocalImages — faithful fragment pass-through (regression)", ()
 
   it("replaces only the src attribute, not an earlier attribute that shares the same value as src", async () => {
     const { deps } = realDeps();
-    // The alt value is identical to the src value and appears BEFORE src.
-    // The old `tag.replace(quotedValue, ...)` replaced the FIRST occurrence,
-    // which was the alt value, leaving src unchanged.
     const html = '<img alt="asset://image/same" src="asset://image/same">';
     const out = await inlineLocalImages(html, deps);
-    // alt must be unchanged; src must be replaced with the data URI.
     expect(out).toContain('alt="asset://image/same"');
     expect(out).toMatch(/src="data:image\/png;base64,/);
-    // The data URI must NOT have been written into the alt attribute.
     expect(out).not.toContain('alt="data:image');
   });
 
   it("inlines even when an earlier attribute's value contains 'src' followed by a quote", async () => {
     const { deps } = realDeps();
-    // alt's value literally contains the substring `src="` (a quote right
-    // after `src=`), which is the strongest form of the "src= inside another
-    // attribute's value" confusion. The real src attribute must still be
-    // found and replaced; alt must be preserved verbatim.
     const html = '<img alt=\'see src="example" docs\' src="asset://image/11">';
     const out = await inlineLocalImages(html, deps);
     expect(out).toBe(
@@ -264,10 +238,6 @@ describe("inlineLocalImages — faithful fragment pass-through (regression)", ()
   });
 
   it("does not replace a src whose value is a data: URI that was never fetched", async () => {
-    // A `data:` src is already inlined: the replacement pass must leave it
-    // byte-for-byte identical even when, hypothetically, another image
-    // fetched fine in the same document (defensive: the fetch list never
-    // includes data: URIs, so there is no replacement to write anyway).
     const { deps, calls } = realDeps();
     const html =
       '<img src="data:image/png;base64,AAAA"><img src="asset://image/12">';
@@ -279,11 +249,100 @@ describe("inlineLocalImages — faithful fragment pass-through (regression)", ()
   });
 });
 
+describe("inlineLocalImages: workspace files", () => {
+  it.each([
+    ["asset://localhost/", "/home/me/My notes", "/home/me/My notes/ü.png"],
+    ["http://asset.localhost/", "C:\\notes", "C:\\notes/ü.png"],
+  ])(
+    "reads an image behind %s without a page request",
+    async (base, workspaceRoot, path) => {
+      const pageFetch = vi.spyOn(globalThis, "fetch");
+      readBinaryFile.mockReset().mockResolvedValue(new Uint8Array([1, 2, 3]));
+
+      const out = await inlineLocalImages(
+        `<img src="${base}${encodeURIComponent(path)}">`,
+        { workspaceRoot },
+      );
+
+      expect(readBinaryFile).toHaveBeenCalledWith(path);
+      expect(out).toBe('<img src="data:image/png;base64,AQID">');
+      expect(pageFetch).not.toHaveBeenCalled();
+      pageFetch.mockRestore();
+    },
+  );
+
+  it("keeps the address of an image that cannot be read", async () => {
+    readBinaryFile.mockReset().mockRejectedValue(new Error("gone"));
+    const html = '<img src="asset://localhost/%2Fv%2Fa.svg">';
+    expect(await inlineLocalImages(html, { workspaceRoot: "/v" })).toBe(html);
+    expect(readBinaryFile).toHaveBeenCalled();
+  });
+
+  it.each([
+    "/v/.env",
+    "/v/.git/a.png",
+    "/v/key.txt",
+    "/v2/a.png",
+    "/v/../a.png",
+  ])("never embeds %s", async (path) => {
+    readBinaryFile.mockReset();
+    const html = `<img src="asset://localhost/${encodeURIComponent(path)}">`;
+    expect(await inlineLocalImages(html, { workspaceRoot: "/v" })).toBe(html);
+    expect(readBinaryFile).not.toHaveBeenCalled();
+  });
+});
+
 describe("buildExportDocument", () => {
   it("produces the same standalone document shape printNote's builder does", () => {
     const doc = buildExportDocument("My Note", "<p>hello</p>");
     expect(doc).toContain("<!DOCTYPE html>");
     expect(doc).toContain("<title>My Note</title>");
     expect(doc).toContain("<p>hello</p>");
+  });
+});
+
+describe("inlineLocalImages: tag scanning", () => {
+  const png = () => fakeImageResponse([1]);
+
+  it("finds an img tag with an angle bracket inside a quoted attribute", async () => {
+    const fetchImpl = vi.fn(async () => png());
+    const out = await inlineLocalImages(
+      '<img alt="a > b" src="asset://x/pic.png">',
+      { fetchImpl },
+    );
+    expect(out).toMatch(/src="data:image\/png;base64,/);
+    expect(out).toContain('alt="a > b"');
+  });
+
+  it("matches the tag name in any case and not a longer tag name", async () => {
+    const fetchImpl = vi.fn(async () => png());
+    const out = await inlineLocalImages(
+      '<IMG SRC="asset://x/a.png"><imgx src="asset://x/b.png">',
+      { fetchImpl },
+    );
+    expect(out).toMatch(/<IMG SRC="data:image\/png/);
+    expect(out).toContain('<imgx src="asset://x/b.png">');
+  });
+
+  it("rewrites every tag and leaves text between them alone", async () => {
+    const fetchImpl = vi.fn(async () => png());
+    const out = await inlineLocalImages(
+      "<p>one</p><img src='asset://x/a.png'>two<img src=\"asset://x/a.png\">",
+      { fetchImpl },
+    );
+    expect(out.match(/data:image\/png/g)).toHaveLength(2);
+    expect(out).toContain("<p>one</p>");
+    expect(out).toContain("two");
+  });
+
+  it("leaves a document with an unterminated tag unchanged after that point and does not hang", async () => {
+    const fetchImpl = vi.fn(async () => png());
+    const started = performance.now();
+    const head = '<img src="asset://x/a.png">';
+    const broken = `${"<img ".repeat(20000)}"`;
+    const out = await inlineLocalImages(head + broken, { fetchImpl });
+    expect(out.startsWith('<img src="data:image/png')).toBe(true);
+    expect(out.endsWith(broken)).toBe(true);
+    expect(performance.now() - started).toBeLessThan(5000);
   });
 });

@@ -98,12 +98,6 @@ function decodeViewport(value: unknown): InkViewport {
   return { x: value.x, y: value.y, zoom: value.zoom };
 }
 
-/**
- * Decodes a standalone ink file without throwing away records from a newer
- * writer. Invalid JSON and structurally unusable stroke arrays fail closed;
- * object-shaped strokes that this build does not understand are retained and
- * emitted again by serializeInkDocument.
- */
 export function decodeInkDocument(source: string): DecodedInkDocument | null {
   let parsed: unknown;
   try {

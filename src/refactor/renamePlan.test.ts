@@ -1,22 +1,19 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { linkIndex, type LinkIndex } from "../linking/store";
 import { parseWikiLinks } from "../linking/wikiSyntax";
+import { localMarkdownTargets } from "../linking/markdownLinks";
 import { planNoteRename } from "./renamePlan";
 
-/** Builds a fixture `LinkIndex` and a matching `readNote` reader from the
- * same real note content, mirroring diagnostics.test.ts's own
- * `buildFixtureIndex` convention (real `parseWikiLinks` output, assigned
- * to the live `linkIndex` signal since `resolveWikiLinkTarget` reads it
- * directly). `liveNotes` defaults to `notes` itself; pass a second,
- * different map to simulate a note that changed on disk since the index
- * was last built (this module's own freshness guarantee). */
 function fixture(
   notes: Record<string, string>,
   liveNotes: Record<string, string> = notes,
 ) {
   const wikiLinksByPath = new Map<string, ReturnType<typeof parseWikiLinks>>();
   const pathsByNoteName = new Map<string, string[]>();
+  const markdownTargetsByPath = new Map<string, string[]>();
   for (const [path, content] of Object.entries(notes)) {
+    const targets = localMarkdownTargets(content);
+    if (targets.length > 0) markdownTargetsByPath.set(path, targets);
     const links = parseWikiLinks(content);
     if (links.length > 0) wikiLinksByPath.set(path, links);
     const name = (path.split("/").pop() ?? path)
@@ -35,6 +32,7 @@ function fixture(
     tagsByPath: new Map(),
     tasksByPath: new Map(),
     wikiLinksByPath,
+    markdownTargetsByPath,
   };
   linkIndex.value = index;
   const readNote = async (path: string): Promise<string> => {
@@ -102,7 +100,6 @@ describe("planNoteRename", () => {
       readNote,
     );
     expect(plan.edits).toHaveLength(1);
-    // Basename unchanged by the move, so the link text is unchanged too.
     expect(plan.edits[0].newText).toBe("[[Project]]");
   });
 
@@ -173,9 +170,6 @@ describe("planNoteRename", () => {
   });
 
   it("does not block on a rename that resolves its own former ambiguity", async () => {
-    // Renaming to a name nothing else uses is never ambiguous, even
-    // though pathsByNoteName still has a stale-looking multi-path entry
-    // for the *old* name if two notes happened to share it.
     const { index, readNote } = fixture({
       "/vault/Old.md": "content",
       "/vault/Referrer.md": "[[Old]]",
@@ -210,15 +204,6 @@ describe("planNoteRename", () => {
   });
 
   it("cannot find a reference added to a note that had none at all when the index was last built (disclosed candidate-filter limitation)", async () => {
-    // A deliberate, disclosed gap (see renamePlan.ts's own doc comment):
-    // this module uses wikiLinksByPath purely as a candidate filter for
-    // which notes are worth reading at all, so a note with zero
-    // wikilinks at index-build time is never even considered a
-    // candidate, no matter what it contains by the time this actually
-    // runs. A full, guaranteed-fresh plan needs a real full-workspace
-    // read, deferred to whichever phase wires this into the actual
-    // Analyze step (spec 9.2), which can trigger a fresh
-    // rebuildLinkIndex first.
     const stale = {
       "/vault/Old.md": "content",
       "/vault/Referrer.md": "no reference yet",
@@ -325,12 +310,6 @@ describe("planNoteRename", () => {
 });
 
 describe("planNoteRename Markdown-style link migration (F03 Phase 2b-ii)", () => {
-  // The Markdown-link scan only runs for notes that already appear as a
-  // wikilink-scan candidate (see renamePlan.ts's own "reuse the same
-  // candidate paths from the wikilink scan for efficiency" comment), so
-  // every referrer fixture below also carries an unrelated wikilink purely
-  // to become a scanned candidate; it plays no other role in the assertion.
-
   it("keeps the .md extension when the rename stays in the same folder, instead of stripping it", async () => {
     const { index, readNote } = fixture({
       "/vault/notes.md": "content",
@@ -358,9 +337,6 @@ describe("planNoteRename Markdown-style link migration (F03 Phase 2b-ii)", () =>
       readNote,
     );
     expect(plan.markdownEdits).toHaveLength(1);
-    // This exercises the "target is in a subdirectory of the referrer"
-    // fast path, which already preserved the extension before the fix;
-    // kept as coverage since this whole feature had none before this claim.
     expect(plan.markdownEdits![0].newText).toBe("[a link](sub/renamed.md)");
   });
 
@@ -377,5 +353,125 @@ describe("planNoteRename Markdown-style link migration (F03 Phase 2b-ii)", () =>
     );
     expect(plan.markdownEdits).toHaveLength(1);
     expect(plan.markdownEdits![0].newText).toBe("[a link](../A/renamed.md)");
+  });
+});
+
+describe("planNoteRename Markdown link shapes", () => {
+  async function editsFor(referrer: string) {
+    const { index, readNote } = fixture({
+      "/vault/notes.md": "content",
+      "/vault/Referrer.md": `[[Unrelated]] ${referrer}`,
+    });
+    const plan = await planNoteRename(
+      "/vault/notes.md",
+      "/vault/renamed.md",
+      index,
+      readNote,
+    );
+    return plan.markdownEdits!.map((edit) => edit.oldText);
+  }
+
+  it("matches a link with a quoted title as one whole link", async () => {
+    expect(await editsFor('[a](notes.md "A title")')).toEqual([
+      '[a](notes.md "A title")',
+    ]);
+  });
+
+  it("accepts a title that contains a closing parenthesis", async () => {
+    expect(await editsFor('[a](notes.md "x) y") tail')).toEqual([
+      '[a](notes.md "x) y")',
+    ]);
+  });
+
+  it("rewrites an image link and several links on one line", async () => {
+    expect(await editsFor("![i](notes.md) and [b](notes.md)")).toEqual([
+      "![i](notes.md)",
+      "[b](notes.md)",
+    ]);
+  });
+
+  it("ignores a link whose title is unterminated or not followed by a parenthesis", async () => {
+    expect(await editsFor('[a](notes.md "open)')).toEqual([]);
+    expect(await editsFor('[a](notes.md "t" x)')).toEqual([]);
+    expect(await editsFor("[a](notes.md extra)")).toEqual([]);
+  });
+
+  it("finds a later link after a malformed one", async () => {
+    expect(await editsFor('[a](notes.md "open) [b](notes.md)')).toEqual([
+      "[b](notes.md)",
+    ]);
+  });
+
+  it("stays fast on very long runs of brackets and quotes", async () => {
+    const started = performance.now();
+    await editsFor("[".repeat(10000));
+    await editsFor(`[a](notes.md ${'"'.repeat(100000)}`);
+    await editsFor(`[a](${" ".repeat(100000)}`);
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
+});
+
+describe("planNoteRename Markdown link identity", () => {
+  async function newTexts(
+    referrer: string,
+    referrerPath = "/vault/Referrer.md",
+    newName = "renamed.md",
+  ) {
+    const { index, readNote } = fixture({
+      "/vault/Python.md": "content",
+      [referrerPath]: `[[Unrelated]] ${referrer}`,
+    });
+    const plan = await planNoteRename(
+      "/vault/Python.md",
+      `/vault/${newName}`,
+      index,
+      readNote,
+      "/vault",
+    );
+    return plan.markdownEdits!.map((edit) => edit.newText);
+  }
+
+  it("leaves links with a URI scheme or protocol-relative target alone", async () => {
+    expect(
+      await newTexts(
+        "[a](https://example.org/wiki/Python) [b](http://x/Python.md) [c](mailto:Python.md) [d](//host/Python.md)",
+      ),
+    ).toEqual([]);
+  });
+
+  it("leaves a link to a same-named file in another folder alone", async () => {
+    expect(await newTexts("[x](other/Python.md)")).toEqual([]);
+    expect(await newTexts("[x](Python.md)", "/vault/sub/Note.md")).toEqual([]);
+    expect(await newTexts("[x](../Python.md)", "/vault/sub/Note.md")).toEqual([
+      "[x](../renamed.md)",
+    ]);
+  });
+
+  it("keeps the fragment and query of the target", async () => {
+    expect(await newTexts("[x](Python.md#intro) [y](Python.md?v=1)")).toEqual([
+      "[x](renamed.md#intro)",
+      "[y](renamed.md?v=1)",
+    ]);
+  });
+
+  it("matches a percent-encoded target and encodes spaces in the new one", async () => {
+    expect(
+      await newTexts("[x](./Py%74hon.md)", "/vault/Referrer.md", "My Note.md"),
+    ).toEqual(["[x](My%20Note.md)"]);
+  });
+
+  it("keeps a link title when rewriting the target", async () => {
+    expect(await newTexts('[x](Python.md "a (b) title")')).toEqual([
+      '[x](renamed.md "a (b) title")',
+    ]);
+  });
+
+  it("treats a leading slash as the workspace root", async () => {
+    expect(
+      await newTexts(
+        "[x](/Python.md) [y](/sub/Python.md)",
+        "/vault/sub/Note.md",
+      ),
+    ).toEqual(["[x](/renamed.md)"]);
   });
 });

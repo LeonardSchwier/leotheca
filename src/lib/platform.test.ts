@@ -1,15 +1,5 @@
-/** @vitest-environment jsdom */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Capacitor } from "@capacitor/core";
-
-/**
- * Tests for src/lib/platform.ts.
- *
- * The key invariant under test: isAndroid, isIOS, and isMobile each evaluate
- * their underlying signal (Capacitor.isNativePlatform + getPlatform, or
- * navigator.userAgent) at most once per process and cache the result.
- * isAndroid already does this; isIOS and isMobile currently do not.
- */
 
 type PlatformState = {
   isNative: boolean;
@@ -106,18 +96,10 @@ describe("platform detection (value correctness)", () => {
 });
 
 describe("platform detection (caching invariant)", () => {
-  /**
-   * The core test: after the first call to isAndroid/isIOS, subsequent calls
-   * must NOT re-evaluate Capacitor.isNativePlatform or navigator.userAgent.
-   * This is the invariant that isAndroid already upholds and that isIOS
-   * currently violates.
-   */
   it("isIOS does not re-evaluate Capacitor after first call", async () => {
     mockCapacitor({ isNative: false, platform: "web", userAgent: "iPhone" });
     const mod = await import("./platform");
-    // Warm the cache
     mod.isIOS();
-    // Now spy on the underlying signal and verify no further calls
     const spy = vi.spyOn(Capacitor, "isNativePlatform");
     spy.mockClear();
     mod.isIOS();
@@ -128,10 +110,8 @@ describe("platform detection (caching invariant)", () => {
   it("isMobile does not re-evaluate after isAndroid+isIOS are cached", async () => {
     mockCapacitor({ isNative: false, platform: "web", userAgent: "iPhone" });
     const mod = await import("./platform");
-    // Warm both caches
     mod.isAndroid();
     mod.isIOS();
-    // Now verify isMobile doesn't trigger new evaluations
     const spy = vi.spyOn(Capacitor, "isNativePlatform");
     spy.mockClear();
     mod.isMobile();

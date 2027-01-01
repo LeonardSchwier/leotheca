@@ -1,29 +1,31 @@
-/**
- * F05: Universal Quick Capture - Pending Captures UI
- * Shows captures that cannot be immediately committed
- */
-
 import { useState, useCallback, useEffect } from "preact/hooks";
 import { signal } from "@preact/signals";
 import {
   pendingCapturesStore,
   removePendingCapture,
   updatePendingCaptureStatus,
+  keepFailedAttachments,
   type PendingCapture,
 } from "./pendingCaptures";
 import { openCaptureSheetWithData } from "../app/CaptureSheet";
 import { DestinationMode, resolveDatePattern } from "./captureDestinations";
-import { appendToInboxNote, createNoteWithTitle } from "./captureCommit";
+import {
+  appendToInboxNote,
+  createNoteWithTitle,
+  NothingAttachedError,
+  type CaptureCommitResult,
+} from "./captureCommit";
+import { removeStagedFiles } from "./stagedFiles";
+import { processAndroidPendingShareData } from "./androidShareBridge";
+import { t } from "../i18n";
 import { workspacePath, workspaceSettings } from "../settings/store";
 import { resolvePathWithinWorkspace } from "../workspace/paths";
 
-// F05-FR-27: Accessibility announcement signal for Pending Captures
 const pendingCapturesAnnouncement = signal("");
+const committing = new Set<string>();
 
-// F05-FR-27: Helper function to announce messages to screen readers
 function announcePendingCapturesMessage(message: string) {
   pendingCapturesAnnouncement.value = message;
-  // Clear after announcement to allow repeat announcements
   setTimeout(() => {
     pendingCapturesAnnouncement.value = "";
   }, 1000);
@@ -34,7 +36,6 @@ export function PendingCapturesPanel() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [focusedCaptureId, setFocusedCaptureId] = useState<string | null>(null);
 
-  // F05-FR-27: Announce count changes
   useEffect(() => {
     if (pendingCaptures.length > 0) {
       announcePendingCapturesMessage(
@@ -43,12 +44,13 @@ export function PendingCapturesPanel() {
     }
   }, [pendingCaptures.length]);
 
-  // All hooks must be called unconditionally to fix hook order
   const commitPendingCapture = useCallback(async (capture: PendingCapture) => {
     if (!workspacePath.value) {
-      return false;
+      return null;
     }
 
+    const attachmentsFolder = workspaceSettings.value.attachmentsFolder;
+    let committed: CaptureCommitResult | null = null;
     try {
       if (capture.mode === "append") {
         const inboxNote =
@@ -59,14 +61,15 @@ export function PendingCapturesPanel() {
           inboxNote,
         );
         if (notePath) {
-          await appendToInboxNote({
+          committed = await appendToInboxNote({
+            attachments: capture.attachments,
+            attachmentsFolder,
             inboxNotePath: notePath,
             content: capture.text,
             title: capture.title,
             sourceUrl: capture.sourceUrl,
             workspaceRoot: workspacePath.value,
           });
-          return true;
         }
       } else if (capture.mode === "date") {
         const datePattern =
@@ -77,25 +80,24 @@ export function PendingCapturesPanel() {
         const lastSlashIndex = resolvedPattern.path.lastIndexOf("/");
         const targetDir =
           lastSlashIndex > 0
-            ? resolvedPattern.path.substring(0, lastSlashIndex)
+            ? `${workspacePath.value}/${resolvedPattern.path.substring(0, lastSlashIndex)}`
             : workspacePath.value;
         const fileName =
           lastSlashIndex > 0
             ? resolvedPattern.path.substring(lastSlashIndex + 1)
             : resolvedPattern.path;
 
-        await createNoteWithTitle(
+        committed = await createNoteWithTitle(
           targetDir,
           capture.text,
           capture.title || fileName.replace(".md", ""),
           workspacePath.value,
+          capture.attachments,
+          attachmentsFolder,
         );
-        return true;
       } else {
-        // mode === "new"
         let targetDir = workspaceSettings.value.captureInboxFolder;
         if (!targetDir) {
-          // Fall back to workspace root if no inbox folder configured
           targetDir = workspacePath.value;
         } else {
           const resolvedInbox = resolvePathWithinWorkspace(
@@ -108,18 +110,22 @@ export function PendingCapturesPanel() {
           }
         }
 
-        await createNoteWithTitle(
+        committed = await createNoteWithTitle(
           targetDir,
           capture.text,
           capture.title,
           workspacePath.value,
+          capture.attachments,
+          attachmentsFolder,
         );
-        return true;
       }
     } catch (err) {
+      if (err instanceof NothingAttachedError) {
+        return { path: "", name: "", failedAttachments: capture.attachments };
+      }
       console.error("Failed to commit pending capture:", err);
-      return false;
     }
+    return committed;
   }, []);
 
   if (pendingCaptures.length === 0) {
@@ -128,28 +134,44 @@ export function PendingCapturesPanel() {
 
   const handleRetry = (captureId: string) => {
     const capture = pendingCaptures.find((c) => c.id === captureId);
-    if (capture) {
-      // Mark as retrying by updating status
-      // This would require modifying the store, but for now we'll just attempt to commit
-      // Try to commit the capture
-      commitPendingCapture(capture).then((success) => {
-        if (success) {
-          // Remove the capture if commit succeeded
-          removePendingCapture(captureId);
-        } else {
-          // Update status to failed so user can see the failure and retry
-          updatePendingCaptureStatus(
-            captureId,
-            "failed",
-            "Commit failed - check console for details",
-          );
-        }
-      });
+    if (capture && !committing.has(captureId)) {
+      committing.add(captureId);
+      void commitPendingCapture(capture)
+        .then((committed) => finishCommit(capture, committed))
+        .finally(() => committing.delete(captureId));
     }
   };
 
+  const finishCommit = async (
+    capture: PendingCapture,
+    committed: CaptureCommitResult | null,
+  ) => {
+    if (!committed) {
+      updatePendingCaptureStatus(
+        capture.id,
+        "failed",
+        "Commit failed - check console for details",
+      );
+      return;
+    }
+    const failed = committed.failedAttachments ?? [];
+    if (failed.length > 0) {
+      const names = failed.map((a) => a.fileName).join(", ");
+      keepFailedAttachments(
+        capture.id,
+        failed,
+        t("capture.attachmentsFailed", { names }),
+      );
+    } else {
+      removePendingCapture(capture.id);
+      void processAndroidPendingShareData();
+    }
+    await removeStagedFiles(
+      (capture.attachments ?? []).filter((a) => !failed.includes(a)),
+    );
+  };
+
   const handleDiscard = (captureId: string) => {
-    // F05-FR-27: More descriptive confirmation for accessibility
     const capture = pendingCaptures.find((c) => c.id === captureId);
     const captureDescription = capture
       ? `from ${getSourceText(capture.source)} on ${new Date(capture.receivedAt).toLocaleDateString()}`
@@ -161,22 +183,17 @@ export function PendingCapturesPanel() {
       )
     ) {
       removePendingCapture(captureId);
+      void processAndroidPendingShareData();
+      void removeStagedFiles(capture?.attachments ?? []);
       announcePendingCapturesMessage(`Pending capture discarded`);
     }
   };
 
-  const handleRelink = (
-    /* eslint-disable-line @typescript-eslint/no-unused-vars */ _captureId: string,
-  ) => {
-    // F05-FR-18: Placeholder for Relink action (attachment support not yet implemented)
-    // In a future implementation, this would re-link staged attachments
-  };
+  const handleRelink = () => {};
 
   const handleReview = (captureId: string) => {
-    // Find the capture and open it in the capture sheet for editing
     const capture = pendingCaptures.find((c) => c.id === captureId);
     if (capture) {
-      // Pre-fill the capture sheet with the pending capture data
       openCaptureSheetWithData({
         content: capture.text,
         title: capture.title,
@@ -188,7 +205,6 @@ export function PendingCapturesPanel() {
   };
 
   const handleChangeDestination = (captureId: string) => {
-    // F05: Implement change destination by opening CaptureSheet with existing data
     const capture = pendingCaptures.find((c) => c.id === captureId);
     if (capture) {
       openCaptureSheetWithData({
@@ -264,7 +280,6 @@ export function PendingCapturesPanel() {
         role="region"
         aria-labelledby="pending-captures-title"
       >
-        {/* F05-FR-27: Accessibility live region for announcements */}
         {pendingCapturesAnnouncement.value && (
           <div
             role="status"
@@ -464,7 +479,7 @@ export function PendingCapturesPanel() {
                       class="pending-capture-action"
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleRelink(capture.id);
+                        handleRelink();
                       }}
                       aria-label={`Relink capture from ${getSourceText(capture.source)}`}
                     >

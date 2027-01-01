@@ -34,7 +34,7 @@ A matching rerun failure does not mathematically exclude flakiness; it does mean
 
 If your pushed change broke main, retain/reacquire its lease and fix forward first. When a quick safe repair is unavailable, a scoped revert of your own defective change may restore main; inspect dependent commits and preserve their work, add the regression test, and track the unfinished feature. Never reset main or revert a whole range of other agents' work.
 
-Each fix is tested and pushed normally, then its exact new result inspected. Continue until relevant checks pass or a real external limit requires a handoff. Never disable checks, add `continue-on-error`, delete assertions, relax a permission boundary, or create fake status evidence to make CI green.
+Each fix is tested and pushed normally, then its exact new result inspected. Continue until relevant checks pass or a real external limit requires a handoff. Never disable checks, delete assertions, relax a permission boundary, or create fake status evidence to make CI green.
 
 Record in the per-task handoff: failure excerpt, SHA/run/job URLs, classification evidence, attempted remedy, result, next check, and retry condition. Keep infrastructure diagnosis out of user-facing release notes unless it changes user-visible behavior.
 

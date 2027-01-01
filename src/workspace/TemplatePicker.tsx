@@ -7,10 +7,6 @@ interface TemplatePickerProps {
   onCancel: () => void;
 }
 
-/** Lets the user pick which template to start a new note from. Reuses the
- * command palette's own list styling (.command-palette-list) rather than
- * introducing a second near-identical list style, since the two look and
- * behave the same way: a plain scrollable list of clickable rows. */
 export function TemplatePicker({
   templates,
   templatesFolder,

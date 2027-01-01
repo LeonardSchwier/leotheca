@@ -59,11 +59,9 @@ describe("insertUnderHeading", () => {
     });
 
     expect(result.inserted).toBe("prepend");
-    // "New line" should come right after "## Meeting Notes", before "Old line"
     const lines = result.content.split("\n");
     const headingIdx = lines.findIndex((l) => l === "## Meeting Notes");
     expect(headingIdx).toBe(2);
-    // The inserted content should be before "Old line"
     const newLineIdx = lines.indexOf("New line");
     const oldLineIdx = lines.indexOf("Old line");
     expect(newLineIdx).toBeLessThan(oldLineIdx);
@@ -99,7 +97,6 @@ describe("insertUnderHeading", () => {
     const headingIdx = lines.findIndex((l) => l === "## Empty");
     const insertedIdx = lines.indexOf("Inserted");
     const nextIdx = lines.findIndex((l) => l === "## Next");
-    // Inserted should be between heading and next section
     expect(insertedIdx).toBeGreaterThan(headingIdx);
     expect(insertedIdx).toBeLessThan(nextIdx);
   });
@@ -107,7 +104,6 @@ describe("insertUnderHeading", () => {
   it("respects exactLevel when set", () => {
     const doc = ["# Title", "", "## Sub", "", "Body"].join("\n");
 
-    // exactLevel 1 should match "# Title" not "## Sub"
     const r1 = insertUnderHeading({
       document: doc,
       heading: "Title",
@@ -116,7 +112,6 @@ describe("insertUnderHeading", () => {
     });
     expect(r1.content).toContain("X");
 
-    // exactLevel 2 with heading "Title" should fail (no ## Title)
     expect(() =>
       insertUnderHeading({
         document: doc,
@@ -169,7 +164,7 @@ describe("insertUnderHeading", () => {
       position: "append",
     });
     expect(result.content).toContain("\r\n");
-    expect(result.content).not.toMatch(/(?<!\r)\n/); // no bare LF
+    expect(result.content).not.toMatch(/(?<!\r)\n/);
   });
 
   it("inserts multi-line content", () => {

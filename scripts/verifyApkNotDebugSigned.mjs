@@ -1,18 +1,7 @@
 #!/usr/bin/env node
-// Fails when an APK that is about to be published is signed with an Android
-// debug certificate. Input is the text printed by `apksigner verify --print-certs`.
-//
-//   apksigner verify --print-certs app.apk | node scripts/verifyApkNotDebugSigned.mjs \
-//     --debug-sha256 <hex> [--debug-sha256 <hex> ...]
-//
-// The workflow derives the debug digest from the committed android/debug.keystore
-// with keytool, so a rotated debug key is still caught. Any certificate whose
-// distinguished name is the stock "CN=Android Debug" is rejected as well, which
-// covers the SDK's own ~/.android/debug.keystore.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-/** Lower-case hex without separators, or "" when the text is not a SHA-256. */
 export function normalizeSha256(value) {
   const hex = String(value)
     .replace(/[^0-9a-fA-F]/g, "")
@@ -20,12 +9,9 @@ export function normalizeSha256(value) {
   return hex.length === 64 ? hex : "";
 }
 
-/** The signer certificates apksigner printed: digest and distinguished name. */
 export function parseCertificates(output) {
   const certs = new Map();
   for (const line of String(output).split(/\r?\n/)) {
-    // Older apksigner prints "Signer #1 certificate DN: ..."; newer build-tools
-    // print "V2 Signer: certificate DN: ..." (one block per signature scheme).
     const m =
       /^(?:Signer #(\d+)|(V\d+(?:\.\d+)? Signer)):? certificate (DN|SHA-256 digest):\s*(.+?)\s*$/.exec(
         line,
@@ -40,7 +26,6 @@ export function parseCertificates(output) {
   return [...certs.values()];
 }
 
-/** Problems that must stop a publish; an empty list means the APK may ship. */
 export function findDebugSigningProblems(output, debugDigests) {
   const known = new Set(debugDigests.map(normalizeSha256).filter(Boolean));
   const certs = parseCertificates(output);

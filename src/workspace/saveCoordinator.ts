@@ -4,15 +4,6 @@ interface SaveEntry {
   revision: number;
   latestContent: string;
   inFlight: boolean;
-  /** The exact revision the current in-flight write (if any) is for, `null`
-   * otherwise. Lets `prepareForTransition` tell "the write we waited for
-   * settled for a now-stale revision" (a genuinely newer edit arrived while
-   * it was running, so it deserves its own follow-up write) apart from
-   * "the write we waited for is the most recent edit and it failed" (a real
-   * failure, not a stale-revision race), which `entry.lastError` alone
-   * cannot: a write settling for a stale revision leaves `lastError`
-   * whatever it already was, which could itself be a leftover error from an
-   * even earlier failed attempt. */
   inFlightRevision: number | null;
   savedRevision: number;
   timer: ReturnType<typeof setTimeout> | null;
@@ -29,10 +20,6 @@ export function makeKey(session: string | number | null, path: string): string {
 }
 
 export interface SaveCoordinatorCallbacks {
-  /** Fired the instant a debounced write actually begins (entry.inFlight
-   * set true), never on the debounce timer alone: spec 13.6 forbids
-   * inferring "Saving" from a timer, so the UI's Saving state must be
-   * driven from this real event, not schedule()'s own 400ms delay. */
   onSaveStart?: (path: string) => void;
   onSaved?: (path: string) => void;
   onError?: (path: string, error: string) => void;
@@ -41,6 +28,8 @@ export interface SaveCoordinatorCallbacks {
 export interface SaveCoordinator {
   change(session: string | number | null, path: string, content: string): void;
   flush(session: string | number | null, path: string): Promise<void>;
+  flushAll(session: string | number | null): Promise<void>;
+  discard(session: string | number | null, path: string): Promise<void>;
   waitForInflight(session: string | number | null, path: string): Promise<void>;
   prepareForTransition(
     session: string | number | null,
@@ -48,8 +37,13 @@ export interface SaveCoordinator {
   ): Promise<void>;
   resetForSession(currentSession: string | number | null): void;
   retry(session: string | number | null, path: string): Promise<void>;
+  holdPath(
+    session: string | number | null,
+    path: string,
+  ): (renamedPath: string | null) => void;
   getError(session: string | number | null, path: string): string | null;
   hasUnsavedWork(session: string | number | null): boolean;
+  unsavedPaths(session: string | number | null): string[];
   entryCount(): number;
   debugEntries(): Array<{
     key: string;
@@ -57,16 +51,8 @@ export interface SaveCoordinator {
   }>;
 }
 
-// App.tsx owns the editor coordinator instance. The settings transition layer
-// cannot import App without a cycle, so the factory registers the latest app
-// coordinator here. Tests that construct isolated coordinators still get fresh
-// instances; only explicit consumers of this module-level authority use the
-// registered one.
 let activeCoordinator: SaveCoordinator | null = null;
 
-/** Returns the app-owned save authority when the editor shell has initialized.
- * Auxiliary editing surfaces must fail closed when it is absent rather than
- * constructing a second coordinator for the same note path. */
 export function getActiveSaveCoordinator(): SaveCoordinator | null {
   return activeCoordinator;
 }
@@ -78,20 +64,11 @@ export async function prepareActiveSavesForTransition(
   await activeCoordinator?.prepareForTransition(session, options);
 }
 
-/** No registered coordinator (the editor shell hasn't initialized, or a
- * test constructed its own isolated instance) means there is nothing this
- * session could possibly have left unsaved. */
 export function hasActiveUnsavedWork(session: string | number | null): boolean {
   return activeCoordinator?.hasUnsavedWork(session) ?? false;
 }
 
 function writeWorkspaceRevision(path: string, content: string): Promise<void> {
-  // Production tauriBridge always exposes the capability-aware writer. A few
-  // older whole-module test doubles intentionally provide only writeTextFile.
-  // Vitest's strict module-mock proxy throws when an omitted export is read, so
-  // probe for the export before accessing it. This keeps those doubles usable
-  // without weakening the real app path: the production module always takes
-  // the capability-aware branch.
   const writers = bridge as unknown as {
     writeTextFile: typeof bridge.writeTextFile;
     writeActiveWorkspaceTextFile?: typeof bridge.writeTextFile;
@@ -103,15 +80,6 @@ function writeWorkspaceRevision(path: string, content: string): Promise<void> {
   return writer(path, content);
 }
 
-/**
- * Coordinates debounced note writes for one app lifetime.
- *
- * N-001/N-003 adds an explicit transition barrier: once a session is being
- * left, new edits for it are rejected, pending timers are cancelled, and
- * already-invoked native writes are drained before Android SAF access changes.
- * F-004 routes every actual note write through the active workspace capability
- * held by tauriBridge, so autosave cannot bypass native containment.
- */
 export function createSaveCoordinator(
   cbs?: SaveCoordinatorCallbacks,
 ): SaveCoordinator {
@@ -120,6 +88,17 @@ export function createSaveCoordinator(
 
   function isBlocked(session: string | number | null): boolean {
     return blockedSessions.has(sessionKey(session));
+  }
+
+  const heldKeys = new Set<string>();
+
+  function covers(heldKey: string, key: string): boolean {
+    return key === heldKey || key.startsWith(`${heldKey}/`);
+  }
+
+  function isHeld(session: string | number | null, path: string): boolean {
+    const key = makeKey(session, path);
+    return [...heldKeys].some((heldKey) => covers(heldKey, key));
   }
 
   function getOrCreate(
@@ -160,7 +139,7 @@ export function createSaveCoordinator(
     entry: SaveEntry,
     revision: number,
   ): void {
-    if (isBlocked(session)) return;
+    if (isBlocked(session) || isHeld(session, path)) return;
     if (entry.timer) clearTimeout(entry.timer);
     entry.timer = setTimeout(() => {
       entry.timer = null;
@@ -170,19 +149,6 @@ export function createSaveCoordinator(
     }, 400);
   }
 
-  /** `bypassBlockGate` lets `prepareForTransition` below issue an authorized
-   * write for a session it has *itself* just blocked, without opening that
-   * gate to any other caller (every other call site still passes the
-   * default `false`, unchanged). Bookkeeping (`savedRevision`/`lastError`)
-   * always updates on the actual write outcome regardless of block state,
-   * since a blocked session is still alive in memory and its own drain
-   * needs an accurate answer to "did this actually land"; only the
-   * `onSaved`/`onError` *callbacks* (which the app wires to live UI) stay
-   * suppressed for a blocked session, the original reason this gate
-   * existed. The reschedule-on-a-newer-revision below intentionally stays
-   * blocked-gated too: `prepareForTransition`'s own explicit follow-up pass
-   * is what picks up a newer revision that arrives while blocked, not an
-   * implicit reschedule that could race its own drain. */
   async function writeRevision(
     session: string | number | null,
     path: string,
@@ -190,7 +156,8 @@ export function createSaveCoordinator(
     revision: number,
     bypassBlockGate = false,
   ): Promise<void> {
-    if (!bypassBlockGate && isBlocked(session)) return;
+    if (!bypassBlockGate && (isBlocked(session) || isHeld(session, path)))
+      return;
     entry.inFlight = true;
     entry.inFlightRevision = revision;
     if (!isBlocked(session)) cbs?.onSaveStart?.(path);
@@ -228,30 +195,6 @@ export function createSaveCoordinator(
     schedule(session, path, entry, entry.revision);
   }
 
-  /** `flush` is the "write the current content to disk right now" path used
-   * by callers (close/rename/copy in App.tsx, Task Hub toggle, collection
-   * add) that need to guarantee the note is on disk before proceeding.
-   *
-   * It must NOT bump `entry.revision` before writing: doing so sets
-   * `entry.revision` to a value one greater than `entry.savedRevision` even
-   * after a successful write, because `writeRevision` only sets
-   * `entry.savedRevision = revision` on success — and `revision` here is the
-   * bumped value, not the content's actual revision. The net effect is that
-   * `hasUnsavedWork()` (which checks `entry.revision !== entry.savedRevision`)
-   * returns `true` permanently for a note that is fully saved, spurious
-   * "unsaved work" state after every flush.
-   *
-   * The correct invariant (matching `prepareForTransition`'s own drain
-   * path): write at the entry's *current* revision so that a successful
-   * write sets `savedRevision === revision`, and `hasUnsavedWork` returns
-   * false. `writeRevision` handles the `entry.revision === revision` check
-   * internally, so this works regardless of whether newer edits have landed
-   * since `change()` was last called.
-   *
-   * Edge case: a note that has never had `change()` called has `revision === 0`.
-   * In that case there is no content to write; `flush` is a no-op (the caller
-   * already has the content it needs in memory). We return early to avoid
-   * creating a spurious entry for a path that was never edited. */
   async function flush(
     session: string | number | null,
     path: string,
@@ -264,9 +207,32 @@ export function createSaveCoordinator(
     }
     await waitForEntry(entry);
     if (isBlocked(session)) return;
-    if (entry.revision === 0) return; // never edited: nothing to flush
+    if (entry.revision === 0) return;
     const revision = entry.revision;
     await writeRevision(session, path, entry, revision);
+  }
+
+  async function flushAll(session: string | number | null): Promise<void> {
+    await Promise.all(
+      unsavedPaths(session).map((path) => flush(session, path)),
+    );
+  }
+
+  async function discard(
+    session: string | number | null,
+    path: string,
+  ): Promise<void> {
+    const key = makeKey(session, path);
+    const entry = entries.get(key);
+    if (!entry) return;
+    const discardedRevision = entry.revision;
+    if (entry.timer) clearTimeout(entry.timer);
+    entry.timer = null;
+    await waitForEntry(entry);
+    if (entry.revision !== discardedRevision) return;
+    if (entry.timer) clearTimeout(entry.timer);
+    entry.timer = null;
+    if (entries.get(key) === entry) entries.delete(key);
   }
 
   function waitForInflight(
@@ -277,45 +243,6 @@ export function createSaveCoordinator(
     return entry ? waitForEntry(entry) : Promise.resolve();
   }
 
-  /** F20 Phase 2b-iii-b follow-up (spec `leotheca-workspace-profiles-sdd.md`
-   * section 16.3 steps 3/4/6): actually *flushes* delayed saves (writes
-   * them) rather than only cancelling their timer, then waits for
-   * already-in-flight writes, matching step 3's own word "flush." Throws
-   * (leaving every entry for `session` intact and un-blocking it, so
-   * editing can resume) if anything for this session still hasn't reached
-   * disk once that settles, per step 6's "abort on a save failure." Only a
-   * clean drain (every entry's `revision === savedRevision`) deletes the
-   * session's entries and lets the caller proceed to actually open the
-   * target workspace. A write that fails here is reported, not silently
-   * retried: retrying automatically would mask which failure actually
-   * caused the abort and double real disk/network cost for what might be a
-   * persistent, not transient, failure; `writeRevision`'s own `entry.retry`
-   * path (already exposed elsewhere) is how a deliberate retry happens.
-   *
-   * The one deliberate second pass is narrower than "retry everything
-   * again": an entry that was already in flight when this function started
-   * may pick up a *newer* revision once that write settles, since
-   * `change()` bumps `revision` but deliberately skips scheduling a new
-   * timer while `inFlight` (see `change` above), and the ordinary
-   * reschedule-on-finish in `writeRevision` is itself gated on the session
-   * not being blocked, which it now is. That follow-up write only ever
-   * fires for entries whose revision has genuinely moved past what the
-   * write we waited for was actually for (`entry.inFlightRevision`, not
-   * `entry.lastError`: a write settling for a now-stale revision leaves
-   * `lastError` exactly as it already was, which could itself be a leftover
-   * error from an even earlier, unrelated failed attempt), never for one
-   * that was written directly here and failed at its own, still-current
-   * revision. Blocking happens synchronously, before any `await` in this
-   * function, so no further generation of edits can arrive once the first
-   * pass has started.
-   *
-   * `discard` (spec section 16.6, "Switch without saving," an explicitly
-   * user-confirmed destructive fallback for exactly the failure this
-   * function itself would otherwise report) skips every write attempt
-   * above entirely and reverts to only cancelling pending timers and
-   * waiting for whatever was already in flight, the same as this function
-   * always did before this disclosure; it never throws and always deletes
-   * the session's entries, since the caller has already accepted the loss. */
   async function prepareForTransition(
     session: string | number | null,
     options?: { discard?: boolean },
@@ -392,9 +319,6 @@ export function createSaveCoordinator(
     for (const [key] of pending) entries.delete(key);
   }
 
-  /** Defensive cleanup after a new session publishes. The authoritative drain
-   * happened before publication; this only removes any non-current leftovers
-   * from legacy callers and never blocks the newly published session. */
   function resetForSession(currentSession: string | number | null): void {
     const currentPrefix = `${sessionKey(currentSession)}::`;
     for (const [key, entry] of entries) {
@@ -403,16 +327,6 @@ export function createSaveCoordinator(
       blockedSessions.add(oldSession);
       if (entry.timer) clearTimeout(entry.timer);
       entry.timer = null;
-      // Delete the entry regardless of whether a write is in flight. For an
-      // in-flight write, the write's `finally` block will still run and
-      // mutate the entry object's fields (`inFlight`, `inFlightRevision`,
-      // `waiters`), but since the entry is already gone from the map it
-      // cannot become a permanent zombie. `writeRevision`'s `finally` does
-      // not re-fetch the entry from the map, so deleting it here is safe:
-      // the only other caller that holds a reference to the entry object
-      // across an `await` is `prepareForTransition`, and it keeps its own
-      // reference (captured before the `await`), so it is unaffected by
-      // the map deletion.
       entries.delete(key);
     }
   }
@@ -430,6 +344,38 @@ export function createSaveCoordinator(
     await writeRevision(session, path, entry, revision);
   }
 
+  function holdPath(
+    session: string | number | null,
+    path: string,
+  ): (renamedPath: string | null) => void {
+    const heldKey = makeKey(session, path);
+    const prefix = `${sessionKey(session)}::`;
+    const heldEntries = () =>
+      [...entries].filter(([key]) => covers(heldKey, key));
+    const cancelTimer = (entry: SaveEntry) => {
+      if (entry.timer) clearTimeout(entry.timer);
+      entry.timer = null;
+    };
+    heldKeys.add(heldKey);
+    for (const [, entry] of heldEntries()) cancelTimer(entry);
+
+    return (renamedPath) => {
+      heldKeys.delete(heldKey);
+      for (const [key, entry] of heldEntries()) {
+        const heldPath = key.slice(prefix.length);
+        cancelTimer(entry);
+        if (renamedPath !== null) entries.delete(key);
+        if (entry.revision === entry.savedRevision) continue;
+        if (renamedPath === null) {
+          schedule(session, heldPath, entry, entry.revision);
+        } else {
+          const movedPath = renamedPath + heldPath.slice(path.length);
+          change(session, movedPath, entry.latestContent);
+        }
+      }
+    };
+  }
+
   function getError(
     session: string | number | null,
     path: string,
@@ -437,32 +383,24 @@ export function createSaveCoordinator(
     return entries.get(makeKey(session, path))?.lastError ?? null;
   }
 
-  /** F20 Phase 2b-ii, spec section 15.2: whether `session` has any note whose
-   * latest edit has not actually reached disk yet, pending (not yet fired),
-   * in flight, or failed (a failed write never advances `savedRevision`).
-   * Checked *before* calling `prepareForTransition` so `forgetWorkspaceProfile`
-   * can ask for confirmation up front, matching that action's own "aborted
-   * by default" design (forgetting has no "stay on A and keep editing"
-   * recovery the way an ordinary switch failure now does, see
-   * `prepareForTransition`'s own doc comment below for how *that* path
-   * actually flushes rather than discards this same state as of F20 Phase
-   * 2b-iii-b's follow-up fix). `forgetWorkspaceProfile`'s active-profile path
-   * uses this to decide whether to even attempt the drain, rather than running it first
-   * and discovering the loss afterward. */
   function hasUnsavedWork(session: string | number | null): boolean {
+    return unsavedPaths(session).length > 0;
+  }
+
+  function unsavedPaths(session: string | number | null): string[] {
     const prefix = `${sessionKey(session)}::`;
-    for (const [key, entry] of entries) {
-      if (key.startsWith(prefix) && entry.revision !== entry.savedRevision)
-        return true;
-    }
-    return false;
+    return [...entries]
+      .filter(
+        ([key, entry]) =>
+          key.startsWith(prefix) && entry.revision !== entry.savedRevision,
+      )
+      .map(([key]) => key.slice(prefix.length));
   }
 
   function entryCount(): number {
     return entries.size;
   }
 
-  /** Returns a copy of all entries (for testing/debugging). */
   function debugEntries(): Array<{
     key: string;
     entry: Omit<SaveEntry, "timer" | "waiters">;
@@ -483,12 +421,16 @@ export function createSaveCoordinator(
   const api: SaveCoordinator = {
     change,
     flush,
+    flushAll,
+    discard,
     waitForInflight,
     prepareForTransition,
     resetForSession,
     retry,
+    holdPath,
     getError,
     hasUnsavedWork,
+    unsavedPaths,
     entryCount,
     debugEntries,
   };

@@ -1,4 +1,3 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/preact";
 import { EditorState } from "@codemirror/state";
@@ -28,7 +27,15 @@ vi.mock("../workspace/tauriBridge", () => ({
   listDir: vi.fn(),
   readTextFile,
   writeWorkspaceBinaryFile,
+  setStatusBarAppearance: vi.fn(async () => {}),
 }));
+
+window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+  matches: false,
+  media: query,
+  addEventListener: vi.fn(),
+  removeEventListener: vi.fn(),
+})) as unknown as typeof window.matchMedia;
 
 afterEach(() => {
   cleanup();
@@ -46,9 +53,6 @@ function baseEditorProps() {
   };
 }
 
-/** CodeMirror attaches the live `EditorView` instance to its own root DOM
- * node; `findFromDOM` is the documented way to retrieve it in a test
- * without the component itself exposing an internal ref. */
 function editorView(container: Element): EditorView {
   const host = container.querySelector(".markdown-editor") as HTMLElement;
   const view = EditorView.findFromDOM(host);
@@ -98,7 +102,6 @@ describe("wikilinkCompletions", () => {
       "Alpha",
       "Beta",
     ]);
-    // Completion should replace starting right after the "[[", not before it.
     expect(result!.from).toBe(doc.length);
   });
 
@@ -487,10 +490,6 @@ describe("MarkdownEditor: reusing the editor view across a file switch", () => {
     );
     const view = editorView(container);
 
-    // A naive reuse that swaps content via a tracked `dispatch` change
-    // (instead of `setState`) would make this undo call fall back to
-    // "first file"; reconfiguring via setState starts a fresh, empty
-    // history for the newly opened file instead.
     undo(view);
     expect(view.state.doc.toString()).toBe("second file");
   });
@@ -522,9 +521,84 @@ describe("MarkdownEditor: reusing the editor view across a file switch", () => {
     fireEvent.paste(view.contentDOM, { clipboardData });
     await vi.waitFor(() => expect(writeWorkspaceBinaryFile).toHaveBeenCalled());
 
-    // Saved relative to folderB (the current file), not folderA (the one
-    // this component was first mounted with).
     expect(writeWorkspaceBinaryFile.mock.calls[0][1]).toMatch(/^folderB\//);
+  });
+});
+
+describe("MarkdownEditor: image paste while the user moves on", () => {
+  async function pasteThen(move: "tab" | "unmount" | "type") {
+    let finishWrite = () => {};
+    writeWorkspaceBinaryFile.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (finishWrite = resolve)),
+    );
+    readTextFile.mockResolvedValue("first note");
+    const onChangeA = vi.fn();
+    const onChangeB = vi.fn();
+    const props = baseEditorProps();
+    const rendered = render(
+      <MarkdownEditor
+        {...props}
+        path="/vault/a.md"
+        value="first note"
+        onChange={onChangeA}
+      />,
+    );
+    const view = editorView(rendered.container);
+    view.dispatch({ selection: { anchor: 5 } });
+    const file = new File([new Uint8Array([1])], "pic.png", {
+      type: "image/png",
+    });
+    fireEvent.paste(view.contentDOM, {
+      clipboardData: {
+        items: [{ type: "image/png", getAsFile: () => file }],
+      },
+    });
+    await vi.waitFor(() => expect(writeWorkspaceBinaryFile).toHaveBeenCalled());
+    if (move === "tab")
+      rendered.rerender(
+        <MarkdownEditor
+          {...props}
+          path="/vault/b.md"
+          value="second note"
+          onChange={onChangeB}
+        />,
+      );
+    if (move === "unmount") rendered.unmount();
+    if (move === "type")
+      view.dispatch({ changes: { from: 0, insert: "new " } });
+    finishWrite();
+    return { view, onChangeA, onChangeB };
+  }
+
+  const inserted = /^first!\[\]\(pic-\w+\.png\) note$/;
+
+  it("inserts into the note that was active at the paste after a tab change", async () => {
+    writeWorkspaceBinaryFile.mockClear();
+    const { view, onChangeA, onChangeB } = await pasteThen("tab");
+
+    await vi.waitFor(() => expect(onChangeA).toHaveBeenCalled(), 5000);
+    expect(onChangeA.mock.calls.at(-1)?.[0]).toMatch(inserted);
+    expect(onChangeB).not.toHaveBeenCalled();
+    expect(view.state.doc.toString()).toBe("second note");
+  });
+
+  it("inserts into the note after its editor was closed", async () => {
+    writeWorkspaceBinaryFile.mockClear();
+    const { onChangeA } = await pasteThen("unmount");
+
+    await vi.waitFor(() => expect(onChangeA).toHaveBeenCalled(), 5000);
+    expect(onChangeA.mock.calls.at(-1)?.[0]).toMatch(inserted);
+  });
+
+  it("keeps the paste position when text is typed before it", async () => {
+    writeWorkspaceBinaryFile.mockClear();
+    const { view } = await pasteThen("type");
+
+    await vi.waitFor(() =>
+      expect(view.state.doc.toString()).toMatch(
+        /^new first!\[\]\(pic-\w+\.png\) note$/,
+      ),
+    );
   });
 });
 
@@ -611,8 +685,6 @@ describe("MarkdownEditor: insertRequest (F06 Phase 3's insert-heading-link actio
       />,
     );
     const view = editorView(container);
-    // Select "two" (offsets 4-7) so the insertion's replacement behavior
-    // is actually exercised, not just an insert into an empty selection.
     view.dispatch({ selection: { anchor: 4, head: 7 } });
 
     rerender(
@@ -692,8 +764,6 @@ describe("MarkdownEditor: insertRequest (F06 Phase 3's insert-heading-link actio
         insertRequest={{ text: "X", requestId: 2 }}
       />,
     );
-    // Cursor already sits right after the first "X" (the insertion moved
-    // it there), so the second insert lands right after it too.
     expect(editorView(container).state.doc.toString()).toBe("XX");
   });
 
@@ -757,8 +827,6 @@ describe("MarkdownEditor: blockLinkCopyRequest (F04 Phase 5d's Copy block link a
     const [linkText] = writeText.mock.calls[0] as [string];
     const insertedId = doc.slice(doc.lastIndexOf("^") + 1);
     expect(linkText).toBe(`[[#^${insertedId}]]`);
-    // The cursor stayed where it was, inside the first paragraph, rather
-    // than jumping to the newly inserted marker at the end of the doc.
     expect(finalView.state.selection.main.head).toBe(cursorPos);
   });
 
@@ -985,9 +1053,6 @@ describe("MarkdownEditor: blockLinkCreateRequest (F04 Phase 5e3's Create block l
       />,
     );
 
-    // The block already has a unique id from the copy request above, so
-    // create is a no-op; the copy requestId is unchanged, so it must not
-    // re-fire either.
     expect(editorView(container).state.doc.toString()).toBe(afterCopy);
     expect(writeText).toHaveBeenCalledTimes(1);
   });
@@ -1179,7 +1244,7 @@ describe("MarkdownEditor: remembers cursor position across a file switch (F07 Ph
         {...baseEditorProps()}
       />,
     );
-    expect(editorView(container).state.selection.main.head).toBe(0); // b.md never had a cursor cached
+    expect(editorView(container).state.selection.main.head).toBe(0);
 
     rerender(
       <MarkdownEditor
@@ -1200,7 +1265,7 @@ describe("MarkdownEditor: remembers cursor position across a file switch (F07 Ph
         {...baseEditorProps()}
       />,
     );
-    editorView(container).dispatch({ selection: { anchor: 0, head: 5 } }); // selects "hello"
+    editorView(container).dispatch({ selection: { anchor: 0, head: 5 } });
 
     rerender(
       <MarkdownEditor
@@ -1239,7 +1304,6 @@ describe("MarkdownEditor: remembers cursor position across a file switch (F07 Ph
         {...baseEditorProps()}
       />,
     );
-    // a.md's content changed length since it was last shown (e.g. edited elsewhere, or reloaded).
     rerender(
       <MarkdownEditor
         path="/vault/a.md"
@@ -1248,7 +1312,7 @@ describe("MarkdownEditor: remembers cursor position across a file switch (F07 Ph
       />,
     );
 
-    expect(editorView(container).state.selection.main.head).toBe(0); // falls back to the default, not an out-of-place restore
+    expect(editorView(container).state.selection.main.head).toBe(0);
   });
 
   it("restores a cursor position on initial mount when a prior instance already cached one for this exact path/content", () => {
@@ -1294,15 +1358,13 @@ describe("MarkdownEditor: remembers cursor position across a file switch (F07 Ph
     );
 
     const view = editorView(container);
-    undo(view); // must not reach into "second file"'s history, or any other file's
+    undo(view);
     expect(view.state.doc.toString()).toBe("first file");
   });
 });
 
 describe("MarkdownEditor: Copy block link with a denied clipboard", () => {
   it("does not leak an unhandled rejection and still inserts the block id", async () => {
-    // A plain function, not vi.fn(): the spy wrapper attaches its own handler to
-    // the returned promise, which would mark the rejection as handled.
     let writes = 0;
     const writeText = () => {
       writes += 1;

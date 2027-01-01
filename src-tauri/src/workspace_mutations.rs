@@ -27,8 +27,6 @@ fn map_io_error(error: io::Error) -> String {
     mutation_error(code, error.to_string())
 }
 
-/// The audit's F1 binding for these commands (master-spec KG-001): the
-/// webview-supplied `workspace_root` must be the native active root.
 fn require_active_root(
     workspace_root: &str,
     active: &tauri::State<'_, ActiveWorkspaceRoot>,
@@ -93,11 +91,6 @@ fn nearest_existing_ancestor(path: &Path) -> (PathBuf, PathBuf) {
     (existing, suffix)
 }
 
-/// F-004's create-new/rename-no-replace commands use the same canonical
-/// workspace containment policy as the older workspace mutation commands.
-/// This module deliberately owns only the no-replace mutation contract; the
-/// older overwrite commands remain in commands.rs because saves of an already
-/// open note are intentional replacements rather than creates.
 fn resolve_within_workspace(workspace_root: &str, relative_path: &str) -> Result<PathBuf, String> {
     let resolved = resolve_within_workspace_unchecked(workspace_root, relative_path)?;
     if is_grant_store_name(&resolved) {
@@ -152,6 +145,27 @@ fn resolve_within_workspace_unchecked(
     }
 }
 
+fn resolve_entry_within_workspace(
+    workspace_root: &str,
+    relative_path: &str,
+) -> Result<PathBuf, String> {
+    resolve_within_workspace(workspace_root, relative_path)?;
+    let relative = Path::new(relative_path);
+    let name = relative.file_name().ok_or_else(|| {
+        mutation_error(
+            OUTSIDE_WORKSPACE,
+            "the workspace root itself cannot be renamed",
+        )
+    })?;
+    let parent = match relative.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => {
+            resolve_within_workspace(workspace_root, &parent.to_string_lossy())?
+        }
+        _ => fs::canonicalize(workspace_root).map_err(map_io_error)?,
+    };
+    Ok(parent.join(name))
+}
+
 fn create_file_new(target: &Path, bytes: &[u8]) -> Result<(), String> {
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent).map_err(map_io_error)?;
@@ -169,7 +183,7 @@ fn create_file_new(target: &Path, bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn create_workspace_text_file_new(
     workspace_root: String,
     relative_path: String,
@@ -189,7 +203,7 @@ fn create_workspace_text_file_new_core(
     create_file_new(&target, contents.as_bytes())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn create_workspace_binary_file_new(
     workspace_root: String,
     relative_path: String,
@@ -209,7 +223,7 @@ fn create_workspace_binary_file_new_core(
     create_file_new(&target, &data)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn create_workspace_dir_new(
     workspace_root: String,
     relative_path: String,
@@ -319,7 +333,7 @@ fn rename_no_replace(from: &Path, to: &Path) -> io::Result<()> {
     fs::rename(from, to)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn rename_workspace_path_no_replace(
     workspace_root: String,
     from: String,
@@ -335,8 +349,8 @@ fn rename_workspace_path_no_replace_core(
     from: String,
     to: String,
 ) -> Result<(), String> {
-    let from_target = resolve_within_workspace(&workspace_root, &from)?;
-    let to_target = resolve_within_workspace(&workspace_root, &to)?;
+    let from_target = resolve_entry_within_workspace(&workspace_root, &from)?;
+    let to_target = resolve_entry_within_workspace(&workspace_root, &to)?;
     if let Some(parent) = to_target.parent() {
         fs::create_dir_all(parent).map_err(map_io_error)?;
     }
@@ -441,11 +455,46 @@ mod tests {
         assert!(error.starts_with("outside_workspace:"), "{error}");
         fs::remove_dir_all(root).unwrap();
     }
+
+    #[test]
+    #[cfg(unix)]
+    fn rename_no_replace_renames_an_internal_symlink_and_not_its_target() {
+        let root = workspace("rename-link");
+        fs::write(root.join("real.md"), "real").unwrap();
+        std::os::unix::fs::symlink(root.join("real.md"), root.join("link.md")).unwrap();
+
+        rename_workspace_path_no_replace_core(
+            root.to_string_lossy().to_string(),
+            "link.md".to_string(),
+            "moved.md".to_string(),
+        )
+        .unwrap();
+
+        assert_eq!(fs::read_to_string(root.join("real.md")).unwrap(), "real");
+        assert!(fs::symlink_metadata(root.join("link.md")).is_err());
+        assert!(fs::symlink_metadata(root.join("moved.md"))
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn rename_no_replace_refuses_the_workspace_root_itself() {
+        let root = workspace("rename-root");
+
+        let error = rename_workspace_path_no_replace_core(
+            root.to_string_lossy().to_string(),
+            ".".to_string(),
+            "elsewhere".to_string(),
+        )
+        .unwrap_err();
+
+        assert!(error.starts_with("outside_workspace:"), "{error}");
+        fs::remove_dir_all(root).unwrap();
+    }
 }
 
-/// Audit 2026-11-08 finding F1 (KG-001) for the no-replace commands: a
-/// `workspace_root` that is not the native active root is refused with the
-/// `outside_workspace` code before the disk is touched.
 #[cfg(test)]
 mod active_root_binding_tests {
     use super::*;
@@ -555,8 +604,6 @@ mod active_root_binding_tests {
     }
 }
 
-/// Audit 2026-11-08 finding F2: the scoped no-replace commands refuse the
-/// workspace grant registry's file name inside any workspace.
 #[cfg(test)]
 mod grant_store_protection_tests {
     use super::*;

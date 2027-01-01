@@ -1,4 +1,3 @@
-/** @vitest-environment node */
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
@@ -21,7 +20,6 @@ const indexHtml = readFileSync(
 
 type Palette = Record<string, string>;
 
-/** Custom properties of the first rule whose selector is exactly `selector`. */
 function declarations(css: string, selector: string): Palette {
   const start = css.indexOf(`\n${selector} {`);
   if (start < 0) throw new Error(`no rule for ${selector}`);

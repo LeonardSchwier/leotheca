@@ -35,7 +35,6 @@ describe("added-line rules", () => {
   });
 
   it("flags a hashed competitor name case-insensitively, but not ordinary words", () => {
-    // Build the probe from a hash-known token so this test file never spells one.
     const known = ["obsidian", "logseq", "typora", "joplin", "evernote"].find(
       (w) =>
         COMPETITOR_HASHES_ANYCASE.has(
@@ -126,10 +125,23 @@ describe("workflow action pinning", () => {
     expect(workflowRefProblems("  - uses: a/b")).toHaveLength(1);
     expect(workflowRefProblems("  - uses: ./.github/actions/x")).toEqual([]);
   });
+
+  it("requires a full commit SHA for actions outside the actions and github owners", () => {
+    expect(workflowRefProblems("  - uses: a/b@v1")).toHaveLength(1);
+    expect(workflowRefProblems("  - uses: a/b@stable")).toHaveLength(1);
+    expect(workflowRefProblems("  - uses: a/b/c@v6")).toHaveLength(1);
+    expect(
+      workflowRefProblems("  - uses: github/codeql-action/init@v4"),
+    ).toEqual([]);
+    expect(
+      workflowRefProblems(
+        "  - uses: a/b/c@0123456789abcdef0123456789abcdef01234567 # v6",
+      ),
+    ).toEqual([]);
+  });
 });
 
 describe("secret scan", () => {
-  // Fixtures are assembled so this file never contains a real-looking token.
   const aws = "AK" + "IA" + "ABCDEFGHIJKLMNOP";
   const gh = "gh" + "p_" + "a".repeat(36);
   const pem = "-----BEGIN " + "RSA PRIVATE KEY-----";

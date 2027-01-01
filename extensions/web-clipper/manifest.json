@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Leotheca Web Clipper",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Save a selected page excerpt as an ordinary Markdown file.",
   "permissions": ["activeTab", "downloads"],
   "icons": {

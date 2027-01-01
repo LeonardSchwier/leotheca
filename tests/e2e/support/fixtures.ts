@@ -6,7 +6,6 @@ import {
 } from "./bridgeMock.js";
 import { bridgeOptions } from "./workspace.js";
 
-/** Handle on the running app: the page plus its mocked native bridge. */
 export class App {
   constructor(
     readonly page: Page,
@@ -14,12 +13,10 @@ export class App {
     readonly requests: string[],
   ) {}
 
-  /** Everything the mocked native side has seen and stored so far. */
   bridge(): Promise<BridgeState> {
     return this.page.evaluate(() => window.__e2eBridge.snapshot());
   }
 
-  /** Calls to one native command, in order. */
   async calls(cmd: string) {
     return (await this.bridge()).calls.filter((c) => c.cmd === cmd);
   }
@@ -44,8 +41,6 @@ export const test = base.extend<{
     const requests: string[] = [];
     const origin = new URL(baseURL as string).origin;
 
-    // The product is offline: any request that is not same-origin, a data URI
-    // or a blob is a violation. Record it and refuse it so it cannot succeed.
     await context.route("**/*", (route) => {
       const url = route.request().url();
       requests.push(url);
@@ -70,7 +65,6 @@ export const test = base.extend<{
     );
 
     await page.addInitScript(bridgeMockInPage, bridgeOptions(bridge));
-    // The unhandled-rejection listener must exist before the app boots.
     await page.addInitScript(() => {
       window.addEventListener("unhandledrejection", (event) => {
         console.error(`unhandled rejection: ${String(event.reason)}`);

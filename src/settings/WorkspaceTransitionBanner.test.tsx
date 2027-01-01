@@ -1,15 +1,9 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/preact";
 import { signal } from "@preact/signals";
 import type { WorkspaceTransitionRecoveryInfo } from "./store";
 import type { WorkspaceTransitionState } from "../workspace/workspaceTransition";
 
-// A plain mutable object, not a real Preact signal: the banner only ever
-// writes workspaceTransitions.state (on dismiss), it never reads it
-// reactively in render, so a `.value` holder is all this mock needs.
-// vi.hoisted's callback runs before any of this file's own imports are
-// initialized, so it cannot call the real signal() constructor.
 const { transitionState } = vi.hoisted(() => ({
   transitionState: { value: { status: "idle" } as WorkspaceTransitionState },
 }));
@@ -75,8 +69,6 @@ describe("WorkspaceTransitionBanner", () => {
     expect(getByText("Relink folder")).toBeTruthy();
     expect(getByText("Open another workspace")).toBeTruthy();
     expect(getByText("Forget this workspace")).toBeTruthy();
-    // permission_missing's own "Grant access again" label must not appear
-    // for a workspace_missing recovery.
     expect(queryByText("Grant access again")).toBeNull();
   });
 

@@ -1,10 +1,6 @@
-/** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/preact";
 
-// MarkdownPreview (transitively imported by ExternalFileView) reads
-// window.matchMedia at module load time; jsdom doesn't provide it.
-// Must be set before any dynamic imports of the modules under test.
 window.matchMedia = vi.fn().mockImplementation((query: string) => ({
   matches: false,
   media: query,
@@ -83,12 +79,7 @@ describe("ExternalFileView", () => {
     renderView();
     await clickToggle("Show note outline");
     expect(screen.getByText("Outline")).toBeTruthy();
-    // "Subsection" only appears in the outline (the <h2> in the body is also
-    // matched, but "Subsection" is unique enough — use getAllByText for
-    // headings that also appear in the body markdown).
     expect(screen.getAllByText("Subsection").length).toBeGreaterThanOrEqual(1);
-    // "My External Note" appears in both the <h1> body heading and the
-    // outline row — verify at least two matches.
     expect(
       screen.getAllByText("My External Note").length,
     ).toBeGreaterThanOrEqual(2);

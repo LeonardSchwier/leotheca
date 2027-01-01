@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,13 +17,9 @@ const RELEASE = "aa".repeat(32);
 const printed = (digest, dn = "CN=Leotheca Release, O=Leonard Schwier") =>
   `Signer #1 certificate DN: ${dn}\nSigner #1 certificate SHA-256 digest: ${digest}\nSigner #1 certificate SHA-1 digest: 00\n`;
 
-// Runs keytool. Returns null when the executable does not exist, so the caller
-// can skip the case, and { stdout } otherwise (execFileSync itself returns
-// null when stdio is "ignore", which must not read as "not installed"). Every
-// other failure, a non-zero exit, a kill, a keystore it cannot read, bad
-// arguments, a JDK that fails while running, propagates and fails the case.
-// ENOENT also covers a keytool link that points nowhere and a launcher whose
-// interpreter is missing: those read as "not installed" and skip the case.
+const KEYTOOL_REQUIRED =
+  "keytool is not on PATH; install a JDK (CI uses JDK 21) to run the signing tests";
+
 function keytool(args, options) {
   try {
     return { stdout: execFileSync("keytool", args, options) };
@@ -78,13 +73,7 @@ describe("findDebugSigningProblems", () => {
       findDebugSigningProblems(printed("bb".repeat(32), dn), [DEBUG]),
     ).toEqual([]);
   });
-  // keytool starts twice here. A cold JVM on a loaded runner needed more than
-  // the suite's 10 s limit once (the frontend job ran 185 files in parallel).
-  // Both calls are synchronous, so vitest reports the timeout only after they
-  // return; a ceiling well above any plausible cold start removes the false
-  // failure, and only this case gets it so a hang elsewhere still fails fast.
-  // The literal 60_000 keeps prettier from re-indenting the whole case body.
-  it("passes a key freshly generated the way the workflow does it", (context) => {
+  it("passes a key freshly generated the way the workflow does it", () => {
     let dir;
     let listing;
     try {
@@ -112,9 +101,7 @@ describe("findDebugSigningProblems", () => {
         ],
         { stdio: "ignore" },
       );
-      // No keytool on this runner: report a skip, not a pass. Any other
-      // failure of the two calls has already thrown out of the case.
-      if (!generated) return context.skip();
+      expect(generated, KEYTOOL_REQUIRED).not.toBeNull();
       listing = keytool(
         [
           "-list",
@@ -162,9 +149,6 @@ describe("findDebugSigningProblems", () => {
 });
 
 describe("keytool helper", () => {
-  // The stand-ins sit in a temporary directory that is the only entry of the
-  // PATH given to the helper, so the result does not depend on a JDK being
-  // installed on the machine that runs the suite.
   let dir;
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "keytool-standin-"));
@@ -242,7 +226,7 @@ describe("command line", () => {
     expect(bad.status).toBe(1);
     expect(bad.stderr).toContain("debug certificate");
   });
-  it("matches the digest keytool reports for the committed debug keystore", (context) => {
+  it("matches the digest keytool reports for the committed debug keystore", () => {
     const result = keytool(
       [
         "-list",
@@ -254,8 +238,7 @@ describe("command line", () => {
       ],
       { encoding: "utf8" },
     );
-    // No keytool on this runner: report a skip, not a pass.
-    if (!result) return context.skip();
+    expect(result, KEYTOOL_REQUIRED).not.toBeNull();
     const listing = result.stdout;
     expect(normalizeSha256(/SHA256:\s*(\S+)/.exec(listing)[1])).toBe(
       DEBUG_PLAIN,

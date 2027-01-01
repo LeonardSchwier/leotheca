@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- You can now shrink the desktop window to 360 px wide.
 - See which suggested note could not be opened and try another from the workspace home.
 
 ## 2.0.0

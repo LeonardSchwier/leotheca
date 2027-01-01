@@ -1137,6 +1137,7 @@ These are current behavior, recorded honestly. None was fixed by the change that
 Newest first. Each entry is `YYYY-MM-DD: what changed in behavior, contracts, formats, build or release`. See `skills/master-spec-maintenance.md`.
 
 <!-- change-log:start -->
+- 2027-01-02: FR-VIEW-004 and FR-EXP-004 use KaTeX 0.19.5 for the preview and print stylesheet. The rolling Flatpak includes its matching npm cache. The standalone submission keeps its own pinned sources.
 - 2027-01-01: The Linux smoke and release builds repackage the desktop entry with the plugin staged in `bundle/appimage/tools`. Each build requires a new, non-empty image.
 - 2027-01-01: Desktop builds pair Tauri 2.13 with its JavaScript API and use glib 0.22. The rolling Flatpak takes offline sources from the checkout. The submission uses the source lists for its pinned commit. A regression test compares the 98 resolved main-window commands with the previous version. The AppImage launcher passes one link or file at a time.
 - 2027-01-01: The desktop window minimum width changed from 720 px to 360 px.

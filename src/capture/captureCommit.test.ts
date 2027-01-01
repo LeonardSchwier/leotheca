@@ -10,35 +10,43 @@ describe("appendToInboxNote", () => {
     mockWriteTextFile.mockReset();
   });
 
-  it("creates a new inbox note when file doesn't exist", async () => {
-    mockReadTextFile.mockRejectedValue(
-      new Error("No such file or directory (os error 2)"),
-    );
-    mockWriteTextFile.mockResolvedValue(undefined);
+  it.each([
+    ["2026-12-31T23:59:59.999Z", "2026-12-31 23:59:59"],
+    ["2027-01-01T00:00:00.000Z", "2027-01-01 00:00:00"],
+  ])(
+    "creates a missing inbox with the UTC heading at %s",
+    async (instant, heading) => {
+      mockReadTextFile.mockRejectedValue(
+        new Error("No such file or directory (os error 2)"),
+      );
+      mockWriteTextFile.mockResolvedValue(undefined);
 
-    vi.doMock("../workspace/tauriBridge", () => ({
-      readTextFile: mockReadTextFile,
-      writeTextFile: mockWriteTextFile,
-    }));
+      vi.doMock("../workspace/tauriBridge", () => ({
+        readTextFile: mockReadTextFile,
+        writeTextFile: mockWriteTextFile,
+      }));
 
-    const { appendToInboxNote } = await import("./captureCommit");
+      const { appendToInboxNote } = await import("./captureCommit");
 
-    const result = await appendToInboxNote({
-      inboxNotePath: "/workspace/Inbox.md",
-      content: "Test capture content",
-    });
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(new Date(instant));
+        const result = await appendToInboxNote({
+          inboxNotePath: "/workspace/Inbox.md",
+          content: "Test capture content",
+        });
 
-    expect(result.path).toBe("/workspace/Inbox.md");
-    expect(result.name).toBe("Inbox.md");
-    expect(mockWriteTextFile).toHaveBeenCalledWith(
-      "/workspace/Inbox.md",
-      expect.stringContaining("### 2026"),
-    );
-    expect(mockWriteTextFile).toHaveBeenCalledWith(
-      "/workspace/Inbox.md",
-      expect.stringContaining("Test capture content"),
-    );
-  });
+        expect(result.path).toBe("/workspace/Inbox.md");
+        expect(result.name).toBe("Inbox.md");
+        expect(mockWriteTextFile).toHaveBeenCalledExactlyOnceWith(
+          "/workspace/Inbox.md",
+          `### ${heading}\n\nTest capture content`,
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it.each([
     "Permission denied (os error 13)",

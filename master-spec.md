@@ -844,7 +844,7 @@ Other surfaces (the editor, other dialogs and menus, the command palette, the fi
 | --- | --- | --- | --- |
 | FR-UI-001 | The palette MUST open with Ctrl/Cmd+K, filter fuzzily, navigate with arrows, and close with Escape. | Given the palette, When ArrowDown then Enter, Then the second command runs. | `src/app/CommandPalette.test.tsx` |
 | FR-UI-002 | Fuzzy matching MUST be case-insensitive and rank word-start matches higher. It MUST fold diacritics and the letters that do not decompose (ß to ss, æ to ae, œ to oe, ø to o, ł to l, đ and ð to d, ħ to h, ı to i, þ to th) in both query and text. | Given a word-start and a mid match, When scored, Then word-start wins. Given the query `strasse`, When matched against `Straße`, Then it matches. | `src/fuzzyMatch.test.ts` |
-| FR-UI-003 | Layout classes MUST be compact under 720, medium 720-1099, wide 1100-1279, expanded 1280+. | Given 719, When classified, Then compact. | `src/app/layout/adaptiveLayout.test.ts` |
+| FR-UI-003 | Layout classes MUST be compact under 720, medium 720-1099, wide 1100-1279, expanded 1280+. The desktop window MUST allow a width of 360 px. | Given the main window at 360 px, When displaying the compact workspace, Then the tools fit on one row. | `src/app/layout/adaptiveLayout.test.ts`, `scripts/phoneWindow.test.js`, `tests/e2e/tests/compact-workspace.e2e.ts` |
 | FR-UI-004 | The activity rail MUST appear at 720 px and above; medium MUST overlay the navigation panel. | Given medium, When queried, Then overlay is true. | `src/app/layout/adaptiveLayout.test.ts` |
 | FR-UI-005 | Dialogs and sheets MUST trap focus and close via Escape or the hardware back through one overlay stack. | Given two overlays, When Escape is pressed, Then only the topmost closes. Stack and focus trap live in Leoforma and are tested there; the app tests the Android back wiring. | `src/ui/overlayBackButton.test.ts`, `src/ui/overlayBackButton.sheet.test.tsx` |
 | FR-UI-006 | Menus MUST support arrow navigation and Escape. | Given an open menu, When ArrowDown is pressed, Then focus moves. Menu behavior is tested in Leoforma; the app tests its overflow menu items. | `src/app/layout/DocumentHeader.test.tsx` |
@@ -921,7 +921,7 @@ Screen-reader behavior on real assistive technology is **Unverified**. No WCAG c
 
 - In an open workspace with no primary note, the home view offers root note creation and up to five notes from the link index, ordered by modification time when available. Without timestamps it lists workspace entries without claiming recency. A failed open announces the note name and lets the user retry or choose another note.
 - Below 720 px, the toolbar keeps the file browser, workspace switcher, search, preview toggle for text and More actions in one row. The sheet includes view modes, note details (breadcrumbs and enabled properties), font controls and workspace tools. Escape and Android Back dismiss the sheet.
-- The desktop window can be made as narrow as 360 px, so the Linux version fits a phone in portrait with the compact layout.
+- You can shrink the desktop window to 360 px wide to use the compact layout on a portrait display. The minimum height remains 480 px.
 - The PDF viewer loads from a bundled module on first use with a loading status and a retry action on failure.
 
 - `windowSoftInputMode` is `adjustResize`. `viewport-fit=cover` is set.
@@ -1011,11 +1011,11 @@ Only numbers that exist in code, configuration or an observed run appear here. N
 
 | Layer | Location | Count on 2026-11-06 |
 | --- | --- | --- |
-| Frontend unit and component | `src/**/*.test.*`, `mermaid.smoke.test.ts`, `scripts/*.test.js`, `extensions/web-clipper/*.test.js` under Vitest | 3221 tests in 171 files, all passing (Observed) |
+| Frontend unit and component | `src/**/*.test.*`, `mermaid.smoke.test.ts`, `scripts/*.test.js`, `extensions/web-clipper/*.test.js` under Vitest | 3798 tests in 204 files, all passing (Observed) |
 | Rust | `#[cfg(test)]` modules | 94 `#[test]` attributes (counted, not run in this pass) |
 | Java | `android/app/src/test` | 3 files, run by `./gradlew testDebugUnitTest` in CI |
 | Python policy | `scripts/test_*.py` | Run by `agent-policy.yml` |
-| End to end | `tests/e2e` | Playwright smoke suite, 18 journeys (boot, navigation, rendering, view modes, search, note create/edit/rename/delete, settings/theme/language) against the built frontend with an in-page stateful bridge mock; a test fails on console errors, off-site requests or unmocked native commands; required CI job `e2e` uploads traces on failure |
+| End to end | `tests/e2e` | Playwright smoke suite, 21 journeys (boot, navigation, compact tools at 320 and 360 px, rendering, view modes, search, note create/edit/rename/delete, settings/theme/language) against the built frontend with an in-page stateful bridge mock; a test fails on console errors, off-site requests or unmocked native commands; required CI job `e2e` uploads traces on failure |
 | Smoke | `ci.yml` | AppImage launch for 15 s under xvfb, APK install on an API 35 emulator |
 
 Vitest uses jsdom, except the files listed in `nodeEnvironmentTests` in `vitest.config.ts`, which run under Node. DOMPurify requires jsdom: happy-dom strips all tags. `src/test/setup-jsdom.ts` provides DOM polyfills. Bridge tests use faithful fakes at the boundary (`capacitorMutationContract.test.ts`, `tauriBridge.test.ts`). A bug fix MUST include a regression test shown to fail without the fix.
@@ -1073,7 +1073,7 @@ Generated from section 8 by `python3 scripts/check_master_spec.py --update-trace
 | FR-SPELL | Spell check | 1 | 1 | 0 | `src/spellcheck/spellCheck.test.ts` |
 | FR-WID | Android widgets | 3 | 3 | 0 | `android/app/src/test/java/com/getcapacitor/myapp/WidgetResourcesUnitTest.java`, `android/app/src/test/java/com/leonardschwier/leotheca/NewNoteColdStartTrackerTest.java`, `src/workspace/fileTreeStore.test.ts` |
 | FR-CLIP | Web clipper extension | 3 | 3 | 0 | `extensions/web-clipper/clipperCore.test.js`, `extensions/web-clipper/messaging.test.js` |
-| FR-UI | Shell, UI primitives and accessibility | 12 | 10 | 2 | `src/app/App.test.tsx`, `src/app/CommandPalette.test.tsx`, `src/app/EmptyEditorState.test.tsx`, `src/app/layout/DocumentHeader.test.tsx`, `src/app/layout/adaptiveLayout.test.ts`, `src/app/useResizableSidebar.test.ts`, `src/fuzzyMatch.test.ts`, `src/ui/overlayBackButton.sheet.test.tsx`, `src/ui/overlayBackButton.test.ts`, `src/workspace/FileTree.test.tsx` |
+| FR-UI | Shell, UI primitives and accessibility | 12 | 10 | 2 | `scripts/phoneWindow.test.js`, `src/app/App.test.tsx`, `src/app/CommandPalette.test.tsx`, `src/app/EmptyEditorState.test.tsx`, `src/app/layout/DocumentHeader.test.tsx`, `src/app/layout/adaptiveLayout.test.ts`, `src/app/useResizableSidebar.test.ts`, `src/fuzzyMatch.test.ts`, `src/ui/overlayBackButton.sheet.test.tsx`, `src/ui/overlayBackButton.test.ts`, `src/workspace/FileTree.test.tsx`, `tests/e2e/tests/compact-workspace.e2e.ts` |
 | **Total** | | **214** | **206** | **8** | |
 <!-- traceability:end -->
 
@@ -1124,7 +1124,7 @@ These are current behavior, recorded honestly. None was fixed by the change that
 | ID | Document says | Code does |
 | --- | --- | --- |
 | DD-01 | `documentation/ARCHITECTURE.md` diagrams Tauri as Linux only. | `workspace_mutations.rs` and `release.yml` target macOS and Windows too. |
-| DD-02 | `documentation/TESTING.md`: about 2,933 tests in 152 files. | Observed 3221 tests in 171 files. |
+| DD-02 | `documentation/TESTING.md`: about 2,933 tests in 152 files. | Observed 3798 tests in 204 files. |
 | DD-03 | `packaging/STATUS.md` says `VERSION` is 0.1.0, and it is in German. | `VERSION` is 2.0.0. |
 | DD-04 | `src/refactor/renameExecutor.ts` header and F03 spec: durable journal. | In-memory only (KG-006). |
 | DD-06 | Code comments cite CONSTITUTION.md's "Offline by design" and "Technology stack" sections. | No such headings in `CONSTITUTION.md`. The rules live in `documentation/PROJECT_RULES.md`. |
@@ -1137,7 +1137,7 @@ These are current behavior, recorded honestly. None was fixed by the change that
 Newest first. Each entry is `YYYY-MM-DD: what changed in behavior, contracts, formats, build or release`. See `skills/master-spec-maintenance.md`.
 
 <!-- change-log:start -->
-- 2027-01-01: The desktop window minimum width is 360 px instead of 720 px, so the window fits a Linux phone in portrait.
+- 2027-01-01: The desktop window minimum width changed from 720 px to 360 px.
 - 2026-12-30: Home reports failed reads of suggested notes and clears the alert on the next attempt.
 - 2026-12-30: The Android build tooling uses updated tar and minimatch overrides. The Flatpak npm cache follows the lockfile.
 - 2026-12-30: Version 2.0.0 adds workspace home, a compact tools sheet and on-demand PDF viewing. The first launch and recovery screens share a new layout.

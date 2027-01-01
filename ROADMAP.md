@@ -373,6 +373,8 @@ Items with an owner. An expired lease means the item can be recovered.
 
   </details>
 
+- ⬜ **Fit the desktop window to a portrait phone and make capture dates testable**: Deliver PR 211 with the existing compact layout at 360 px. Check the real window configuration and cover Quick Capture across midnight UTC. CI reported a fixed 2026 heading on 2027-01-01. Verify both years and retain the saved file format.
+
 ### Blocked
 
 Items that wait for access or a decision outside the repository.

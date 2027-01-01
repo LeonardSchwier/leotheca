@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- On a Linux phone, the window now fits the screen in portrait.
 - See which suggested note could not be opened and try another from the workspace home.
 
 ## 2.0.0

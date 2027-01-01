@@ -458,10 +458,7 @@ jobs:
         # The checked-in manifest pins a stable commit for Flathub. Building that
         # here would publish old code as the rolling dev-build.
         run: |
-          sed -E '/^ +- type: git$/,/^ +commit: /c\      - type: dir\n        path: ..\n        skip: [flatpak_app, repo, node_modules, src-tauri/target, Leotheca-x86_64.AppImage]' \
-            flatpak/com.leonardschwier.leotheca.yml > flatpak/com.leonardschwier.leotheca.dev.yml
-          grep -q 'type: dir' flatpak/com.leonardschwier.leotheca.dev.yml
-          if grep -q 'type: git' flatpak/com.leonardschwier.leotheca.dev.yml; then exit 1; fi
+          bash flatpak/dev-manifest.sh > flatpak/com.leonardschwier.leotheca.dev.yml
       - uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6
         with:
           bundle: leotheca.flatpak
@@ -582,7 +579,7 @@ jobs:
           if gh release view dev-build --repo "${{ github.repository }}" > /dev/null; then
             gh release delete dev-build --yes --cleanup-tag --repo "${{ github.repository }}"
           fi
-      - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
+      - uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3
         with:
           tag_name: ${{ steps.release.outputs.tag }}
           name: ${{ steps.release.outputs.name }}

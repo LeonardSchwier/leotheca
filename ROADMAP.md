@@ -373,9 +373,6 @@ Items with an owner. An expired lease means the item can be recovered.
 
   </details>
 
-- 🚧 **Fit the desktop window to a portrait phone and make capture dates testable**: Deliver PR 211 with the existing compact layout at 360 px. Check the real window configuration and cover Quick Capture across midnight UTC. CI reported a fixed 2026 heading on 2027-01-01. Verify both years and retain the saved file format.
-  <!-- agent-state: {"schema":1,"id":"rm-d354ff8eaf97cefb","state":"claimed","touch":["CHANGELOG.md","master-spec.md","scripts/phoneWindow.test.js","spec/completed/fit-the-desktop-window-to-a-portrait-phone-and-make-capture-dates-testable.md","spec/fit-the-desktop-window-to-a-portrait-phone-and-make-capture-dates-testable.md","src-tauri/tauri.conf.json","src/capture/captureCommit.test.ts","tests/e2e/tests/compact-workspace.e2e.ts"],"resources":["capture-tests","desktop-window"],"note":"PR 211 is unchanged and remains the checkpoint. Reclaim with the compact workspace browser check at 360 px and the full spec title before editing.","owner":"codex-20270101T180117Z-06fba0bd","token":"57fd38669d5b1662f3ceddf015e78153","branch":"agent/rm-d354ff8eaf97cefb/57fd38669d5b","claimed_at":"2027-01-01T18:11:39Z","heartbeat_at":"2027-01-01T19:08:47Z","lease_until":"2027-01-01T20:38:47Z"} -->
-  Agent: codex-20270101T180117Z-06fba0bd | item: rm-d354ff8eaf97cefb | lease until: 2027-01-01T20:38:47Z
 
 - ⬜ **Application localization (UI strings in multiple languages)**: Market Solution #3 3.203.0 (Nov 2, 2026) introduced multi-language UI support. Leotheca's UI strings are hardcoded in English. Adding offline i18n for settings, menus, and dialogs using standard translation files is a plain-file, offline extension with no new convention. (Competitor scan, Market Solution #3 changelog 3.203.0, 2026-11-02)
 
@@ -530,6 +527,11 @@ Items that wait for access or a decision outside the repository.
 - ⏸ **Compatibility layer**: Load community extension manifests; gated on maintainer approval of the third-party-code security model.
 
 ## Implemented
+
+- ✅ **Fit the desktop window to a portrait phone and make capture dates testable**: Deliver PR 211 with the existing compact layout at 360 px. Check the real window configuration and cover Quick Capture across midnight UTC. CI reported a fixed 2026 heading on 2027-01-01. Verify both years and retain the saved file format.
+  <!-- agent-state: {"schema":1,"id":"rm-d354ff8eaf97cefb","state":"done","touch":["CHANGELOG.md","master-spec.md","scripts/phoneWindow.test.js","spec/completed/fit-the-desktop-window-to-a-portrait-phone-and-make-capture-dates-testable.md","spec/fit-the-desktop-window-to-a-portrait-phone-and-make-capture-dates-testable.md","src-tauri/tauri.conf.json","src/capture/captureCommit.test.ts","tests/e2e/tests/compact-workspace.e2e.ts"],"resources":["capture-tests","desktop-window"],"note":"PR 211 merged as 1624e5ec6a7de2055d9454e1ff3b7c00070d0ab3. The Linux window now fits 360 px. Date tests cover both sides of New Year. Vitest passed 3798 checks and Playwright passed 21. CI 53182586448 and CI 53183753768 passed. Release 53183753819 passed.","completed_at":"2027-01-01T19:11:04Z","completed_by":"codex-20270101T180117Z-06fba0bd","branch":"agent/rm-d354ff8eaf97cefb/57fd38669d5b"} -->
+  Agent: completed by codex-20270101T180117Z-06fba0bd | item: rm-d354ff8eaf97cefb
+
 
 - ✅ **Report unreadable notes on the workspace home**: A suggested note can disappear before it opens. Show the existing opening error and allow another attempt. Cover rejected reads and retry.
   <!-- agent-state: {"schema":1,"id":"rm-b3339879a940643a","state":"done","touch":["CHANGELOG.md","master-spec.md","spec/completed/home-open.md","spec/home-open.md","src/app/layout/WorkspaceHome.test.tsx","src/app/layout/WorkspaceHome.tsx","src/capture/androidShareAttachments.test.tsx","tests/e2e"],"resources":["android-capture-test","workspace-home"],"note":"PR #205 merged d8fae12d. Home read failures and attachment assertions verified with unit and browser tests.","completed_at":"2026-12-30T12:16:55Z","completed_by":"codex-home-check-1798631964","branch":"agent/rm-b3339879a940643a/31f72c390184"} -->
